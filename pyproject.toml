@@ -13,7 +13,16 @@ dependencies = []
 dev = ["pytest==8.4.2", "ruff==0.17.6"]
 
 [tool.setuptools]
-packages = ["harness", "harness.benchmarks", "controllers", "controllers.traditional"]
+packages = [
+    "harness",
+    "harness.benchmarks",
+    "controllers",
+    "controllers.traditional",
+    "replay",
+]
+
+[tool.setuptools.package-data]
+replay = ["static/*"]
 
 [tool.ruff]
 target-version = "py310"

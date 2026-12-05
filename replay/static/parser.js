@@ -1,0 +1,629 @@
+/**
+ * Pure client-side JSONL parser, (scenario, seed) pairer, and timeline sampler
+ * for cart-pole PID vs LQR trajectory replay.
+ *
+ * Strictly replays recorded JSONL frames without recomputing dynamics.
+ * - Frame 0 comes from `initial_state` (time_s defaults to 0).
+ * - Frame k (k >= 1) comes from `trace[k - 1].state_after` at `state_after.time_s`,
+ *   with control interval `[frames[k - 1].time_s, frames[k].time_s]` carrying
+ *   `trace[k - 1].requested_action` and `trace[k - 1].applied_action` (in N).
+ * - Right is positive. Angles are stored in radians and converted to degrees for display.
+ */
+
+export const RAD_TO_DEG = 180 / Math.PI;
+export const DEFAULT_TRACK_LIMIT_M = 2.4;
+export const DEFAULT_ANGLE_LIMIT_DEG = 90;
+export const DEFAULT_FORCE_LIMIT_N = 10;
+
+const TIME_EPS = 1e-9;
+const DIFF_EPS = 1e-12;
+
+export function radToDeg(rad) {
+  return rad * RAD_TO_DEG;
+}
+
+export function formatSigned(value, digits = 3) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "—";
+  }
+  const normalized = Math.abs(value) < Math.pow(10, -(digits + 2)) ? 0 : value;
+  const sign = normalized > 0 ? "+" : normalized < 0 ? "-" : "";
+  return `${sign}${Math.abs(normalized).toFixed(digits)}`;
+}
+
+export function formatUnsigned(value, digits = 3) {
+  if (value === null || value === undefined || Number.isNaN(value)) {
+    return "—";
+  }
+  return Number(value).toFixed(digits);
+}
+
+export function statusMeta(status) {
+  switch (status) {
+    case "success":
+      return { label: "成功", badge: "success", full: "成功 (success)" };
+    case "timeout":
+      return { label: "超时", badge: "timeout", full: "超时 (timeout)" };
+    case "failure":
+      return { label: "失败", badge: "failure", full: "失败 (failure)" };
+    default:
+      return { label: status || "未知", badge: "neutral", full: String(status || "unknown") };
+  }
+}
+
+export function reasonMeta(reason) {
+  switch (reason) {
+    case "stable_at_horizon":
+      return { label: "期末达稳", full: "期末达稳 (stable_at_horizon)" };
+    case "step_limit":
+      return { label: "达到时限未达稳", full: "达到时限未达稳 (step_limit)" };
+    case "cart_out_of_bounds":
+      return { label: "小车越界 (±2.4 m)", full: "小车越界 (cart_out_of_bounds)" };
+    case "pole_out_of_bounds":
+    case "angle_out_of_bounds":
+    case "pole_fell":
+      return { label: "杆角越界 (±90°)", full: `杆角越界 (${reason})` };
+    default:
+      return { label: reason || "—", full: String(reason || "—") };
+  }
+}
+
+export function scenarioDisplay(scenario, initialThetaDeg = null) {
+  const match = /tilt-(\d+(?:\.\d+)?)deg/i.exec(scenario || "");
+  if (match) {
+    const angleNum = Number(match[1]);
+    return {
+      shortLabel: `${angleNum}°`,
+      angleDeg: angleNum,
+      sortGroup: 0,
+      raw: scenario,
+    };
+  }
+  if (typeof initialThetaDeg === "number" && Number.isFinite(initialThetaDeg)) {
+    const rounded = Math.round(Math.abs(initialThetaDeg) * 10) / 10;
+    return {
+      shortLabel: scenario || `${rounded}°`,
+      angleDeg: rounded,
+      sortGroup: 1,
+      raw: scenario,
+    };
+  }
+  return {
+    shortLabel: scenario || "未命名工况",
+    angleDeg: Number.POSITIVE_INFINITY,
+    sortGroup: 2,
+    raw: scenario || "",
+  };
+}
+
+function assertFiniteNumber(value, fieldName, lineNo) {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error(`第 ${lineNo} 行字段 "${fieldName}" 必须是有限数值。`);
+  }
+  return value;
+}
+
+function parseState(raw, fieldName, lineNo, requireTime) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error(`第 ${lineNo} 行缺少对象字段 "${fieldName}"。`);
+  }
+  const x = assertFiniteNumber(raw.x, `${fieldName}.x`, lineNo);
+  const v = assertFiniteNumber(raw.v, `${fieldName}.v`, lineNo);
+  const theta = assertFiniteNumber(raw.theta, `${fieldName}.theta`, lineNo);
+  const omega = assertFiniteNumber(raw.omega, `${fieldName}.omega`, lineNo);
+  let time_s = 0;
+  if (raw.time_s !== undefined && raw.time_s !== null) {
+    time_s = assertFiniteNumber(raw.time_s, `${fieldName}.time_s`, lineNo);
+  } else if (requireTime) {
+    throw new Error(`第 ${lineNo} 行缺少 "${fieldName}.time_s"。`);
+  }
+  const stable_dwell_s =
+    typeof raw.stable_dwell_s === "number" && Number.isFinite(raw.stable_dwell_s)
+      ? raw.stable_dwell_s
+      : null;
+  return { time_s, x, v, theta, omega, stable_dwell_s };
+}
+
+function normalizeEpisode(raw, lineNo) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new Error(`第 ${lineNo} 行不是有效的 JSON 对象。`);
+  }
+  for (const field of ["scenario", "seed", "controller_id", "initial_state", "trace", "status", "reason"]) {
+    if (raw[field] === undefined || raw[field] === null) {
+      throw new Error(`第 ${lineNo} 行缺少必需字段 "${field}"。`);
+    }
+  }
+  if (typeof raw.scenario !== "string" || !raw.scenario.trim()) {
+    throw new Error(`第 ${lineNo} 行 "scenario" 必须为非空字符串。`);
+  }
+  if (!Number.isInteger(raw.seed)) {
+    throw new Error(`第 ${lineNo} 行 "seed" 必须为整数。`);
+  }
+  if (typeof raw.controller_id !== "string" || !raw.controller_id.trim()) {
+    throw new Error(`第 ${lineNo} 行 "controller_id" 必须为非空字符串。`);
+  }
+  if (!Array.isArray(raw.trace)) {
+    throw new Error(`第 ${lineNo} 行 "trace" 必须为数组。`);
+  }
+
+  const init = parseState(raw.initial_state, "initial_state", lineNo, false);
+  const frames = [
+    {
+      index: 0,
+      step: null,
+      intervalStart_s: null,
+      time_s: init.time_s,
+      x: init.x,
+      v: init.v,
+      theta_rad: init.theta,
+      theta_deg: radToDeg(init.theta),
+      omega_rad_s: init.omega,
+      omega_deg_s: radToDeg(init.omega),
+      requested_action: null,
+      applied_action: null,
+      saturated: false,
+      stable_dwell_s: init.stable_dwell_s,
+    },
+  ];
+
+  let prevTime = init.time_s;
+  let saturatedCount = 0;
+  let minX = init.x;
+  let maxX = init.x;
+  let minThetaDeg = frames[0].theta_deg;
+  let maxThetaDeg = frames[0].theta_deg;
+  let minForce = 0;
+  let maxForce = 0;
+  let minReq = 0;
+  let maxReq = 0;
+
+  for (let i = 0; i < raw.trace.length; i += 1) {
+    const item = raw.trace[i];
+    if (!item || typeof item !== "object") {
+      throw new Error(`第 ${lineNo} 行 trace[${i}] 必须为对象。`);
+    }
+    const requested = assertFiniteNumber(item.requested_action, `trace[${i}].requested_action`, lineNo);
+    const applied = assertFiniteNumber(item.applied_action, `trace[${i}].applied_action`, lineNo);
+    const after = parseState(item.state_after, `trace[${i}].state_after`, lineNo, true);
+    if (after.time_s < prevTime - TIME_EPS) {
+      throw new Error(
+        `第 ${lineNo} 行 trace[${i}].state_after.time_s (${after.time_s}) 小于前一帧 (${prevTime})。`,
+      );
+    }
+    const saturated = Math.abs(requested - applied) > DIFF_EPS;
+    if (saturated) {
+      saturatedCount += 1;
+    }
+    const thetaDeg = radToDeg(after.theta);
+    const omegaDeg = radToDeg(after.omega);
+
+    frames.push({
+      index: i + 1,
+      step: Number.isInteger(item.step) ? item.step : i,
+      intervalStart_s: prevTime,
+      time_s: after.time_s,
+      x: after.x,
+      v: after.v,
+      theta_rad: after.theta,
+      theta_deg: thetaDeg,
+      omega_rad_s: after.omega,
+      omega_deg_s: omegaDeg,
+      requested_action: requested,
+      applied_action: applied,
+      saturated,
+      stable_dwell_s: after.stable_dwell_s,
+    });
+
+    minX = Math.min(minX, after.x);
+    maxX = Math.max(maxX, after.x);
+    minThetaDeg = Math.min(minThetaDeg, thetaDeg);
+    maxThetaDeg = Math.max(maxThetaDeg, thetaDeg);
+    minForce = Math.min(minForce, applied);
+    maxForce = Math.max(maxForce, applied);
+    minReq = Math.min(minReq, requested);
+    maxReq = Math.max(maxReq, requested);
+    prevTime = after.time_s;
+  }
+
+  let actionLimits = [-DEFAULT_FORCE_LIMIT_N, DEFAULT_FORCE_LIMIT_N];
+  if (
+    Array.isArray(raw.action_limits) &&
+    raw.action_limits.length === 2 &&
+    typeof raw.action_limits[0] === "number" &&
+    typeof raw.action_limits[1] === "number"
+  ) {
+    actionLimits = [raw.action_limits[0], raw.action_limits[1]];
+  }
+
+  const lastFrame = frames[frames.length - 1];
+  const controllerKey = raw.controller_id.trim().toLowerCase();
+
+  return {
+    scenario: raw.scenario,
+    seed: raw.seed,
+    controller_id: raw.controller_id,
+    controllerKey,
+    status: String(raw.status),
+    reason: String(raw.reason),
+    dt: typeof raw.dt === "number" && Number.isFinite(raw.dt) ? raw.dt : null,
+    actionLimits,
+    metrics: raw.metrics && typeof raw.metrics === "object" ? raw.metrics : {},
+    frames,
+    traceCount: raw.trace.length,
+    saturatedCount,
+    startTime_s: frames[0].time_s,
+    endTime_s: lastFrame.time_s,
+    initialFrame: frames[0],
+    finalFrame: lastFrame,
+    bounds: {
+      minX,
+      maxX,
+      minThetaDeg,
+      maxThetaDeg,
+      minForce,
+      maxForce,
+      minReq,
+      maxReq,
+    },
+  };
+}
+
+function buildUnionTimeline(episodes) {
+  const allTimes = [];
+  for (const ep of episodes) {
+    if (!ep) continue;
+    for (const frame of ep.frames) {
+      allTimes.push(frame.time_s);
+    }
+  }
+  allTimes.sort((a, b) => a - b);
+  const unique = [];
+  for (const t of allTimes) {
+    if (unique.length === 0 || Math.abs(t - unique[unique.length - 1]) > TIME_EPS) {
+      unique.push(t);
+    }
+  }
+  return unique.length > 0 ? unique : [0];
+}
+
+function computePairDiagnostics(lqr, pid) {
+  if (!lqr || !pid) {
+    return {
+      bothPresent: false,
+      sameFrameCount: false,
+      sameTimestamps: false,
+      allPosesIdentical: false,
+      allAppliedIdentical: false,
+      requestedDiffCount: 0,
+      maxAbsDx: null,
+      maxAbsDThetaDeg: null,
+      maxAbsDApplied: null,
+      maxAbsDRequested: null,
+      sharedConstantApplied: null,
+    };
+  }
+
+  const sameFrameCount = lqr.frames.length === pid.frames.length;
+  let sameTimestamps = sameFrameCount;
+  let maxAbsDx = 0;
+  let maxAbsDThetaDeg = 0;
+  let maxAbsDApplied = 0;
+  let maxAbsDRequested = 0;
+  let requestedDiffCount = 0;
+  let sharedAppliedVal = null;
+  let allAppliedSameConst = true;
+
+  const commonLen = Math.min(lqr.frames.length, pid.frames.length);
+  for (let i = 0; i < commonLen; i += 1) {
+    const a = lqr.frames[i];
+    const b = pid.frames[i];
+    if (Math.abs(a.time_s - b.time_s) > TIME_EPS) {
+      sameTimestamps = false;
+    }
+    maxAbsDx = Math.max(maxAbsDx, Math.abs(a.x - b.x));
+    maxAbsDThetaDeg = Math.max(maxAbsDThetaDeg, Math.abs(a.theta_deg - b.theta_deg));
+    if (i > 0) {
+      const dApp = Math.abs(a.applied_action - b.applied_action);
+      const dReq = Math.abs(a.requested_action - b.requested_action);
+      maxAbsDApplied = Math.max(maxAbsDApplied, dApp);
+      maxAbsDRequested = Math.max(maxAbsDRequested, dReq);
+      if (dReq > DIFF_EPS) {
+        requestedDiffCount += 1;
+      }
+      if (sharedAppliedVal === null) {
+        sharedAppliedVal = a.applied_action;
+      }
+      if (
+        Math.abs(a.applied_action - sharedAppliedVal) > DIFF_EPS ||
+        Math.abs(b.applied_action - sharedAppliedVal) > DIFF_EPS
+      ) {
+        allAppliedSameConst = false;
+      }
+    }
+  }
+
+  const allPosesIdentical =
+    sameFrameCount && sameTimestamps && maxAbsDx <= DIFF_EPS && maxAbsDThetaDeg <= DIFF_EPS;
+  const allAppliedIdentical =
+    sameFrameCount && sameTimestamps && lqr.traceCount > 0 && maxAbsDApplied <= DIFF_EPS;
+
+  return {
+    bothPresent: true,
+    sameFrameCount,
+    sameTimestamps,
+    allPosesIdentical,
+    allAppliedIdentical,
+    requestedDiffCount,
+    maxAbsDx,
+    maxAbsDThetaDeg,
+    maxAbsDApplied,
+    maxAbsDRequested,
+    sharedConstantApplied: allAppliedIdentical && allAppliedSameConst ? sharedAppliedVal : null,
+  };
+}
+
+/**
+ * Parse raw JSONL text into paired `(scenario, seed)` groups indexed by controller_id (`lqr`, `pid`).
+ */
+export function parseEpisodesDataset(text, sourceLabel = "本地文件") {
+  if (typeof text !== "string") {
+    throw new Error("输入数据必须是 JSONL 文本。");
+  }
+  const lines = text.split(/\r?\n/);
+  const episodes = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const trimmed = lines[i].trim();
+    if (!trimmed) continue;
+    let parsed;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch (err) {
+      throw new Error(`第 ${i + 1} 行 JSON 解析失败：${err.message}`);
+    }
+    episodes.push(normalizeEpisode(parsed, i + 1));
+  }
+
+  if (episodes.length === 0) {
+    throw new Error("未在 JSONL 文件中找到任何回合记录。");
+  }
+
+  const grouped = new Map();
+  for (const ep of episodes) {
+    const pairKey = `${ep.scenario}::${ep.seed}`;
+    let entry = grouped.get(pairKey);
+    if (!entry) {
+      entry = {
+        key: pairKey,
+        scenario: ep.scenario,
+        seed: ep.seed,
+        controllers: new Map(),
+      };
+      grouped.set(pairKey, entry);
+    }
+    if (entry.controllers.has(ep.controllerKey)) {
+      throw new Error(
+        `工况 "${ep.scenario}" (seed=${ep.seed}) 中存在重复的 controller_id "${ep.controller_id}"。`,
+      );
+    }
+    entry.controllers.set(ep.controllerKey, ep);
+  }
+
+  const pairs = [];
+  for (const entry of grouped.values()) {
+    const lqr = entry.controllers.get("lqr") || null;
+    const pid = entry.controllers.get("pid") || null;
+    const allList = Array.from(entry.controllers.values());
+    const primary = lqr || pid || allList[0];
+    const display = scenarioDisplay(entry.scenario, primary ? primary.initialFrame.theta_deg : null);
+    const duration_s = Math.max(...allList.map((ep) => ep.endTime_s), 0);
+    const timelineTimes = buildUnionTimeline([lqr, pid]);
+    const actionLimits = primary
+      ? primary.actionLimits
+      : [-DEFAULT_FORCE_LIMIT_N, DEFAULT_FORCE_LIMIT_N];
+
+    const maxAbsX = Math.max(
+      DEFAULT_TRACK_LIMIT_M,
+      ...allList.map((ep) => Math.max(Math.abs(ep.bounds.minX), Math.abs(ep.bounds.maxX))),
+    );
+    const minThetaDeg = Math.min(...allList.map((ep) => ep.bounds.minThetaDeg), 0);
+    const maxThetaDeg = Math.max(...allList.map((ep) => ep.bounds.maxThetaDeg), 0);
+    const minReqForce = Math.min(...allList.map((ep) => ep.bounds.minReq), actionLimits[0]);
+    const maxReqForce = Math.max(...allList.map((ep) => ep.bounds.maxReq), actionLimits[1]);
+
+    const diagnostics = computePairDiagnostics(lqr, pid);
+    let pairStatusSummary = "";
+    if (lqr && pid) {
+      if (lqr.status === pid.status) {
+        if (lqr.status === "success") pairStatusSummary = "双方成功";
+        else if (lqr.status === "timeout") pairStatusSummary = "双方超时";
+        else if (lqr.reason === "cart_out_of_bounds" && pid.reason === "cart_out_of_bounds") {
+          pairStatusSummary = "双方越界";
+        } else {
+          pairStatusSummary = "双方失败";
+        }
+      } else {
+        pairStatusSummary = `LQR ${statusMeta(lqr.status).label} / PID ${statusMeta(pid.status).label}`;
+      }
+    } else if (lqr) {
+      pairStatusSummary = `仅 LQR (${statusMeta(lqr.status).label})`;
+    } else if (pid) {
+      pairStatusSummary = `仅 PID (${statusMeta(pid.status).label})`;
+    }
+
+    pairs.push({
+      key: entry.key,
+      scenario: entry.scenario,
+      seed: entry.seed,
+      display,
+      lqr,
+      pid,
+      otherControllers: allList.filter((ep) => ep.controllerKey !== "lqr" && ep.controllerKey !== "pid"),
+      duration_s,
+      timelineTimes,
+      actionLimits,
+      trackLimit_m: DEFAULT_TRACK_LIMIT_M,
+      maxAbsX,
+      thetaRangeDeg: [minThetaDeg, maxThetaDeg],
+      forceRangeN: [minReqForce, maxReqForce],
+      diagnostics,
+      pairStatusSummary,
+    });
+  }
+
+  pairs.sort((a, b) => {
+    if (a.display.sortGroup !== b.display.sortGroup) {
+      return a.display.sortGroup - b.display.sortGroup;
+    }
+    if (a.display.angleDeg !== b.display.angleDeg) {
+      return a.display.angleDeg - b.display.angleDeg;
+    }
+    if (a.scenario !== b.scenario) {
+      return a.scenario.localeCompare(b.scenario);
+    }
+    return a.seed - b.seed;
+  });
+
+  const seeds = Array.from(new Set(pairs.map((p) => p.seed))).sort((a, b) => a - b);
+
+  return {
+    sourceLabel,
+    episodeCount: episodes.length,
+    pairs,
+    seeds,
+  };
+}
+
+function lerpExact(a, b, alpha) {
+  if (a === b) return a;
+  return a + (b - a) * alpha;
+}
+
+/**
+ * Sample an episode at shared timeline time `t` without recomputing dynamics.
+ *
+ * - At `t == 0`: exact `initial_state` frame, no active completed interval.
+ * - At `t >= endTime_s`: frozen on the exact final frame (`ended = true`).
+ * - Inside interval `(frames[k - 1].time_s, frames[k].time_s]`:
+ *   - `requested_action` / `applied_action` strictly equal the zero-order-held
+ *     values of control interval `frames[k]` (never interpolated).
+ *   - State equals exact `frames[k]` when `t` matches `frames[k].time_s`; otherwise
+ *     uses pure linear visual blending between adjacent recorded frames `k - 1` and `k`.
+ */
+export function sampleEpisodeAtTime(episode, t) {
+  if (!episode || !episode.frames || episode.frames.length === 0) {
+    return null;
+  }
+  const frames = episode.frames;
+  const first = frames[0];
+  const last = frames[frames.length - 1];
+
+  if (frames.length === 1 || t <= first.time_s + TIME_EPS) {
+    return {
+      time_s: first.time_s,
+      x: first.x,
+      v: first.v,
+      theta_rad: first.theta_rad,
+      theta_deg: first.theta_deg,
+      omega_rad_s: first.omega_rad_s,
+      omega_deg_s: first.omega_deg_s,
+      requested_action: null,
+      applied_action: null,
+      saturated: false,
+      step: null,
+      frameIndex: 0,
+      intervalStart_s: null,
+      intervalEnd_s: null,
+      isInitial: true,
+      ended: frames.length === 1,
+      interpolated: false,
+      stable_dwell_s: first.stable_dwell_s,
+    };
+  }
+
+  if (t >= last.time_s - TIME_EPS) {
+    return {
+      time_s: last.time_s,
+      x: last.x,
+      v: last.v,
+      theta_rad: last.theta_rad,
+      theta_deg: last.theta_deg,
+      omega_rad_s: last.omega_rad_s,
+      omega_deg_s: last.omega_deg_s,
+      requested_action: last.requested_action,
+      applied_action: last.applied_action,
+      saturated: last.saturated,
+      step: last.step,
+      frameIndex: last.index,
+      intervalStart_s: last.intervalStart_s,
+      intervalEnd_s: last.time_s,
+      isInitial: false,
+      ended: true,
+      interpolated: false,
+      stable_dwell_s: last.stable_dwell_s,
+    };
+  }
+
+  // Binary search for smallest index k >= 1 such that frames[k].time_s >= t - TIME_EPS
+  let lo = 1;
+  let hi = frames.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (frames[mid].time_s < t - TIME_EPS) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
+    }
+  }
+
+  const prev = frames[lo - 1];
+  const curr = frames[lo];
+
+  if (Math.abs(t - curr.time_s) <= TIME_EPS || curr.time_s <= prev.time_s) {
+    return {
+      time_s: curr.time_s,
+      x: curr.x,
+      v: curr.v,
+      theta_rad: curr.theta_rad,
+      theta_deg: curr.theta_deg,
+      omega_rad_s: curr.omega_rad_s,
+      omega_deg_s: curr.omega_deg_s,
+      requested_action: curr.requested_action,
+      applied_action: curr.applied_action,
+      saturated: curr.saturated,
+      step: curr.step,
+      frameIndex: curr.index,
+      intervalStart_s: curr.intervalStart_s,
+      intervalEnd_s: curr.time_s,
+      isInitial: false,
+      ended: lo === frames.length - 1,
+      interpolated: false,
+      stable_dwell_s: curr.stable_dwell_s,
+    };
+  }
+
+  const span = curr.time_s - prev.time_s;
+  const alpha = Math.max(0, Math.min(1, (t - prev.time_s) / span));
+  const thetaRad = lerpExact(prev.theta_rad, curr.theta_rad, alpha);
+  const omegaRad = lerpExact(prev.omega_rad_s, curr.omega_rad_s, alpha);
+
+  return {
+    time_s: t,
+    x: lerpExact(prev.x, curr.x, alpha),
+    v: lerpExact(prev.v, curr.v, alpha),
+    theta_rad: thetaRad,
+    theta_deg: radToDeg(thetaRad),
+    omega_rad_s: omegaRad,
+    omega_deg_s: radToDeg(omegaRad),
+    requested_action: curr.requested_action,
+    applied_action: curr.applied_action,
+    saturated: curr.saturated,
+    step: curr.step,
+    frameIndex: curr.index,
+    intervalStart_s: curr.intervalStart_s,
+    intervalEnd_s: curr.time_s,
+    isInitial: false,
+    ended: false,
+    interpolated: true,
+    stable_dwell_s: curr.stable_dwell_s,
+  };
+}

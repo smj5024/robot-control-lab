@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>倒立摆 PID vs LQR 轨迹回放 · Robot Control Lab</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <h1>
+            倒立摆 PID 与 LQR 轨迹回放
+            <span class="brand-pill">纯记录回放 · 无动力学重算</span>
+          </h1>
+          <p class="brand-sub">
+            按 scenario 与 seed 配对，按 controller_id 区分 lqr / pid · 右为正 · 角度输入 rad 展示为度 (°) · 推力单位 N
+          </p>
+        </div>
+
+        <div class="file-controls">
+          <span class="source-chip" id="source-chip" data-testid="source-chip" title="当前数据源">
+            正在加载数据…
+          </span>
+          <label class="btn btn-upload" for="jsonl-file-input" data-testid="choose-file-label">
+            选择本地 JSONL 文件
+          </label>
+          <input
+            id="jsonl-file-input"
+            class="file-input-hidden"
+            type="file"
+            accept=".jsonl,.ndjson,.json,.txt"
+            data-testid="jsonl-file-input"
+          />
+          <button
+            type="button"
+            class="btn"
+            id="reload-default-btn"
+            data-testid="reload-default-btn"
+            hidden
+          >
+            恢复默认记录
+          </button>
+        </div>
+      </header>
+
+      <div class="alert-banner" id="error-banner" role="alert" hidden></div>
+
+      <section class="scenario-bar" aria-label="工况与视图选择">
+        <div class="scenario-group">
+          <span class="scenario-group-label">初始倾角工况</span>
+          <div id="scenario-buttons" class="scenario-group" data-testid="scenario-buttons"></div>
+        </div>
+
+        <div class="view-controls">
+          <label for="seed-select" class="scenario-group-label" id="seed-label">Seed</label>
+          <select id="seed-select" class="seed-select" data-testid="seed-select"></select>
+
+          <div class="segmented" role="group" aria-label="画布视图模式">
+            <button type="button" id="mode-overlay-btn" class="active" data-mode="overlay">
+              同台叠加
+            </button>
+            <button type="button" id="mode-stacked-btn" data-mode="stacked">
+              上下分轨
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <main class="main-grid">
+        <section class="card stage-wrap" aria-label="倒立摆同步回放画布">
+          <canvas
+            id="stage-canvas"
+            class="stage-canvas"
+            data-testid="stage-canvas"
+            aria-label="倒立摆轨迹动画画布"
+          ></canvas>
+
+          <div class="transport">
+            <div class="timeline-row">
+              <span class="time-readout" id="current-time-label" data-testid="current-time-label">
+                0.000000 s
+              </span>
+              <input
+                type="range"
+                id="timeline-slider"
+                class="timeline-slider"
+                min="0"
+                max="10000"
+                step="1"
+                value="0"
+                aria-label="共享时间轴进度条"
+                data-testid="timeline-slider"
+              />
+              <span class="time-readout" id="total-time-label" data-testid="total-time-label">
+                / 0.000000 s
+              </span>
+            </div>
+
+            <div class="transport-buttons">
+              <div class="btn-group">
+                <button type="button" class="btn btn-primary" id="play-pause-btn" data-testid="play-pause-btn">
+                  播放
+                </button>
+                <button type="button" class="btn" id="restart-btn" data-testid="restart-btn" title="回到起点并重新播放 (R)">
+                  从头回放
+                </button>
+                <button type="button" class="btn" id="start-frame-btn" data-testid="start-frame-btn" title="跳至首帧 initial_state">
+                  首帧
+                </button>
+                <button type="button" class="btn" id="prev-frame-btn" data-testid="prev-frame-btn" title="上一个记录帧 (←)">
+                  上一帧
+                </button>
+                <button type="button" class="btn" id="next-frame-btn" data-testid="next-frame-btn" title="下一个记录帧 (→)">
+                  下一帧
+                </button>
+                <button type="button" class="btn" id="end-frame-btn" data-testid="end-frame-btn" title="跳至末帧">
+                  末帧
+                </button>
+              </div>
+
+              <div class="speed-group" role="group" aria-label="播放倍速">
+                <span class="scenario-group-label">倍速</span>
+                <button type="button" class="speed-btn" data-speed="0.25">0.25x</button>
+                <button type="button" class="speed-btn" data-speed="0.5">0.5x</button>
+                <button type="button" class="speed-btn active" data-speed="1">1x</button>
+                <button type="button" class="speed-btn" data-speed="2">2x</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="parity-banner" id="parity-banner" data-testid="parity-banner">
+            等待载入配对轨迹…
+          </div>
+        </section>
+
+        <aside class="telemetry-stack" aria-label="PID 与 LQR 实时状态对比">
+          <article class="controller-card lqr" id="card-lqr" data-testid="card-lqr">
+            <div class="ctrl-head">
+              <div class="ctrl-title">
+                <span class="ctrl-dot lqr"></span>
+                <span>LQR</span>
+                <span class="metric-sub" id="lqr-interval-label">帧 0 / 0</span>
+              </div>
+              <span class="status-badge neutral" id="lqr-status-badge" data-testid="lqr-status-badge">—</span>
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric-box">
+                <div class="metric-label"><span>小车位置 x</span><span>右为正</span></div>
+                <div class="metric-value" id="lqr-x" data-testid="lqr-x">—</div>
+                <div class="metric-sub" id="lqr-v">v = —</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label"><span>杆角 θ</span><span>rad → deg</span></div>
+                <div class="metric-value" id="lqr-theta" data-testid="lqr-theta">—</div>
+                <div class="metric-sub" id="lqr-omega">ω = —</div>
+              </div>
+              <div class="metric-box" id="lqr-req-box">
+                <div class="metric-label"><span>请求推力</span><span>控制区间</span></div>
+                <div class="metric-value" id="lqr-req" data-testid="lqr-req">—</div>
+                <div class="metric-sub" id="lqr-step-window">初始帧（未施力）</div>
+              </div>
+              <div class="metric-box" id="lqr-app-box">
+                <div class="metric-label">
+                  <span>实际推力</span>
+                  <span class="sat-pill" id="lqr-sat-pill" hidden>已限幅</span>
+                </div>
+                <div class="metric-value" id="lqr-app" data-testid="lqr-app">—</div>
+                <div class="metric-sub" id="lqr-sat-count">饱和 —</div>
+              </div>
+            </div>
+
+            <div class="ctrl-foot">
+              <div class="ctrl-foot-row">
+                <span>结束原因</span>
+                <strong id="lqr-reason" data-testid="lqr-reason">—</strong>
+              </div>
+              <div class="ctrl-foot-row">
+                <span>末帧时刻 / 位置</span>
+                <strong id="lqr-final-summary" data-testid="lqr-final-summary">—</strong>
+              </div>
+            </div>
+          </article>
+
+          <article class="controller-card pid" id="card-pid" data-testid="card-pid">
+            <div class="ctrl-head">
+              <div class="ctrl-title">
+                <span class="ctrl-dot pid"></span>
+                <span>PID</span>
+                <span class="metric-sub" id="pid-interval-label">帧 0 / 0</span>
+              </div>
+              <span class="status-badge neutral" id="pid-status-badge" data-testid="pid-status-badge">—</span>
+            </div>
+
+            <div class="metrics-grid">
+              <div class="metric-box">
+                <div class="metric-label"><span>小车位置 x</span><span>右为正</span></div>
+                <div class="metric-value" id="pid-x" data-testid="pid-x">—</div>
+                <div class="metric-sub" id="pid-v">v = —</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label"><span>杆角 θ</span><span>rad → deg</span></div>
+                <div class="metric-value" id="pid-theta" data-testid="pid-theta">—</div>
+                <div class="metric-sub" id="pid-omega">ω = —</div>
+              </div>
+              <div class="metric-box" id="pid-req-box">
+                <div class="metric-label"><span>请求推力</span><span>控制区间</span></div>
+                <div class="metric-value" id="pid-req" data-testid="pid-req">—</div>
+                <div class="metric-sub" id="pid-step-window">初始帧（未施力）</div>
+              </div>
+              <div class="metric-box" id="pid-app-box">
+                <div class="metric-label">
+                  <span>实际推力</span>
+                  <span class="sat-pill" id="pid-sat-pill" hidden>已限幅</span>
+                </div>
+                <div class="metric-value" id="pid-app" data-testid="pid-app">—</div>
+                <div class="metric-sub" id="pid-sat-count">饱和 —</div>
+              </div>
+            </div>
+
+            <div class="ctrl-foot">
+              <div class="ctrl-foot-row">
+                <span>结束原因</span>
+                <strong id="pid-reason" data-testid="pid-reason">—</strong>
+              </div>
+              <div class="ctrl-foot-row">
+                <span>末帧时刻 / 位置</span>
+                <strong id="pid-final-summary" data-testid="pid-final-summary">—</strong>
+              </div>
+            </div>
+          </article>
+        </aside>
+      </main>
+
+      <section class="charts-section" aria-label="同步时序曲线">
+        <div class="section-header">
+          <h2 class="section-title">共用时间轴曲线（点击或拖动图表可直接跳转时刻）</h2>
+          <div class="legend-row">
+            <span class="legend-item"><span class="swatch lqr"></span>LQR 实际</span>
+            <span class="legend-item"><span class="swatch pid"></span>PID 实际</span>
+            <span class="legend-item"><span class="swatch dashed"></span>虚线：请求推力</span>
+            <label class="checkbox-label">
+              <input type="checkbox" id="toggle-requested-force" checked />
+              显示请求推力曲线
+            </label>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-title">小车位置 x(t) <span>单位 m · 越界 ±2.4 m</span></div>
+            <canvas id="chart-position" class="chart-canvas" data-testid="chart-position"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">摆杆角度 θ(t) <span>单位 ° · 直立 0° 右为正</span></div>
+            <canvas id="chart-angle" class="chart-canvas" data-testid="chart-angle"></canvas>
+          </div>
+          <div class="chart-card">
+            <div class="chart-title">控制推力 u(t) <span>单位 N · 阶梯保持 · 限幅 ±10 N</span></div>
+            <canvas id="chart-force" class="chart-canvas" data-testid="chart-force"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="table-section" aria-label="记录帧与控制区间明细">
+        <div class="section-header">
+          <h2 class="section-title" id="frame-table-title">记录帧与控制区间逐帧核对（点击任意行跳至精确时刻）</h2>
+          <span class="brand-sub" id="frame-table-hint">首帧为 initial_state，后续每行对应 trace 的控制区间与 state_after</span>
+        </div>
+        <div class="table-scroll">
+          <table class="frame-table" data-testid="frame-table">
+            <thead>
+              <tr>
+                <th>帧 / 区间</th>
+                <th>time_s (s)</th>
+                <th>LQR x (m)</th>
+                <th>PID x (m)</th>
+                <th>LQR θ (°)</th>
+                <th>PID θ (°)</th>
+                <th>LQR 请求 / 实际 (N)</th>
+                <th>PID 请求 / 实际 (N)</th>
+              </tr>
+            </thead>
+            <tbody id="frame-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="drop-overlay" id="drop-overlay" hidden>
+      <div class="drop-box">松开鼠标加载本地 episodes.jsonl 文件</div>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
