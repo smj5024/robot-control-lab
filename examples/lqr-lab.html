@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>小车倒立摆 · LQR 参数实验</title>
+<style>
+  :root { --font-size-base: 1rem; --foreground: #172b36; --muted-foreground: #526672; --border: #abbac2; --secondary: #dcebef; --viz-series-1: #b2441f; }
+  * { box-sizing: border-box; }
+  body { margin: auto; max-width: 62rem; padding: 1.3rem; color: var(--foreground); background: #f6f8f8; font: 1rem/1.5 "Source Sans 3", "Microsoft YaHei", sans-serif; }
+  h2, h3 { margin: 0; }
+  .cp-block { background: white; border: 1px solid #d8e0e3; border-radius: .65rem; padding: 1rem; }
+  .viz-row, .viz-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; }
+  .form-label { flex: 1 1 13rem; }
+  .form-label span { margin-left: .45rem; }
+  .form-range { display: block; width: 100%; accent-color: #196780; }
+  button { font: inherit; padding: .3rem .7rem; border: 1px solid #a8b9c0; border-radius: .35rem; background: #f5f8f9; cursor: pointer; }
+  .btn-primary { color: white; background: #185b70; }
+  .text-muted { color: var(--muted-foreground); }
+  .tabular-nums { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div id="cartpole-lqr-lab" lang="zh-CN">
+  <style>
+    #cartpole-lqr-lab { display:grid; gap:var(--font-size-base); }
+    #cartpole-lqr-lab .cp-block { display:grid; gap:calc(var(--font-size-base) * .5); }
+    #cartpole-lqr-lab .cp-scene { display:block; width:100%; }
+    #cartpole-lqr-lab .cp-scene text { fill:var(--muted-foreground); }
+    #cartpole-lqr-lab .cp-scene .cp-rail { stroke:var(--muted-foreground); }
+    #cartpole-lqr-lab .cp-scene .cp-ref { stroke:var(--border); }
+    #cartpole-lqr-lab .cp-scene .cp-body { fill:var(--secondary); stroke:var(--foreground); }
+    #cartpole-lqr-lab .cp-scene .cp-solid { fill:var(--foreground); }
+    #cartpole-lqr-lab .cp-scene .cp-pole { stroke:var(--foreground); }
+    #cartpole-lqr-lab .cp-scene .cp-force { stroke:var(--viz-series-1); }
+    #cartpole-lqr-lab .cp-gains { overflow-wrap:anywhere; }
+  </style>
+  <section class="cp-block" aria-label="倒立摆动态示意">
+    <h2>小车倒立摆 · LQR</h2>
+    <div class="viz-row text-small">
+      <span id="cp-status" role="status" aria-live="polite">已暂停</span>
+      <span class="tabular-nums text-muted">时间 <span id="cp-time">0.00</span> / 6 s</span>
+    </div>
+    <svg id="cp-scene" class="cp-scene" role="img" aria-labelledby="cp-title cp-desc">
+      <title id="cp-title">小车位置、摆杆姿态与执行器推力</title>
+      <desc id="cp-desc">小车沿水平轨道移动，直立为零度，摆杆右倾为正。箭头表示实际施加的推力。</desc>
+      <g id="cp-track" aria-hidden="true"></g>
+      <g id="cp-cart" aria-hidden="true">
+        <line id="cp-vertical" class="cp-ref" stroke-dasharray="3 4" x1="0" x2="0" y2="0"></line>
+        <rect id="cp-body" class="cp-body" stroke-width="1.5" rx="3"></rect>
+        <circle id="cp-wheel-left" class="cp-solid"></circle>
+        <circle id="cp-wheel-right" class="cp-solid"></circle>
+        <line id="cp-pole" class="cp-pole" x1="0" y1="0" stroke-width="3" stroke-linecap="round"></line>
+        <circle id="cp-tip" class="cp-solid" r="4.5"></circle>
+        <circle class="cp-body" cx="0" cy="0" r="3.2" stroke-width="1.3"></circle>
+        <path id="cp-force-arrow" class="cp-force" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+      </g>
+    </svg>
+    <div class="viz-row tabular-nums" aria-label="控制器输出">
+      <span>请求推力 <span id="cp-request">0.00</span> N</span>
+      <span>施加推力 <span id="cp-applied">0.00</span> N</span>
+      <span id="cp-limit" class="text-small text-muted">限幅 ±10 N</span>
+    </div>
+    <div class="viz-controls">
+      <button type="button" id="cp-play" class="btn btn-primary">开始</button>
+      <button type="button" id="cp-retry" class="btn">重试同一起点</button>
+    </div>
+  </section>
+  <section class="cp-block" aria-label="当前状态">
+    <h3>当前状态</h3>
+    <div class="viz-controls">
+      <label class="form-label" for="cp-x">小车位置 x<span id="cp-x-value" class="tabular-nums"></span><input class="form-range" id="cp-x" type="range" min="-2.4" max="2.4" step="0.01" value="0"></label>
+      <label class="form-label" for="cp-v">小车速度 v<span id="cp-v-value" class="tabular-nums"></span><input class="form-range" id="cp-v" type="range" min="-4" max="4" step="0.01" value="0"></label>
+      <label class="form-label" for="cp-angle">摆杆角度 θ<span id="cp-angle-value" class="tabular-nums"></span><input class="form-range" id="cp-angle" type="range" min="-90" max="90" step="0.1" value="5"></label>
+      <label class="form-label" for="cp-omega">摆杆角速度 ω<span id="cp-omega-value" class="tabular-nums"></span><input class="form-range" id="cp-omega" type="range" min="-240" max="240" step="0.1" value="0"></label>
+    </div>
+  </section>
+  <section class="cp-block" aria-label="控制权重">
+    <h3>控制权重</h3>
+    <div class="viz-controls">
+      <label class="form-label" for="cp-q">角度权重 Qθ<span id="cp-q-value" class="tabular-nums"></span><input class="form-range" id="cp-q" type="range" min="0.1" max="50" step="0.1" value="1"></label>
+      <label class="form-label" for="cp-r">推力权重 R<span id="cp-r-value" class="tabular-nums"></span><input class="form-range" id="cp-r" type="range" min="0.01" max="1" step="0.01" value="0.1"></label>
+    </div>
+    <div class="viz-row">
+      <button type="button" id="cp-defaults" class="btn btn-ghost">恢复示例权重</button>
+      <span class="cp-gains text-small text-muted tabular-nums">反馈增益 K = <span id="cp-gains"></span></span>
+    </div>
+  </section>
+</div>
+<script>
+(() => {
+// Teaching coordinates: x right, theta clockwise from upright, units m/rad/s/N.
+const cartMass = 1, poleMass = 0.1, halfLength = 0.5, gravity = 9.8;
+const totalMass = cartMass + poleMass;
+const firstMoment = poleMass * halfLength;
+const pivotInertia = 4 * poleMass * halfLength ** 2 / 3;
+
+function designLqr(qAngle, rForce) {
+  // Euler-discretized nominal linear plant, as in safe-control-gym's LQR example.
+  const dt = 1 / 15;
+  const d = totalMass * pivotInertia - firstMoment ** 2;
+  const Ad = [
+    [1, dt, 0, 0],
+    [0, 1, -dt * firstMoment ** 2 * gravity / d, 0],
+    [0, 0, 1, dt],
+    [0, 0, dt * totalMass * firstMoment * gravity / d, 1]
+  ];
+  const Bd = [0, dt * pivotInertia / d, 0, -dt * firstMoment / d];
+  const weights = [1, 1, qAngle, 1];
+  const dot = (a,b) => a.reduce((total,x,i) => total + x*b[i], 0);
+  const columns = Ad.map((_,i) => Ad.map(row => row[i]));
+  let P = weights.map((weight,i) => weights.map((_,j) => i === j ? weight : 0));
+  for (let iter = 0; iter < 2500; iter++) {
+    const pb = P.map(row => dot(row, Bd));
+    const atpb = columns.map(col => dot(col, pb));
+    const denominator = rForce + dot(Bd, pb);
+    const K = atpb.map(value => value / denominator);
+    const pa = columns.map(col => P.map(row => dot(row, col)));
+    // Pnew = Q + Ad^T P Ad - (Ad^T P Bd) K
+    const next = columns.map((col,i) => columns.map((_,j) =>
+      (i === j ? weights[i] : 0) + dot(col,pa[j]) - atpb[i] * K[j]));
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < i; j++) {
+        const average = (next[i][j] + next[j][i]) / 2;
+        next[i][j] = next[j][i] = average;
+      }
+    }
+    const delta = Math.max(...next.flatMap((row,i) => row.map((v,j) => Math.abs(v - P[i][j]))));
+    if (delta < 1e-9) return K;
+    P = next;
+  }
+  throw Error("无法收敛到离散 Riccati 解");
+}
+
+function control(state, gain) {
+  const request = -state.reduce((s,z,i) => s + z * gain[i], 0);
+  return {request, force: Math.max(-10, Math.min(10, request))};
+}
+
+function motion(state, force) {
+  const [,v,theta,omega] = state;
+  const sine = Math.sin(theta), cosine = Math.cos(theta);
+  const coupling = firstMoment * cosine;
+  const d = totalMass * pivotInertia - coupling ** 2;
+  const horizontal = force + firstMoment * sine * omega ** 2;
+  const torque = firstMoment * gravity * sine;
+  return [v, (pivotInertia * horizontal - coupling * torque) / d, omega,
+    (totalMass * torque - coupling * horizontal) / d];
+}
+
+function advance(state, force, dt) {
+  // Nonlinear plant with zero-order-held, saturated input and classical RK4.
+  const offset = (delta, h) => state.map((x,i) => x + h * delta[i]);
+  const a = motion(state, force);
+  const b = motion(offset(a, dt / 2), force);
+  const c = motion(offset(b, dt / 2), force);
+  const d = motion(offset(c, dt), force);
+  return state.map((x,i) => x + dt * (a[i] + 2*b[i] + 2*c[i] + d[i]) / 6);
+}
+  const root = document.getElementById('cartpole-lqr-lab');
+  const get = name => root.querySelector('#cp-' + name);
+  const set = (element, attrs) => {
+    for (const [name, value] of Object.entries(attrs)) element.setAttribute(name, value);
+  };
+  const rad = Math.PI / 180;
+  const stepSize = 1 / 750;
+  const lastStep = 4500;
+  const controlEvery = 50;
+  const defaultState = [0, 0, 5 * rad, 0];
+  const inputs = ['x', 'v', 'angle', 'omega'].map(get);
+  const values = ['x-value', 'v-value', 'angle-value', 'omega-value'].map(get);
+  const units = [' m', ' m/s', '°', '°/s'];
+  const digits = [2, 2, 1, 1];
+  const scales = [1, 1, 1/rad, 1/rad];
+  const baseLimits = [2.4, 4, 90, 240];
+  const scene = get('scene');
+  const qInput = get('q');
+  const rInput = get('r');
+  const play = get('play');
+  const status = get('status');
+  const ns = 'http://www.w3.org/2000/svg';
+  let state = defaultState.slice();
+  let origin = state.slice();
+  let gain, held;
+  let steps = 0, running = false, frame = 0, clock = null, carry = 0;
+  let geometry;
+  let savedSignature = '';
+
+  function fixed(number, places) {
+    return (Math.abs(number) < 0.5 * 10 ** -places ? 0 : number).toFixed(places);
+  }
+  function stopReason() {
+    if (Math.abs(state[0]) > 2.4) return '小车超出 ±2.4 m';
+    if (Math.abs(state[2]) > Math.PI / 2) return '摆杆超过 ±90°';
+    return steps >= lastStep ? '6 秒演示结束' : '';
+  }
+  function buildTrack() {
+    const width = Math.max(1, scene.clientWidth);
+    const margin = (width + 4.8 * 7) / 6.8;
+    const scale = (width - 2 * margin) / 4.8;
+    const pivotY = scale + 13;
+    const bodyWidth = Math.max(26, Math.min(54, scale * .45));
+    const bodyHeight = Math.max(10, bodyWidth * .31);
+    const wheel = Math.max(3, bodyWidth * .085);
+    const bodyTop = -.26 * bodyHeight;
+    const wheelY = bodyTop + bodyHeight + wheel * .67;
+    const railY = pivotY + wheelY + wheel;
+    const height = Math.ceil(railY + 28);
+    geometry = {width, scale, pivotY, bodyWidth, bodyHeight};
+    set(scene, {viewBox:`0 0 ${width} ${height}`, height});
+    const track = get('track');
+    track.replaceChildren();
+    function put(tag, attributes, label) {
+      const el = document.createElementNS(ns, tag);
+      set(el, attributes);
+      if (label) el.textContent = label;
+      track.append(el);
+    }
+    put('line', {x1:margin, x2:width-margin, y1:railY, y2:railY, class:'cp-rail'});
+    for (const x of [-2.4, 0, 2.4]) {
+      const px = width / 2 + x * scale;
+      put('line', {x1:px,x2:px,y1:railY - 2,y2:railY + 5,class:'cp-rail'});
+      put('text', {x:px,y:railY + 19,'text-anchor':'middle',class:'text-small'}, (x > 0 ? '+' : '') + x + ' m');
+    }
+    set(get('vertical'), {y1:-scale});
+    set(get('body'), {x:-bodyWidth/2, y:bodyTop, width:bodyWidth, height:bodyHeight});
+    set(get('wheel-left'), {cx:-bodyWidth*.31, cy:wheelY, r:wheel});
+    set(get('wheel-right'), {cx:bodyWidth*.31, cy:wheelY, r:wheel});
+  }
+  function draw() {
+    if (!geometry) buildTrack();
+    const {width,scale,pivotY,bodyWidth,bodyHeight} = geometry;
+    const cartX = width / 2 + state[0] * scale;
+    const tipX = scale * Math.sin(state[2]);
+    const tipY = -scale * Math.cos(state[2]);
+    get('cart').setAttribute('transform', `translate(${cartX},${pivotY})`);
+    set(get('pole'), {x2:tipX,y2:tipY});
+    set(get('tip'), {cx:tipX,cy:tipY});
+    const direction = Math.sign(held.force);
+    const length = Math.abs(held.force) * Math.min(2.7, width*.005);
+    const start = direction * (bodyWidth/2 + 2);
+    const end = start + direction * length;
+    const y = bodyHeight*.22;
+    const head = Math.min(4,length*.4);
+    set(get('force-arrow'), {d:length < 1 ? '' : `M ${start} ${y} H ${end} M ${end-direction*head} ${y-head} L ${end} ${y} L ${end-direction*head} ${y+head}`});
+    for (let i = 0; i < 4; i++) {
+      const actual = state[i] * scales[i];
+      const bound = Math.abs(actual) <= baseLimits[i] ? baseLimits[i] : Math.ceil(Math.abs(actual));
+      inputs[i].min = -bound;
+      inputs[i].max = bound;
+      inputs[i].value = actual;
+      const value = fixed(actual,digits[i]) + units[i];
+      values[i].textContent = value;
+      inputs[i].setAttribute('aria-valuetext',value);
+    }
+    get('time').textContent = fixed(steps * stepSize,2);
+    get('request').textContent = fixed(held.request,2);
+    get('applied').textContent = fixed(held.force,2);
+    get('limit').textContent = Math.abs(held.request) > 10 ? '已饱和 · 限幅 ±10 N' : '限幅 ±10 N';
+    const reason = stopReason();
+    const message = reason || (running ? '运行中' : '已暂停');
+    if (status.textContent !== message) status.textContent = message;
+    play.textContent = running ? '暂停' : (steps > 0 && !reason ? '继续' : '开始');
+    play.disabled = Boolean(reason);
+  }
+  function weights() {
+    gain = designLqr(Number(qInput.value), Number(rInput.value));
+    get('q-value').textContent = Number(qInput.value).toFixed(1);
+    get('r-value').textContent = Number(rInput.value).toFixed(2);
+    get('gains').textContent = '[' + Array.from(gain,k=>fixed(k,2)).join(', ') + ']';
+  }
+  function save() {
+    const host = window.openai;
+    if (!host || typeof host.setWidgetState !== 'function') return;
+    const snapshot = {v:1, state:state.slice(), origin:origin.slice(), steps,
+      q:Number(qInput.value), r:Number(rInput.value), held:{request:held.request,force:held.force}};
+    savedSignature = JSON.stringify(snapshot);
+    host.setWidgetState({
+      modelContent:{x_m:state[0],v_m_s:state[1],theta_deg:state[2]/rad,omega_deg_s:state[3]/rad,
+        qAngle:snapshot.q,rForce:snapshot.r,time_s:steps*stepSize},
+      privateContent:snapshot
+    }).catch(()=>{});
+  }
+  function pause() {
+    running = false;
+    cancelAnimationFrame(frame);
+    clock = null;
+    carry = 0;
+  }
+  function tick(now) {
+    if (!running) return;
+    if (clock !== null) carry += Math.min((now - clock)/1000,.25);
+    clock = now;
+    while (carry >= stepSize && !stopReason()) {
+      if (steps % controlEvery === 0) held = control(state,gain);
+      state = advance(state, held.force, stepSize);
+      steps++;
+      carry -= stepSize;
+    }
+    if (stopReason()) { pause(); save(); }
+    draw();
+    if (running) frame = requestAnimationFrame(tick);
+  }
+  function rewind() {
+    pause();
+    state = origin.slice();
+    steps = 0;
+    held = control(state,gain);
+    draw();
+    save();
+  }
+  play.addEventListener('click', () => {
+    if (running) { pause(); save(); }
+    else if (!stopReason()) { running = true; clock = null; frame = requestAnimationFrame(tick); save(); }
+    draw();
+  });
+  get('retry').addEventListener('click',rewind);
+  inputs.forEach((input, i) => {
+    input.addEventListener('pointerdown', () => {
+      if (running) { pause(); draw(); save(); }
+    });
+    input.addEventListener('input', () => {
+      pause();
+      state[i] = Number(input.value)/scales[i];
+      origin = state.slice();
+      steps = 0;
+      held = control(state,gain);
+      draw();
+    });
+    input.addEventListener('change',save);
+  });
+  function retune() {
+    weights();
+    if (!running && steps % controlEvery === 0) held = control(state,gain);
+    draw();
+  }
+  for (const input of [qInput,rInput]) {
+    input.addEventListener('input',retune);
+    input.addEventListener('change',save);
+  }
+  get('defaults').addEventListener('click', () => {
+    qInput.value = 1; rInput.value = .1; retune(); save();
+  });
+  function restore(widgetState) {
+    const item = widgetState && widgetState.privateContent;
+    const vector = a => Array.isArray(a) && a.length === 4 && a.every(Number.isFinite);
+    if (!item || item.v !== 1 || !vector(item.state) || !vector(item.origin) ||
+        !Number.isInteger(item.steps) || item.steps < 0 || item.steps > lastStep ||
+        !Number.isFinite(item.q) || item.q < .1 || item.q > 50 ||
+        !Number.isFinite(item.r) || item.r < .01 || item.r > 1 ||
+        !item.held || !Number.isFinite(item.held.request) || !Number.isFinite(item.held.force) ||
+        Math.abs(item.held.force) > 10) return;
+    if (JSON.stringify(item) === savedSignature) return;
+    pause();
+    origin = item.origin.slice(); state = item.state.slice(); steps = item.steps;
+    qInput.value = item.q; rInput.value = item.r; weights();
+    held = {...item.held}; draw();
+  }
+  weights(); held = control(state,gain); buildTrack(); draw();
+  restore(window.openai && window.openai.widgetState);
+  window.addEventListener('openai:set_globals',e=>{
+    if (e.detail && e.detail.globals) restore(e.detail.globals.widgetState);
+  });
+  new ResizeObserver(()=>{buildTrack();draw();}).observe(root);
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden && running) {pause();draw();save();}
+  });
+})();
+</script>
+
+</body></html>
