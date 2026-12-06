@@ -28,8 +28,13 @@ PHYSICS_DT = 1 / PHYSICS_HZ
 State = tuple[float, float, float, float]
 
 
-def protocol_parameters() -> dict[str, Any]:
-    """Return the physical constants and thresholds used by this development benchmark."""
+def protocol_parameters(*, allow_disturbance: bool = False) -> dict[str, Any]:
+    """Return the physical constants and thresholds used by the cart-pole benchmark."""
+    disturbance_desc = (
+        "optional scalar horizontal cart force (N) superposed after ±10 N motor saturation"
+        if allow_disturbance
+        else "none"
+    )
     return {
         "cart_mass_kg": CART_MASS,
         "pole_mass_kg": POLE_MASS,
@@ -47,7 +52,7 @@ def protocol_parameters() -> dict[str, Any]:
         "stable_final_physics_steps": DWELL_STEPS,
         "target_si": [0.0, 0.0, 0.0, 0.0],
         "observation_noise": "optional additive (m, m/s, rad, rad/s)",
-        "external_disturbance": "none",
+        "external_disturbance": disturbance_desc,
     }
 
 
@@ -99,12 +104,27 @@ def _rk4(s: State, force: float) -> State:
     return tuple(s[i] + dt * (a[i] + 2 * b[i] + 2 * c[i] + d[i]) / 6 for i in range(4))
 
 
+def is_in_stable_band(state: State) -> bool:
+    """Return whether a 4D SI state lies inside the upright stability band."""
+    return all(abs(value) <= limit for value, limit in zip(state, STABLE_LIMITS, strict=True))
+
+
 class CartPole:
-    """Four SI observations; angle zero is upright. Evaluation starts with reset()."""
+    """Four SI observations; angle zero is upright. Evaluation starts with reset().
+
+    When ``allow_disturbance`` is False (the default), external disturbance inputs are
+    rejected so the legacy teaching baseline remains strictly unchanged. When True,
+    ``advance()`` accepts either ``()`` or a 1-tuple ``(disturbance_force_n,)`` in
+    newtons (positive right), superposed after motor saturation while ``control_effort``
+    integrates motor force only.
+    """
 
     dt = 1 / CONTROL_HZ
     action_limits = (-FORCE_LIMIT, FORCE_LIMIT)
     observation_fields = FIELDS
+
+    def __init__(self, *, allow_disturbance: bool = False) -> None:
+        self._allow_disturbance = bool(allow_disturbance)
 
     def reset(self, initial_state: tuple[float, ...]) -> None:
         if len(initial_state) != 4 or not all(map(isfinite, initial_state)):
@@ -117,6 +137,10 @@ class CartPole:
         self._dwell = 0
         self._angle_sq_sum = 0.0
         self._force_sq_integral = 0.0
+        self._had_disturbance = False
+        self._disturbance_end_steps: int | None = None
+        self._recovery_dwell = 0
+        self._recovery_time: float | None = None
 
     def observe(self, noise: tuple[float, ...]) -> dict[str, float]:
         if not noise:
@@ -136,24 +160,53 @@ class CartPole:
         }
 
     def advance(self, applied_action: float, disturbance: tuple[float, ...]) -> None:
-        if disturbance:
-            raise ValueError("this development benchmark has no external disturbance")
+        if not self._allow_disturbance:
+            if disturbance:
+                raise ValueError("this development benchmark has no external disturbance")
+            disturbance_force = 0.0
+        else:
+            if not disturbance:
+                disturbance_force = 0.0
+            elif len(disturbance) == 1 and isfinite(disturbance[0]):
+                disturbance_force = float(disturbance[0])
+            else:
+                raise ValueError(
+                    "disturbance must be empty or a single finite horizontal force (N)"
+                )
         if not -FORCE_LIMIT <= applied_action <= FORCE_LIMIT:
             raise ValueError("advance expects a finite, already limited cart force")
         if self._steps >= HORIZON_STEPS or self.outcome() is not None:
             raise ValueError("cannot advance a completed cart-pole episode")
+        total_force = applied_action + disturbance_force
+        pulse_active = disturbance_force != 0.0
+        if pulse_active:
+            self._had_disturbance = True
+            self._recovery_dwell = 0
         for _ in range(SUBSTEPS):
-            self._state = _rk4(self._state, applied_action)
+            self._state = _rk4(self._state, total_force)
             self._steps += 1
             self._angle_sq_sum += self._state[2] ** 2
             self._force_sq_integral += applied_action**2 * PHYSICS_DT
-            if all(
-                abs(value) <= limit
-                for value, limit in zip(self._state, STABLE_LIMITS, strict=True)
-            ):
+            in_band = is_in_stable_band(self._state)
+            if in_band:
                 self._dwell += 1
             else:
                 self._dwell = 0
+            if pulse_active:
+                self._disturbance_end_steps = self._steps
+                self._recovery_dwell = 0
+            elif self._had_disturbance and self._recovery_time is None:
+                if in_band:
+                    self._recovery_dwell += 1
+                    if (
+                        self._recovery_dwell >= DWELL_STEPS
+                        and self._disturbance_end_steps is not None
+                    ):
+                        self._recovery_time = (
+                            self._steps - self._disturbance_end_steps
+                        ) / PHYSICS_HZ
+                else:
+                    self._recovery_dwell = 0
             if self.outcome() is not None or self._steps == HORIZON_STEPS:
                 break
 
@@ -177,5 +230,12 @@ class CartPole:
         return {
             "tracking_error": sqrt(self._angle_sq_sum / self._steps) if self._steps else None,
             "control_effort": self._force_sq_integral,
-            "recovery_time": None,
+            "recovery_time": self._recovery_time,
         }
+
+
+class DisturbedCartPole(CartPole):
+    """Cart-pole benchmark configured to accept external horizontal cart impulses."""
+
+    def __init__(self) -> None:
+        super().__init__(allow_disturbance=True)

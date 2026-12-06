@@ -1,9 +1,13 @@
 import {
+  buildActiveComparison,
   formatSigned,
   parseEpisodesDataset,
+  pickDefaultControllerPair,
   reasonMeta,
+  resolveSelectedControllerSamples,
   sampleEpisodeAtTime,
   statusMeta,
+  summarizePairStatus,
 } from "./parser.js";
 import { renderCharts, renderStageCanvas } from "./renderer.js";
 
@@ -15,6 +19,8 @@ const state = {
   defaultAvailable: false,
   selectedSeed: null,
   selectedPairKey: null,
+  controllerAId: null,
+  controllerBId: null,
   currentTime: 0,
   playing: false,
   speed: 1,
@@ -26,11 +32,15 @@ const state = {
 };
 
 const dom = {
+  brandTitleText: document.getElementById("brand-title-text"),
+  telemetryStack: document.getElementById("telemetry-stack"),
   sourceChip: document.getElementById("source-chip"),
   fileInput: document.getElementById("jsonl-file-input"),
   reloadDefaultBtn: document.getElementById("reload-default-btn"),
   errorBanner: document.getElementById("error-banner"),
   scenarioButtons: document.getElementById("scenario-buttons"),
+  controllerASelect: document.getElementById("controller-a-select"),
+  controllerBSelect: document.getElementById("controller-b-select"),
   seedLabel: document.getElementById("seed-label"),
   seedSelect: document.getElementById("seed-select"),
   modeOverlayBtn: document.getElementById("mode-overlay-btn"),
@@ -47,18 +57,27 @@ const dom = {
   endFrameBtn: document.getElementById("end-frame-btn"),
   speedButtons: Array.from(document.querySelectorAll(".speed-btn")),
   parityBanner: document.getElementById("parity-banner"),
+  legendALabel: document.getElementById("legend-a-label"),
+  legendBLabel: document.getElementById("legend-b-label"),
   positionCanvas: document.getElementById("chart-position"),
   angleCanvas: document.getElementById("chart-angle"),
   forceCanvas: document.getElementById("chart-force"),
   toggleRequestedForce: document.getElementById("toggle-requested-force"),
   frameTableBody: document.getElementById("frame-table-body"),
   frameTableTitle: document.getElementById("frame-table-title"),
+  thAX: document.getElementById("th-a-x"),
+  thBX: document.getElementById("th-b-x"),
+  thATheta: document.getElementById("th-a-theta"),
+  thBTheta: document.getElementById("th-b-theta"),
+  thAForce: document.getElementById("th-a-force"),
+  thBForce: document.getElementById("th-b-force"),
   dropOverlay: document.getElementById("drop-overlay"),
 };
 
 function getControllerDom(prefix) {
   return {
     card: document.getElementById(`card-${prefix}`),
+    titleName: document.getElementById(`${prefix}-title-name`),
     intervalLabel: document.getElementById(`${prefix}-interval-label`),
     statusBadge: document.getElementById(`${prefix}-status-badge`),
     x: document.getElementById(`${prefix}-x`),
@@ -78,9 +97,19 @@ function getControllerDom(prefix) {
 }
 
 const ctrlDom = {
-  lqr: getControllerDom("lqr"),
-  pid: getControllerDom("pid"),
+  a: getControllerDom("lqr"),
+  b: getControllerDom("pid"),
 };
+
+function appendStrong(parent, text) {
+  const strong = document.createElement("strong");
+  strong.textContent = text;
+  parent.appendChild(strong);
+}
+
+function appendText(parent, text) {
+  parent.appendChild(document.createTextNode(text));
+}
 
 function showError(message) {
   if (!message) {
@@ -92,9 +121,15 @@ function showError(message) {
   dom.errorBanner.textContent = message;
 }
 
-function getActivePair() {
+function getActiveGroup() {
   if (!state.dataset) return null;
   return state.dataset.pairs.find((p) => p.key === state.selectedPairKey) || null;
+}
+
+function getActivePair() {
+  const group = getActiveGroup();
+  if (!group) return null;
+  return buildActiveComparison(group, state.controllerAId, state.controllerBId);
 }
 
 function getPairsForSeed(seed) {
@@ -181,8 +216,38 @@ function stepFrame(delta) {
   setTime(times[targetIdx], { pause: true });
 }
 
-function updateControllerCard(key, episode, sample) {
-  const ui = ctrlDom[key];
+function updateControllerLabels(pair) {
+  const labelA = pair?.controllerAId ? pair.controllerAId.toUpperCase() : "方法 A";
+  const labelB = pair?.controllerBId ? pair.controllerBId.toUpperCase() : "方法 B";
+
+  if (pair?.controllerAId && pair?.controllerBId) {
+    dom.brandTitleText.textContent = `倒立摆 ${labelA} 与 ${labelB} 轨迹回放`;
+    document.title = `${labelA} vs ${labelB} · 倒立摆轨迹回放 · Robot Control Lab`;
+    dom.telemetryStack.setAttribute("aria-label", `${labelA} 与 ${labelB} 实时状态对比`);
+  } else if (pair?.controllerAId) {
+    dom.brandTitleText.textContent = `倒立摆 ${labelA} 轨迹回放`;
+    document.title = `${labelA} · 倒立摆轨迹回放 · Robot Control Lab`;
+    dom.telemetryStack.setAttribute("aria-label", `${labelA} 实时状态对比`);
+  } else {
+    dom.brandTitleText.textContent = "倒立摆轨迹对比回放";
+    document.title = "倒立摆轨迹对比回放 · Robot Control Lab";
+    dom.telemetryStack.setAttribute("aria-label", "双控制器实时状态对比");
+  }
+
+  ctrlDom.a.titleName.textContent = labelA;
+  ctrlDom.b.titleName.textContent = labelB;
+  dom.legendALabel.textContent = `${labelA} 实际`;
+  dom.legendBLabel.textContent = `${labelB} 实际`;
+  dom.thAX.textContent = `${labelA} x (m)`;
+  dom.thBX.textContent = `${labelB} x (m)`;
+  dom.thATheta.textContent = `${labelA} θ (°)`;
+  dom.thBTheta.textContent = `${labelB} θ (°)`;
+  dom.thAForce.textContent = `${labelA} 请求 / 实际 (N)`;
+  dom.thBForce.textContent = `${labelB} 请求 / 实际 (N)`;
+}
+
+function updateControllerCard(slot, episode, sample, currentTime) {
+  const ui = ctrlDom[slot];
   if (!episode || !sample) {
     ui.card.classList.remove("ended-failure");
     ui.intervalLabel.textContent = "无记录";
@@ -205,14 +270,21 @@ function updateControllerCard(key, episode, sample) {
 
   const sMeta = statusMeta(episode.status);
   const rMeta = reasonMeta(episode.reason);
+  const frozenPastEnd = sample.ended && currentTime > episode.endTime_s + TIME_EPS;
 
   ui.statusBadge.className = `status-badge ${sMeta.badge}`;
-  ui.statusBadge.textContent = sample.ended ? `${sMeta.full} · 已结束` : sMeta.full;
+  ui.statusBadge.textContent = frozenPastEnd
+    ? `${sMeta.full} · 已冻结`
+    : sample.ended
+      ? `${sMeta.full} · 已结束`
+      : sMeta.full;
   ui.card.classList.toggle("ended-failure", sample.ended && episode.status === "failure");
 
   ui.intervalLabel.textContent = sample.isInitial
     ? `首帧 0 / ${episode.traceCount}`
-    : `区间 #${sample.step + 1} / ${episode.traceCount}`;
+    : frozenPastEnd
+      ? `末帧冻结 #${sample.step + 1} / ${episode.traceCount}`
+      : `区间 #${sample.step + 1} / ${episode.traceCount}`;
 
   ui.x.textContent = `${formatSigned(sample.x, 5)} m`;
   ui.v.textContent = `v = ${formatSigned(sample.v, 4)} m/s`;
@@ -228,17 +300,26 @@ function updateControllerCard(key, episode, sample) {
   } else {
     ui.req.textContent = `${formatSigned(sample.requested_action, 3)} N`;
     ui.app.textContent = `${formatSigned(sample.applied_action, 3)} N`;
-    ui.stepWindow.textContent = `区间 [${sample.intervalStart_s.toFixed(4)}s → ${sample.intervalEnd_s.toFixed(4)}s]`;
+    const distSuffix = sample.disturbance_n
+      ? ` · 脉冲 ${formatSigned(sample.disturbance_n, 2)} N`
+      : "";
+    ui.stepWindow.textContent = frozenPastEnd
+      ? `已于 ${episode.endTime_s.toFixed(6)} s 冻结（不外推）`
+      : `区间 [${sample.intervalStart_s.toFixed(4)}s → ${sample.intervalEnd_s.toFixed(4)}s]${distSuffix}`;
     ui.satPill.hidden = !sample.saturated;
     ui.appBox.classList.toggle("saturated", sample.saturated);
   }
 
-  ui.satCount.textContent = `全程限幅 ${episode.saturatedCount} / ${episode.traceCount} 次`;
+  const rec = episode.metrics?.recovery_time;
+  const recSuffix =
+    typeof rec === "number" && Number.isFinite(rec) ? ` · 恢复 ${rec.toFixed(3)} s` : "";
+  ui.satCount.textContent = `全程限幅 ${episode.saturatedCount} / ${episode.traceCount} 次${recSuffix}`;
   ui.reason.textContent = rMeta.full;
   ui.finalSummary.textContent = `${episode.endTime_s.toFixed(6)} s · x = ${formatSigned(episode.finalFrame.x, 5)} m`;
 }
 
 function renderParityBanner(pair) {
+  dom.parityBanner.replaceChildren();
   if (!pair) {
     dom.parityBanner.className = "parity-banner";
     dom.parityBanner.textContent = "尚未加载轨迹数据。";
@@ -247,30 +328,58 @@ function renderParityBanner(pair) {
   const d = pair.diagnostics;
   if (!d.bothPresent) {
     dom.parityBanner.className = "parity-banner";
-    dom.parityBanner.textContent = `工况 ${pair.scenario} (seed=${pair.seed}) 仅包含单侧控制器记录。`;
+    const span = document.createElement("span");
+    appendText(span, "工况 ");
+    appendStrong(span, pair.scenario);
+    appendText(span, ` (seed=${pair.seed}) 当前仅匹配到单侧控制器记录。`);
+    dom.parityBanner.appendChild(span);
     return;
   }
+
+  const left = document.createElement("span");
+  const right = document.createElement("span");
 
   if (d.allPosesIdentical && d.allAppliedIdentical && d.requestedDiffCount > 0) {
     const appText =
       d.sharedConstantApplied !== null
-        ? `全部 ${pair.lqr.traceCount} 次实际施力均为 ${formatSigned(d.sharedConstantApplied, 2)} N`
-        : `全部 ${pair.lqr.traceCount} 次实际施力完全一致`;
+        ? `全部 ${pair.epA.traceCount} 次实际施力均为 ${formatSigned(d.sharedConstantApplied, 2)} N`
+        : `全部 ${pair.epA.traceCount} 次实际施力完全一致`;
     dom.parityBanner.className = "parity-banner highlight";
-    dom.parityBanner.innerHTML =
-      `<span><strong>轨迹重合诊断：</strong>${d.requestedDiffCount} / ${pair.lqr.traceCount} 次控制周期请求推力不同，但${appText}，故姿态全程重合（max |Δx| = 0.00000 m, max |Δθ| = 0.0000°）。</span>` +
-      `<span>末帧：<strong>${pair.duration_s.toFixed(6)} s</strong> · <strong>x = ${formatSigned(pair.lqr.finalFrame.x, 5)} m</strong></span>`;
+    appendStrong(left, "轨迹重合诊断：");
+    appendText(
+      left,
+      `${d.requestedDiffCount} / ${pair.epA.traceCount} 次控制周期请求推力不同，但${appText}，故姿态全程重合（max |Δx| = 0.00000 m, max |Δθ| = 0.0000°）。`,
+    );
+    appendText(right, "末帧：");
+    appendStrong(right, `${pair.duration_s.toFixed(6)} s`);
+    appendText(right, " · ");
+    appendStrong(right, `x = ${formatSigned(pair.epA.finalFrame.x, 5)} m`);
+    dom.parityBanner.append(left, right);
     return;
   }
 
   dom.parityBanner.className = "parity-banner";
-  dom.parityBanner.innerHTML =
-    `<span>工况 <strong>${pair.scenario}</strong> (seed=${pair.seed}) · 共用时长 <strong>${pair.duration_s.toFixed(6)} s</strong> · 全程最大位置差 |Δx| = <strong>${d.maxAbsDx.toFixed(5)} m</strong> · 最大角差 |Δθ| = <strong>${d.maxAbsDThetaDeg.toFixed(3)}°</strong></span>` +
-    `<span>饱和次数：LQR ${pair.lqr.saturatedCount}/${pair.lqr.traceCount} · PID ${pair.pid.saturatedCount}/${pair.pid.traceCount}</span>`;
+  appendText(left, "工况 ");
+  appendStrong(left, pair.scenario);
+  appendText(left, ` (seed=${pair.seed}) · 共用时长 `);
+  appendStrong(left, `${pair.duration_s.toFixed(6)} s`);
+  appendText(left, ` · 共同观测时段 [0 → ${d.overlapEnd_s.toFixed(6)} s] 关键帧最大差 |Δx| = `);
+  appendStrong(left, `${d.maxAbsDx.toFixed(5)} m`);
+  appendText(left, " · |Δθ| = ");
+  appendStrong(left, `${d.maxAbsDThetaDeg.toFixed(3)}°`);
+  if (d.unequalDuration) {
+    appendText(left, "（较短轨迹提前结束后冻结不外推）");
+  }
+
+  appendText(
+    right,
+    `饱和次数：${pair.epA.controller_id} ${pair.epA.saturatedCount}/${pair.epA.traceCount} · ${pair.epB.controller_id} ${pair.epB.saturatedCount}/${pair.epB.traceCount}`,
+  );
+  dom.parityBanner.append(left, right);
 }
 
 function buildFrameTable(pair) {
-  dom.frameTableBody.innerHTML = "";
+  dom.frameTableBody.replaceChildren();
   state.activeRowIndex = -1;
   if (!pair) return;
 
@@ -278,16 +387,18 @@ function buildFrameTable(pair) {
 
   const frag = document.createDocumentFragment();
   pair.timelineTimes.forEach((t, rowIdx) => {
-    const lqrS = sampleEpisodeAtTime(pair.lqr, t);
-    const pidS = sampleEpisodeAtTime(pair.pid, t);
+    const pastEndA = Boolean(pair.epA) && t > pair.epA.endTime_s + TIME_EPS;
+    const pastEndB = Boolean(pair.epB) && t > pair.epB.endTime_s + TIME_EPS;
+    const sampleA = sampleEpisodeAtTime(pair.epA, t);
+    const sampleB = sampleEpisodeAtTime(pair.epB, t);
     const tr = document.createElement("tr");
     tr.dataset.time = String(t);
     tr.dataset.rowIndex = String(rowIdx);
 
-    const frameLabel = rowIdx === 0 ? "首帧 (init)" : `区间 #${rowIdx}`;
-    const formatForcePair = (s) => {
-      if (!s) return "—";
-      if (s.isInitial) return "—";
+    const frameLabel = rowIdx === 0 ? "首帧 (init)" : `关键帧 #${rowIdx}`;
+    const formatForcePair = (s, pastEnd) => {
+      if (!s || s.isInitial) return "—";
+      if (pastEnd) return "— (已结束)";
       const mark = s.saturated ? " !" : "";
       return `${formatSigned(s.requested_action, 3)} / ${formatSigned(s.applied_action, 3)}${mark}`;
     };
@@ -295,12 +406,18 @@ function buildFrameTable(pair) {
     const tdVals = [
       { text: frameLabel, cls: "" },
       { text: t.toFixed(6), cls: "" },
-      { text: lqrS ? formatSigned(lqrS.x, 5) : "—", cls: "col-lqr" },
-      { text: pidS ? formatSigned(pidS.x, 5) : "—", cls: "col-pid" },
-      { text: lqrS ? formatSigned(lqrS.theta_deg, 2) : "—", cls: "col-lqr" },
-      { text: pidS ? formatSigned(pidS.theta_deg, 2) : "—", cls: "col-pid" },
-      { text: formatForcePair(lqrS), cls: lqrS?.saturated ? "col-sat" : "col-lqr" },
-      { text: formatForcePair(pidS), cls: pidS?.saturated ? "col-sat" : "col-pid" },
+      { text: !sampleA ? "—" : pastEndA ? "— (冻结)" : formatSigned(sampleA.x, 5), cls: "col-lqr" },
+      { text: !sampleB ? "—" : pastEndB ? "— (冻结)" : formatSigned(sampleB.x, 5), cls: "col-pid" },
+      { text: !sampleA ? "—" : pastEndA ? "— (冻结)" : formatSigned(sampleA.theta_deg, 2), cls: "col-lqr" },
+      { text: !sampleB ? "—" : pastEndB ? "— (冻结)" : formatSigned(sampleB.theta_deg, 2), cls: "col-pid" },
+      {
+        text: formatForcePair(sampleA, pastEndA),
+        cls: !pastEndA && sampleA?.saturated ? "col-sat" : "col-lqr",
+      },
+      {
+        text: formatForcePair(sampleB, pastEndB),
+        cls: !pastEndB && sampleB?.saturated ? "col-sat" : "col-pid",
+      },
     ];
 
     for (const cell of tdVals) {
@@ -343,40 +460,66 @@ function highlightClosestTableRow(pair) {
   state.activeRowIndex = bestIdx;
 }
 
+function renderControllerSelectors() {
+  const group = getActiveGroup();
+  const ids = group?.controllerIds?.length ? group.controllerIds : (state.dataset?.controllerIds || []);
+
+  const populate = (selectEl, selectedId) => {
+    selectEl.replaceChildren();
+    for (const id of ids) {
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = id;
+      if (id === selectedId) opt.selected = true;
+      selectEl.appendChild(opt);
+    }
+    selectEl.disabled = ids.length <= 1;
+  };
+
+  if (ids.length > 0 && !ids.includes(state.controllerAId)) {
+    [state.controllerAId, state.controllerBId] = pickDefaultControllerPair(ids);
+  }
+  if (ids.length > 1 && (!state.controllerBId || !ids.includes(state.controllerBId))) {
+    state.controllerBId = ids.find((id) => id !== state.controllerAId) || ids[0];
+  } else if (ids.length <= 1) {
+    state.controllerBId = null;
+  }
+
+  populate(dom.controllerASelect, state.controllerAId);
+  populate(dom.controllerBSelect, state.controllerBId);
+}
+
 function renderScenarioButtons() {
-  dom.scenarioButtons.innerHTML = "";
+  dom.scenarioButtons.replaceChildren();
   const pairs = getPairsForSeed(state.selectedSeed);
 
-  for (const pair of pairs) {
+  for (const group of pairs) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = `scenario-btn${pair.key === state.selectedPairKey ? " active" : ""}`;
-    btn.dataset.pairKey = pair.key;
-    btn.dataset.scenario = pair.scenario;
+    btn.className = `scenario-btn${group.key === state.selectedPairKey ? " active" : ""}`;
+    btn.dataset.pairKey = group.key;
+    btn.dataset.scenario = group.scenario;
 
     const angleSpan = document.createElement("span");
     angleSpan.className = "scenario-angle";
-    angleSpan.textContent = pair.display.shortLabel;
+    angleSpan.textContent = group.display.shortLabel;
+
+    const epA = state.controllerAId ? group.controllers.get(state.controllerAId) || null : null;
+    const epB = state.controllerBId ? group.controllers.get(state.controllerBId) || null : null;
+    const statusInfo = summarizePairStatus(epA, epB);
 
     const tagSpan = document.createElement("span");
-    let tone = "";
-    if (pair.lqr && pair.pid && pair.lqr.status === pair.pid.status) {
-      if (pair.lqr.status === "success") tone = " ok";
-      else if (pair.lqr.status === "timeout") tone = " warn";
-      else if (pair.lqr.status === "failure") tone = " err";
-    }
-    tagSpan.className = `scenario-tag${tone}`;
-    tagSpan.textContent = pair.pairStatusSummary;
+    tagSpan.className = `scenario-tag${statusInfo.tone ? ` ${statusInfo.tone}` : ""}`;
+    tagSpan.textContent = statusInfo.text;
 
-    btn.appendChild(angleSpan);
-    btn.appendChild(tagSpan);
-    btn.addEventListener("click", () => selectPair(pair.key));
+    btn.append(angleSpan, tagSpan);
+    btn.addEventListener("click", () => selectPair(group.key));
     dom.scenarioButtons.appendChild(btn);
   }
 }
 
 function renderSeedSelector() {
-  dom.seedSelect.innerHTML = "";
+  dom.seedSelect.replaceChildren();
   if (!state.dataset) return;
   for (const seed of state.dataset.seeds) {
     const opt = document.createElement("option");
@@ -388,15 +531,26 @@ function renderSeedSelector() {
   dom.seedSelect.disabled = state.dataset.seeds.length <= 1;
 }
 
-function selectPair(pairKey) {
+function refreshActiveComparison({ resetTime = true } = {}) {
   stopPlayback();
-  state.selectedPairKey = pairKey;
-  state.currentTime = 0;
+  if (resetTime) {
+    state.currentTime = 0;
+  }
+  renderControllerSelectors();
   const pair = getActivePair();
+  if (pair && state.currentTime > pair.duration_s) {
+    state.currentTime = pair.duration_s;
+  }
+  updateControllerLabels(pair);
   renderScenarioButtons();
   renderParityBanner(pair);
   buildFrameTable(pair);
   renderFrame();
+}
+
+function selectPair(pairKey) {
+  state.selectedPairKey = pairKey;
+  refreshActiveComparison({ resetTime: true });
 }
 
 function renderFrame() {
@@ -407,32 +561,32 @@ function renderFrame() {
     dom.timelineSlider.value = "0";
     renderStageCanvas(dom.stageCanvas, {
       pair: null,
-      lqrSample: null,
-      pidSample: null,
+      sampleA: null,
+      sampleB: null,
       viewMode: state.viewMode,
       currentTime: 0,
     });
-    updateControllerCard("lqr", null, null);
-    updateControllerCard("pid", null, null);
+    updateControllerCard("a", null, null, 0);
+    updateControllerCard("b", null, null, 0);
     return;
   }
 
   const t = Math.max(0, Math.min(pair.duration_s, state.currentTime));
-  const lqrSample = sampleEpisodeAtTime(pair.lqr, t);
-  const pidSample = sampleEpisodeAtTime(pair.pid, t);
+  const sampleA = sampleEpisodeAtTime(pair.epA, t);
+  const sampleB = sampleEpisodeAtTime(pair.epB, t);
 
   dom.currentTimeLabel.textContent = `${t.toFixed(6)} s`;
   dom.totalTimeLabel.textContent = `/ ${pair.duration_s.toFixed(6)} s`;
   const ratio = pair.duration_s > 0 ? t / pair.duration_s : 0;
   dom.timelineSlider.value = String(Math.round(ratio * SLIDER_MAX));
 
-  updateControllerCard("lqr", pair.lqr, lqrSample);
-  updateControllerCard("pid", pair.pid, pidSample);
+  updateControllerCard("a", pair.epA, sampleA, t);
+  updateControllerCard("b", pair.epB, sampleB, t);
 
   renderStageCanvas(dom.stageCanvas, {
     pair,
-    lqrSample,
-    pidSample,
+    sampleA,
+    sampleB,
     viewMode: state.viewMode,
     currentTime: t,
   });
@@ -445,8 +599,8 @@ function renderFrame() {
     },
     {
       pair,
-      lqrSample,
-      pidSample,
+      sampleA,
+      sampleB,
       currentTime: t,
       showRequestedForce: state.showRequestedForce,
     },
@@ -461,6 +615,7 @@ function applyDataset(text, sourceLabel) {
   stopPlayback();
   state.dataset = parsed;
   state.selectedSeed = parsed.seeds[0];
+  [state.controllerAId, state.controllerBId] = pickDefaultControllerPair(parsed.controllerIds);
   const seedPairs = getPairsForSeed(state.selectedSeed);
   state.selectedPairKey = seedPairs.length > 0 ? seedPairs[0].key : null;
   state.currentTime = 0;
@@ -469,11 +624,19 @@ function applyDataset(text, sourceLabel) {
   dom.sourceChip.title = `${sourceLabel} (${parsed.episodeCount} 条记录)`;
 
   renderSeedSelector();
-  renderScenarioButtons();
-  const activePair = getActivePair();
-  renderParityBanner(activePair);
-  buildFrameTable(activePair);
-  renderFrame();
+  refreshActiveComparison({ resetTime: true });
+}
+
+function decodeSourceHeader(rawHeader, encodingHeader) {
+  if (!rawHeader) return "默认 episodes.jsonl";
+  if (encodingHeader === "utf-8-percent") {
+    try {
+      return decodeURIComponent(rawHeader);
+    } catch {
+      return rawHeader;
+    }
+  }
+  return rawHeader;
 }
 
 async function loadDefaultEpisodes() {
@@ -491,7 +654,10 @@ async function loadDefaultEpisodes() {
       renderFrame();
       return;
     }
-    const sourceHeader = response.headers.get("X-Episodes-Source") || "默认 episodes.jsonl";
+    const sourceHeader = decodeSourceHeader(
+      response.headers.get("X-Episodes-Source"),
+      response.headers.get("X-Episodes-Source-Encoding"),
+    );
     const text = await response.text();
     state.defaultAvailable = true;
     dom.reloadDefaultBtn.hidden = false;
@@ -561,10 +727,33 @@ function bindEvents() {
     loadDefaultEpisodes();
   });
 
+  dom.controllerASelect.addEventListener("change", (ev) => {
+    const nextA = ev.target.value;
+    if (nextA === state.controllerBId) {
+      state.controllerBId = state.controllerAId;
+    }
+    state.controllerAId = nextA;
+    refreshActiveComparison({ resetTime: false });
+  });
+
+  dom.controllerBSelect.addEventListener("change", (ev) => {
+    const nextB = ev.target.value;
+    if (nextB === state.controllerAId) {
+      state.controllerAId = state.controllerBId;
+    }
+    state.controllerBId = nextB;
+    refreshActiveComparison({ resetTime: false });
+  });
+
   dom.seedSelect.addEventListener("change", (ev) => {
+    const currentGroup = getActiveGroup();
+    const prevScenario = currentGroup?.scenario ?? null;
     state.selectedSeed = Number(ev.target.value);
     const pairs = getPairsForSeed(state.selectedSeed);
-    if (pairs.length > 0) {
+    const sameScenario = pairs.find((p) => p.scenario === prevScenario);
+    if (sameScenario) {
+      selectPair(sameScenario.key);
+    } else if (pairs.length > 0) {
       selectPair(pairs[0].key);
     }
   });
@@ -685,10 +874,17 @@ function bindEvents() {
 window.__cartpoleReplay = {
   getState: () => {
     const pair = getActivePair();
+    const { sampleA, sampleB, lqrSample, pidSample } = resolveSelectedControllerSamples(
+      pair,
+      state.currentTime,
+    );
     return {
       sourceLabel: state.dataset?.sourceLabel ?? null,
       episodeCount: state.dataset?.episodeCount ?? 0,
       pairCount: state.dataset?.pairs.length ?? 0,
+      controllerIds: state.dataset?.controllerIds ?? [],
+      controllerAId: pair?.controllerAId ?? null,
+      controllerBId: pair?.controllerBId ?? null,
       selectedScenario: pair?.scenario ?? null,
       selectedSeed: pair?.seed ?? null,
       currentTime: state.currentTime,
@@ -696,8 +892,10 @@ window.__cartpoleReplay = {
       playing: state.playing,
       speed: state.speed,
       viewMode: state.viewMode,
-      lqrSample: pair ? sampleEpisodeAtTime(pair.lqr, state.currentTime) : null,
-      pidSample: pair ? sampleEpisodeAtTime(pair.pid, state.currentTime) : null,
+      sampleA,
+      sampleB,
+      lqrSample,
+      pidSample,
       diagnostics: pair?.diagnostics ?? null,
     };
   },

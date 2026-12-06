@@ -6,6 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from .cartpole_comparison import run_cartpole_comparison
 from .cartpole_lqr import run_cartpole_lqr
 from .demo import demo
 from .study import verify
@@ -24,6 +25,24 @@ def main() -> int:
         "cartpole-pid-lqr", help="compare cascaded PID and LQR on four identical cases"
     )
     pair.add_argument("--out", type=Path, required=True, help="a new run directory")
+    comparison = commands.add_parser(
+        "cartpole-comparison",
+        help="run the frozen 24-case formal comparison across LQR, PID, and RL seeds",
+    )
+    comparison.add_argument("--out", type=Path, required=True, help="a new run directory")
+    comparison.add_argument(
+        "--weights-dir",
+        type=Path,
+        default=None,
+        help="optional directory containing frozen RL weight JSON files",
+    )
+    comparison.add_argument(
+        "--rl-seeds",
+        type=int,
+        nargs="+",
+        default=[11, 22, 33],
+        help="RL training seeds to include in the formal comparison (default: 11 22 33)",
+    )
     check = commands.add_parser(
         "verify", help="verify a completed run and recompute its summary"
     )
@@ -45,6 +64,20 @@ def main() -> int:
                 )
                 print(f"{label}: {outcome}")
             print(f"Cart-pole {'PID/LQR' if compare_pid else 'LQR'} run: {args.out}")
+        elif args.command == "cartpole-comparison":
+            summary = run_cartpole_comparison(
+                args.out,
+                rl_seeds=args.rl_seeds,
+                weights_dir=args.weights_dir,
+            )
+            for row in summary["by_controller"]:
+                rate = row["stability_rate"]
+                counts = row["status_counts"]
+                print(
+                    f"{row['scenario']} {row['controller_id']}: "
+                    f"stability={rate:.3f} (S={counts['success']} T={counts['timeout']} F={counts['failure']})"
+                )
+            print(f"Cart-pole formal comparison run: {args.out}")
         else:
             verify(args.directory)
             print(f"Verified: {args.directory}")

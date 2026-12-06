@@ -44,6 +44,34 @@ function prepareCanvas(canvas) {
   return { ctx, width, height };
 }
 
+function drawFrozenBadge(ctx, { originX, color, label, endTime_s, placementY }) {
+  ctx.save();
+  const text = `${label} 已于 ${endTime_s.toFixed(6)} s 冻结`;
+  ctx.font = '600 11px "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+  const tw = ctx.measureText(text).width;
+  const padX = 6;
+  const badgeW = tw + padX * 2;
+  const badgeH = 19;
+  const canvasW = ctx.canvas.width / (ctx.getTransform().a || 1);
+  let bx = originX - badgeW / 2;
+  bx = Math.max(10, Math.min(canvasW - badgeW - 10, bx));
+
+  ctx.fillStyle = "rgba(255, 255, 255, 0.94)";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([3, 2]);
+  ctx.beginPath();
+  ctx.roundRect(bx, placementY, badgeW, badgeH, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = color;
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, bx + padX, placementY + badgeH / 2 + 0.5);
+  ctx.restore();
+}
+
 function drawForceVector(ctx, { originX, originY, requested, applied, limitN, color, label, placementY }) {
   if (applied === null || applied === undefined) {
     return;
@@ -280,10 +308,11 @@ function drawCartAndPole(ctx, sample, {
   // Subtle label on cart when not secondary
   if (!isOverlaySecondary && tag) {
     ctx.fillStyle = "#ffffff";
-    ctx.font = '700 10px "Segoe UI", sans-serif';
+    ctx.font = '700 9.5px "Segoe UI", sans-serif';
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(tag, cartX, cartTop + cartH / 2 + 0.5);
+    const shortTag = tag.length > 7 ? tag.slice(0, 7) : tag;
+    ctx.fillText(shortTag, cartX, cartTop + cartH / 2 + 0.5);
   }
 
   ctx.restore();
@@ -395,7 +424,7 @@ function drawTrackLane(ctx, {
   ctx.restore();
 }
 
-export function renderStageCanvas(canvas, { pair, lqrSample, pidSample, viewMode, currentTime }) {
+export function renderStageCanvas(canvas, { pair, sampleA, sampleB, viewMode, currentTime }) {
   const { ctx, width, height } = prepareCanvas(canvas);
   ctx.clearRect(0, 0, width, height);
 
@@ -412,9 +441,12 @@ export function renderStageCanvas(canvas, { pair, lqrSample, pidSample, viewMode
     return;
   }
 
+  const labelA = (pair.controllerAId || "方法 A").toUpperCase();
+  const labelB = (pair.controllerBId || "方法 B").toUpperCase();
+
   const limitM = pair.trackLimit_m;
   let maxTipReachM = pair.maxAbsX;
-  for (const ep of [pair.lqr, pair.pid]) {
+  for (const ep of [pair.epA, pair.epB]) {
     if (!ep) continue;
     for (const f of ep.frames) {
       const tipReach = Math.abs(f.x + POLE_LENGTH_M * Math.sin(f.theta_rad));
@@ -472,16 +504,31 @@ export function renderStageCanvas(canvas, { pair, lqrSample, pidSample, viewMode
     topHeaderH / 2,
   );
 
-  // Live overlap / delta indicator on right of top bar
-  if (lqrSample && pidSample) {
-    const dx = Math.abs(pidSample.x - lqrSample.x);
-    const dTheta = Math.abs(pidSample.theta_deg - lqrSample.theta_deg);
-    const identicalNow = dx < 1e-9 && dTheta < 1e-7;
-    const statusText = identicalNow
-      ? `姿态重合 · Δx = 0.00000 m · Δθ = 0.0000°`
-      : `实时差值 · |Δx| = ${dx.toFixed(5)} m · |Δθ| = ${dTheta.toFixed(3)}°`;
+  // Live overlap / delta indicator on right of top bar (strictly within shared observed window)
+  const overlapEnd = pair.diagnostics?.overlapEnd_s ?? pair.duration_s;
+  const beyondOverlap =
+    Boolean(pair.diagnostics?.unequalDuration) && currentTime > overlapEnd + 1e-9;
+  const frozenPastEndA = Boolean(pair.epA) && currentTime > pair.epA.endTime_s + 1e-9;
+  const frozenPastEndB = Boolean(pair.epB) && currentTime > pair.epB.endTime_s + 1e-9;
+
+  if (sampleA && sampleB) {
+    let statusText;
+    let statusColor;
+    if (beyondOverlap) {
+      const endedLabel = frozenPastEndA ? labelA : labelB;
+      statusText = `超出共同观测时段 · ${endedLabel} 已于 ${overlapEnd.toFixed(6)} s 冻结`;
+      statusColor = "#92400e";
+    } else {
+      const dx = Math.abs(sampleB.x - sampleA.x);
+      const dTheta = Math.abs(sampleB.theta_deg - sampleA.theta_deg);
+      const identicalNow = dx < 1e-9 && dTheta < 1e-7;
+      statusText = identicalNow
+        ? `姿态重合 · Δx = 0.00000 m · Δθ = 0.0000°`
+        : `同刻差值 · |Δx| = ${dx.toFixed(5)} m · |Δθ| = ${dTheta.toFixed(3)}°`;
+      statusColor = identicalNow ? "#0f766e" : COLORS.text;
+    }
     ctx.textAlign = "right";
-    ctx.fillStyle = identicalNow ? "#0f766e" : COLORS.text;
+    ctx.fillStyle = statusColor;
     ctx.font = '600 11.5px ui-monospace, "Cascadia Mono", Consolas, sans-serif';
     ctx.fillText(statusText, width - 12, topHeaderH / 2);
   }
@@ -490,7 +537,6 @@ export function renderStageCanvas(canvas, { pair, lqrSample, pidSample, viewMode
   const limitN = Math.max(Math.abs(pair.actionLimits[0]), Math.abs(pair.actionLimits[1]), 10);
 
   if (!isStacked) {
-    // Overlay mode: both controllers share the exact same track and scale
     const laneTop = topHeaderH;
     const laneBottom = height - bottomRulerH;
     const trackY = laneBottom - 34;
@@ -508,56 +554,74 @@ export function renderStageCanvas(canvas, { pair, lqrSample, pidSample, viewMode
       showRuler: true,
     });
 
-    if (lqrSample) {
-      const geom = drawCartAndPole(ctx, lqrSample, {
+    if (sampleA) {
+      const geom = drawCartAndPole(ctx, sampleA, {
         trackY,
         xToPx,
         pxPerMeter,
         color: COLORS.lqr,
         darkColor: COLORS.lqrDark,
         isOverlaySecondary: false,
-        tag: "LQR",
+        tag: labelA,
         limitM,
       });
-      drawForceVector(ctx, {
-        originX: geom.cartX,
-        originY: geom.cartTop + geom.cartH * 0.35,
-        requested: lqrSample.requested_action,
-        applied: lqrSample.applied_action,
-        limitN,
-        color: COLORS.lqr,
-        label: "LQR",
-        placementY: laneTop + 30,
-      });
+      if (frozenPastEndA) {
+        drawFrozenBadge(ctx, {
+          originX: geom.cartX,
+          color: COLORS.lqrDark,
+          label: labelA,
+          endTime_s: pair.epA.endTime_s,
+          placementY: laneTop + 30,
+        });
+      } else {
+        drawForceVector(ctx, {
+          originX: geom.cartX,
+          originY: geom.cartTop + geom.cartH * 0.35,
+          requested: sampleA.requested_action,
+          applied: sampleA.applied_action,
+          limitN,
+          color: COLORS.lqr,
+          label: labelA,
+          placementY: laneTop + 30,
+        });
+      }
     }
 
-    if (pidSample) {
-      const geom = drawCartAndPole(ctx, pidSample, {
+    if (sampleB) {
+      const geom = drawCartAndPole(ctx, sampleB, {
         trackY,
         xToPx,
         pxPerMeter,
         color: COLORS.pid,
         darkColor: COLORS.pidDark,
-        isOverlaySecondary: Boolean(lqrSample),
-        tag: "PID",
+        isOverlaySecondary: Boolean(sampleA),
+        tag: labelB,
         limitM,
       });
-      drawForceVector(ctx, {
-        originX: geom.cartX,
-        originY: geom.cartTop + geom.cartH * 0.72,
-        requested: pidSample.requested_action,
-        applied: pidSample.applied_action,
-        limitN,
-        color: COLORS.pid,
-        label: "PID",
-        placementY: laneTop + 53,
-      });
+      if (frozenPastEndB) {
+        drawFrozenBadge(ctx, {
+          originX: geom.cartX,
+          color: COLORS.pidDark,
+          label: labelB,
+          endTime_s: pair.epB.endTime_s,
+          placementY: laneTop + 53,
+        });
+      } else {
+        drawForceVector(ctx, {
+          originX: geom.cartX,
+          originY: geom.cartTop + geom.cartH * 0.72,
+          requested: sampleB.requested_action,
+          applied: sampleB.applied_action,
+          limitN,
+          color: COLORS.pid,
+          label: labelB,
+          placementY: laneTop + 53,
+        });
+      }
     }
   } else {
-    // Stacked dual-track mode: vertically separated lanes sharing exact horizontal xToPx & pxPerMeter
     const midY = topHeaderH + laneAreaH / 2;
 
-    // Divider between lanes
     ctx.save();
     ctx.strokeStyle = COLORS.grid;
     ctx.lineWidth = 1.5;
@@ -567,86 +631,111 @@ export function renderStageCanvas(canvas, { pair, lqrSample, pidSample, viewMode
     ctx.stroke();
     ctx.restore();
 
-    const lqrTrackY = midY - 22;
+    const laneAY = midY - 22;
     drawTrackLane(ctx, {
       width,
       laneTop: topHeaderH,
       laneBottom: midY,
-      trackY: lqrTrackY,
+      trackY: laneAY,
       xToPx,
       pxPerMeter,
       limitM,
-      laneLabel: "LQR 轨道",
+      laneLabel: `${labelA} 轨道`,
       laneColor: COLORS.lqrDark,
       showRuler: false,
     });
-    if (lqrSample) {
-      const geom = drawCartAndPole(ctx, lqrSample, {
-        trackY: lqrTrackY,
+    if (sampleA) {
+      const geom = drawCartAndPole(ctx, sampleA, {
+        trackY: laneAY,
         xToPx,
         pxPerMeter,
         color: COLORS.lqr,
         darkColor: COLORS.lqrDark,
         isOverlaySecondary: false,
-        tag: "LQR",
+        tag: labelA,
         limitM,
       });
-      drawForceVector(ctx, {
-        originX: geom.cartX,
-        originY: geom.cartTop + geom.cartH / 2,
-        requested: lqrSample.requested_action,
-        applied: lqrSample.applied_action,
-        limitN,
-        color: COLORS.lqr,
-        label: "LQR",
-        placementY: topHeaderH + 28,
-      });
+      if (frozenPastEndA) {
+        drawFrozenBadge(ctx, {
+          originX: geom.cartX,
+          color: COLORS.lqrDark,
+          label: labelA,
+          endTime_s: pair.epA.endTime_s,
+          placementY: topHeaderH + 28,
+        });
+      } else {
+        drawForceVector(ctx, {
+          originX: geom.cartX,
+          originY: geom.cartTop + geom.cartH / 2,
+          requested: sampleA.requested_action,
+          applied: sampleA.applied_action,
+          limitN,
+          color: COLORS.lqr,
+          label: labelA,
+          placementY: topHeaderH + 28,
+        });
+      }
     }
 
-    const pidTrackY = height - bottomRulerH - 22;
+    const laneBY = height - bottomRulerH - 22;
     drawTrackLane(ctx, {
       width,
       laneTop: midY,
       laneBottom: height - bottomRulerH,
-      trackY: pidTrackY,
+      trackY: laneBY,
       xToPx,
       pxPerMeter,
       limitM,
-      laneLabel: "PID 轨道",
+      laneLabel: `${labelB} 轨道`,
       laneColor: COLORS.pidDark,
       showRuler: true,
     });
-    if (pidSample) {
-      const geom = drawCartAndPole(ctx, pidSample, {
-        trackY: pidTrackY,
+    if (sampleB) {
+      const geom = drawCartAndPole(ctx, sampleB, {
+        trackY: laneBY,
         xToPx,
         pxPerMeter,
         color: COLORS.pid,
         darkColor: COLORS.pidDark,
         isOverlaySecondary: false,
-        tag: "PID",
+        tag: labelB,
         limitM,
       });
-      drawForceVector(ctx, {
-        originX: geom.cartX,
-        originY: geom.cartTop + geom.cartH / 2,
-        requested: pidSample.requested_action,
-        applied: pidSample.applied_action,
-        limitN,
-        color: COLORS.pid,
-        label: "PID",
-        placementY: midY + 28,
-      });
+      if (frozenPastEndB) {
+        drawFrozenBadge(ctx, {
+          originX: geom.cartX,
+          color: COLORS.pidDark,
+          label: labelB,
+          endTime_s: pair.epB.endTime_s,
+          placementY: midY + 28,
+        });
+      } else {
+        drawForceVector(ctx, {
+          originX: geom.cartX,
+          originY: geom.cartTop + geom.cartH / 2,
+          requested: sampleB.requested_action,
+          applied: sampleB.applied_action,
+          limitN,
+          color: COLORS.pid,
+          label: labelB,
+          placementY: midY + 28,
+        });
+      }
     }
   }
 
-  // Subtle timestamp watermark in bottom-left
+  // Active external disturbance pulse badge (if present at currentTime)
+  const activeDist =
+    (sampleA && sampleA.disturbance_n) || (sampleB && sampleB.disturbance_n) || 0;
   ctx.save();
   ctx.fillStyle = "rgba(15, 23, 42, 0.55)";
   ctx.font = '600 11px ui-monospace, "Cascadia Mono", Consolas, monospace';
   ctx.textAlign = "left";
   ctx.textBaseline = "bottom";
-  ctx.fillText(`t = ${currentTime.toFixed(6)} s`, 12, height - 6);
+  const footerText = activeDist
+    ? `t = ${currentTime.toFixed(6)} s · 外力脉冲 ${formatSigned(activeDist, 2)} N`
+    : `t = ${currentTime.toFixed(6)} s`;
+  ctx.fillText(footerText, 12, height - 6);
   ctx.restore();
 }
 
@@ -867,17 +956,42 @@ function drawSampleDot(ctx, sample, value, { tToX, vToY, color }) {
 
 export function renderCharts({ positionCanvas, angleCanvas, forceCanvas }, {
   pair,
-  lqrSample,
-  pidSample,
+  sampleA,
+  sampleB,
   currentTime,
   showRequestedForce,
 }) {
   if (!pair) return;
 
+  const drawPulseWindows = (ctx, { tToX }) => {
+    if (pair.disturbanceWindows && pair.disturbanceWindows.length > 0) {
+      ctx.save();
+      ctx.fillStyle = "rgba(100, 116, 139, 0.16)";
+      for (const win of pair.disturbanceWindows) {
+        const x0 = tToX(win.start_s);
+        const x1 = tToX(win.end_s);
+        ctx.fillRect(x0, 0, Math.max(2, x1 - x0), ctx.canvas.height);
+      }
+      ctx.restore();
+    }
+    if (pair.diagnostics?.unequalDuration) {
+      const xEnd = tToX(pair.diagnostics.overlapEnd_s);
+      ctx.save();
+      ctx.strokeStyle = "#b45309";
+      ctx.lineWidth = 1.1;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(xEnd, 0);
+      ctx.lineTo(xEnd, ctx.canvas.height);
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
   // 1. Position x(t) chart
   const xs = [];
-  if (pair.lqr) xs.push(pair.lqr.bounds.minX, pair.lqr.bounds.maxX);
-  if (pair.pid) xs.push(pair.pid.bounds.minX, pair.pid.bounds.maxX);
+  if (pair.epA) xs.push(pair.epA.bounds.minX, pair.epA.bounds.maxX);
+  if (pair.epB) xs.push(pair.epB.bounds.minX, pair.epB.bounds.maxX);
   const rawMinX = Math.min(0, ...xs);
   const rawMaxX = Math.max(0, ...xs);
   const boundMinX = rawMinX < -1.4 ? Math.min(rawMinX, -pair.trackLimit_m) : rawMinX;
@@ -896,23 +1010,24 @@ export function renderCharts({ positionCanvas, angleCanvas, forceCanvas }, {
       { value: -pair.trackLimit_m, color: COLORS.limit, dash: [5, 4], label: "-2.4 m" },
     ],
     drawData: (ctx, helpers) => {
-      if (pair.lqr) {
-        drawLineSeries(ctx, pair.lqr.frames, (f) => f.x, {
+      drawPulseWindows(ctx, helpers);
+      if (pair.epA) {
+        drawLineSeries(ctx, pair.epA.frames, (f) => f.x, {
           ...helpers,
           color: COLORS.lqr,
           width: 2.3,
         });
       }
-      if (pair.pid) {
-        drawLineSeries(ctx, pair.pid.frames, (f) => f.x, {
+      if (pair.epB) {
+        drawLineSeries(ctx, pair.epB.frames, (f) => f.x, {
           ...helpers,
           color: COLORS.pid,
           width: 2.2,
           dash: pair.diagnostics.allPosesIdentical ? [6, 4] : [],
         });
       }
-      drawSampleDot(ctx, lqrSample, lqrSample?.x, { ...helpers, color: COLORS.lqr });
-      drawSampleDot(ctx, pidSample, pidSample?.x, { ...helpers, color: COLORS.pid });
+      drawSampleDot(ctx, sampleA, sampleA?.x, { ...helpers, color: COLORS.lqr });
+      drawSampleDot(ctx, sampleB, sampleB?.x, { ...helpers, color: COLORS.pid });
     },
   });
 
@@ -930,23 +1045,24 @@ export function renderCharts({ positionCanvas, angleCanvas, forceCanvas }, {
       { value: -90, color: COLORS.limit, dash: [5, 4], label: "-90°" },
     ],
     drawData: (ctx, helpers) => {
-      if (pair.lqr) {
-        drawLineSeries(ctx, pair.lqr.frames, (f) => f.theta_deg, {
+      drawPulseWindows(ctx, helpers);
+      if (pair.epA) {
+        drawLineSeries(ctx, pair.epA.frames, (f) => f.theta_deg, {
           ...helpers,
           color: COLORS.lqr,
           width: 2.3,
         });
       }
-      if (pair.pid) {
-        drawLineSeries(ctx, pair.pid.frames, (f) => f.theta_deg, {
+      if (pair.epB) {
+        drawLineSeries(ctx, pair.epB.frames, (f) => f.theta_deg, {
           ...helpers,
           color: COLORS.pid,
           width: 2.2,
           dash: pair.diagnostics.allPosesIdentical ? [6, 4] : [],
         });
       }
-      drawSampleDot(ctx, lqrSample, lqrSample?.theta_deg, { ...helpers, color: COLORS.lqr });
-      drawSampleDot(ctx, pidSample, pidSample?.theta_deg, { ...helpers, color: COLORS.pid });
+      drawSampleDot(ctx, sampleA, sampleA?.theta_deg, { ...helpers, color: COLORS.lqr });
+      drawSampleDot(ctx, sampleB, sampleB?.theta_deg, { ...helpers, color: COLORS.pid });
     },
   });
 
@@ -979,17 +1095,18 @@ export function renderCharts({ positionCanvas, angleCanvas, forceCanvas }, {
       },
     ],
     drawData: (ctx, helpers) => {
+      drawPulseWindows(ctx, helpers);
       if (showRequestedForce) {
-        if (pair.lqr) {
-          drawStepSeries(ctx, pair.lqr.frames, (f) => f.requested_action, {
+        if (pair.epA) {
+          drawStepSeries(ctx, pair.epA.frames, (f) => f.requested_action, {
             ...helpers,
             color: COLORS.lqrReq,
             width: 1.6,
             dash: [4, 3],
           });
         }
-        if (pair.pid) {
-          drawStepSeries(ctx, pair.pid.frames, (f) => f.requested_action, {
+        if (pair.epB) {
+          drawStepSeries(ctx, pair.epB.frames, (f) => f.requested_action, {
             ...helpers,
             color: COLORS.pidReq,
             width: 1.6,
@@ -997,23 +1114,23 @@ export function renderCharts({ positionCanvas, angleCanvas, forceCanvas }, {
           });
         }
       }
-      if (pair.lqr) {
-        drawStepSeries(ctx, pair.lqr.frames, (f) => f.applied_action, {
+      if (pair.epA) {
+        drawStepSeries(ctx, pair.epA.frames, (f) => f.applied_action, {
           ...helpers,
           color: COLORS.lqr,
           width: 2.5,
         });
       }
-      if (pair.pid) {
-        drawStepSeries(ctx, pair.pid.frames, (f) => f.applied_action, {
+      if (pair.epB) {
+        drawStepSeries(ctx, pair.epB.frames, (f) => f.applied_action, {
           ...helpers,
           color: COLORS.pid,
           width: 2.3,
           dash: pair.diagnostics.allAppliedIdentical ? [6, 4] : [],
         });
       }
-      drawSampleDot(ctx, lqrSample, lqrSample?.applied_action, { ...helpers, color: COLORS.lqr });
-      drawSampleDot(ctx, pidSample, pidSample?.applied_action, { ...helpers, color: COLORS.pid });
+      drawSampleDot(ctx, sampleA, sampleA?.applied_action, { ...helpers, color: COLORS.lqr });
+      drawSampleDot(ctx, sampleB, sampleB?.applied_action, { ...helpers, color: COLORS.pid });
     },
   });
 }
