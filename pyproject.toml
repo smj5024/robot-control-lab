@@ -18,10 +18,12 @@ packages = [
     "harness.benchmarks",
     "controllers",
     "controllers.traditional",
+    "controllers.rl",
     "replay",
 ]
 
 [tool.setuptools.package-data]
+"controllers.rl" = ["weights/*.json"]
 replay = ["static/*"]
 
 [tool.ruff]

@@ -142,10 +142,10 @@ reward_t   = 1.0 + r_precise + r_band - p_coarse - p_action - p_terminal
 
 ### 5.4 Training Budget & Checkpoint Selection
 - **Independent training seeds**: `11`, `22`, `33` (CPU, deterministic per seed).
-- **Budget per seed**: `120` PPO updates × `1,024` control steps per update = **`122,880` control steps** (`6,144,000` physics substeps maximum per seed).
+- **Budget per seed**: `120` PPO updates × `1,024` control steps per update = **exact `122,880` control steps** (when a rollout reaches the remaining quota of an update, the segment is truncated at the exact quota and bootstrapped from the final observed critic value `V(s)`, while true out-of-bounds failures use zero bootstrap).
 - **PPO hyperparameters**: `gamma = 0.99`, `gae_lambda = 0.95`, `clip_eps = 0.20`, `ppo_epochs = 4`, `minibatch_size = 128`, `adam_lr_actor = 3e-3 -> 3e-4` (linear decay), `adam_lr_critic = 5e-3 -> 5e-4` (linear decay), `max_grad_norm = 0.5`.
-- **Checkpoint selection**: evaluate the deterministic actor every `10` updates (and at the final update `120`) on the 16 isolated `development_cases`. Freeze the checkpoint maximizing `(dev_success_count, dev_mean_return)`.
-- **Artifact storage**: frozen JSON weights saved under `controllers/rl/weights/ppo_cartpole_v1_seed{11,22,33}.json` with embedded architecture, normalization constants, training metadata, and SHA-256 weight digest.
+- **Checkpoint selection**: update `0` (untrained random weights) is evaluated once on the 16 isolated `development_cases` and saved as `initial_dev_summary` for reference only—it **never** participates in checkpoint selection. Selection evaluates the deterministic actor at updates `10, 20, ..., 120` on the 16 isolated `development_cases`, records `final_dev_summary` at update `120`, and freezes the candidate maximizing `(dev_success_count, dev_mean_return)` as `selected_dev_summary`.
+- **Artifact storage & integrity binding**: frozen JSON weights saved under `controllers/rl/weights/ppo_cartpole_v1_seed{11,22,33}.json`. Every file binds the complete inference configuration (`method`, `protocol_revision`, `revision`, `training_seed`, `action_scale_n`, `observation_normalization.{fields,scale,clip}`, and `actor`) via `inference_sha256` in addition to `weights_sha256`. Evaluation reads and validates each snapshot once in memory (`load_verified_policy_snapshot`), records `file_sha256`, `inference_sha256`, and `weights_sha256` in `manifest.json`, and builds fresh policy instances from that verified in-memory snapshot.
 
 ## 6. Registered Controllers for Formal Comparison
 

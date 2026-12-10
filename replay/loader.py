@@ -264,6 +264,121 @@ def resolve_default_episodes_path(search_root: Path | None = None) -> Path | Non
     return None
 
 
+def sample_episode_at_time(episode: Mapping[str, Any], t: float) -> dict[str, Any]:
+    """Sample a validated episode at time ``t`` using the same contract as ``parser.js``.
+
+    - ``t <= t_0`` returns exact ``initial_state`` without an active interval.
+    - ``t >= t_end`` freezes on the exact final recorded frame without extrapolation.
+    - Inside ``(t_{k-1}, t_k]``, state blends linearly between recorded frames without
+      recomputing dynamics while action holds the interval's recorded value.
+    """
+    init = episode["initial_state"]
+    frames: list[dict[str, Any]] = [
+        {
+            "time_s": float(init.get("time_s", 0.0)),
+            "x": float(init["x"]),
+            "v": float(init["v"]),
+            "theta": float(init["theta"]),
+            "omega": float(init["omega"]),
+            "requested_action": None,
+            "applied_action": None,
+            "is_initial": True,
+        }
+    ]
+    for step in episode["trace"]:
+        if step.get("state_after") is None:
+            continue
+        after = step["state_after"]
+        frames.append(
+            {
+                "time_s": float(after["time_s"]),
+                "x": float(after["x"]),
+                "v": float(after["v"]),
+                "theta": float(after["theta"]),
+                "omega": float(after["omega"]),
+                "requested_action": float(step["requested_action"]),
+                "applied_action": float(step["applied_action"]),
+                "is_initial": False,
+            }
+        )
+
+    eps = 1e-9
+    first = frames[0]
+    last = frames[-1]
+    if len(frames) == 1 or t <= first["time_s"] + eps:
+        return {**first, "ended": len(frames) == 1, "interpolated": False}
+    if t >= last["time_s"] - eps:
+        return {**last, "ended": True, "interpolated": False}
+
+    lo, hi = 1, len(frames) - 1
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if frames[mid]["time_s"] < t - eps:
+            lo = mid + 1
+        else:
+            hi = mid
+    prev_f, curr_f = frames[lo - 1], frames[lo]
+    if abs(t - curr_f["time_s"]) <= eps or curr_f["time_s"] <= prev_f["time_s"]:
+        return {**curr_f, "ended": lo == len(frames) - 1, "interpolated": False}
+
+    alpha = max(0.0, min(1.0, (t - prev_f["time_s"]) / (curr_f["time_s"] - prev_f["time_s"])))
+
+    def _lerp(a: float, b: float) -> float:
+        return a if a == b else a + (b - a) * alpha
+
+    return {
+        "time_s": t,
+        "x": _lerp(prev_f["x"], curr_f["x"]),
+        "v": _lerp(prev_f["v"], curr_f["v"]),
+        "theta": _lerp(prev_f["theta"], curr_f["theta"]),
+        "omega": _lerp(prev_f["omega"], curr_f["omega"]),
+        "requested_action": curr_f["requested_action"],
+        "applied_action": curr_f["applied_action"],
+        "is_initial": False,
+        "ended": False,
+        "interpolated": True,
+    }
+
+
+def compute_overlap_diagnostics(
+    ep_a: Mapping[str, Any], ep_b: Mapping[str, Any]
+) -> dict[str, Any]:
+    """Compute timestamp-aligned max pose deltas over the shared observed window."""
+    eps = 1e-9
+    times_a = [float(ep_a["initial_state"].get("time_s", 0.0))] + [
+        float(s["state_after"]["time_s"])
+        for s in ep_a["trace"]
+        if s.get("state_after") is not None
+    ]
+    times_b = [float(ep_b["initial_state"].get("time_s", 0.0))] + [
+        float(s["state_after"]["time_s"])
+        for s in ep_b["trace"]
+        if s.get("state_after") is not None
+    ]
+    overlap_end_s = min(times_a[-1], times_b[-1])
+    merged = sorted(t for t in (*times_a, *times_b) if t <= overlap_end_s + eps)
+    overlap_times: list[float] = []
+    for t in merged:
+        if not overlap_times or abs(t - overlap_times[-1]) > eps:
+            overlap_times.append(t)
+
+    max_dx = 0.0
+    max_dtheta_deg = 0.0
+    for t in overlap_times:
+        sa = sample_episode_at_time(ep_a, t)
+        sb = sample_episode_at_time(ep_b, t)
+        max_dx = max(max_dx, abs(sa["x"] - sb["x"]))
+        max_dtheta_deg = max(max_dtheta_deg, abs(math.degrees(sa["theta"] - sb["theta"])))
+
+    return {
+        "overlap_end_s": overlap_end_s,
+        "unequal_duration": abs(times_a[-1] - times_b[-1]) > eps,
+        "overlap_keyframe_count": len(overlap_times),
+        "max_abs_dx": max_dx,
+        "max_abs_dtheta_deg": max_dtheta_deg,
+    }
+
+
 def load_episodes_text(path: Path) -> str:
     """Read and validate a local JSONL episodes file and return its raw UTF-8 text."""
     text = path.read_text(encoding="utf-8")

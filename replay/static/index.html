@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>倒立摆 PID vs LQR 轨迹回放 · Robot Control Lab</title>
+    <title>倒立摆轨迹对比回放 · Robot Control Lab</title>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -11,11 +11,11 @@
       <header class="topbar">
         <div class="brand">
           <h1>
-            倒立摆 PID 与 LQR 轨迹回放
+            <span id="brand-title-text" data-testid="brand-title-text">倒立摆轨迹对比回放</span>
             <span class="brand-pill">纯记录回放 · 无动力学重算</span>
           </h1>
           <p class="brand-sub">
-            按 scenario 与 seed 配对，按 controller_id 区分 lqr / pid · 右为正 · 角度输入 rad 展示为度 (°) · 推力单位 N
+            按 scenario 与 seed 配对，按 controller_id 选择任意两种方法对照 · 右为正 · 角度输入 rad 展示为度 (°) · 推力单位 N
           </p>
         </div>
 
@@ -49,11 +49,17 @@
 
       <section class="scenario-bar" aria-label="工况与视图选择">
         <div class="scenario-group">
-          <span class="scenario-group-label">初始倾角工况</span>
+          <span class="scenario-group-label">工况</span>
           <div id="scenario-buttons" class="scenario-group" data-testid="scenario-buttons"></div>
         </div>
 
         <div class="view-controls">
+          <label for="controller-a-select" class="scenario-group-label">方法 A</label>
+          <select id="controller-a-select" class="seed-select" data-testid="controller-a-select"></select>
+
+          <label for="controller-b-select" class="scenario-group-label">方法 B</label>
+          <select id="controller-b-select" class="seed-select" data-testid="controller-b-select"></select>
+
           <label for="seed-select" class="scenario-group-label" id="seed-label">Seed</label>
           <select id="seed-select" class="seed-select" data-testid="seed-select"></select>
 
@@ -135,12 +141,12 @@
           </div>
         </section>
 
-        <aside class="telemetry-stack" aria-label="PID 与 LQR 实时状态对比">
+        <aside class="telemetry-stack" id="telemetry-stack" aria-label="双控制器实时状态对比">
           <article class="controller-card lqr" id="card-lqr" data-testid="card-lqr">
             <div class="ctrl-head">
               <div class="ctrl-title">
                 <span class="ctrl-dot lqr"></span>
-                <span>LQR</span>
+                <span id="lqr-title-name" data-testid="lqr-title-name">方法 A</span>
                 <span class="metric-sub" id="lqr-interval-label">帧 0 / 0</span>
               </div>
               <span class="status-badge neutral" id="lqr-status-badge" data-testid="lqr-status-badge">—</span>
@@ -188,7 +194,7 @@
             <div class="ctrl-head">
               <div class="ctrl-title">
                 <span class="ctrl-dot pid"></span>
-                <span>PID</span>
+                <span id="pid-title-name" data-testid="pid-title-name">方法 B</span>
                 <span class="metric-sub" id="pid-interval-label">帧 0 / 0</span>
               </div>
               <span class="status-badge neutral" id="pid-status-badge" data-testid="pid-status-badge">—</span>
@@ -238,8 +244,8 @@
         <div class="section-header">
           <h2 class="section-title">共用时间轴曲线（点击或拖动图表可直接跳转时刻）</h2>
           <div class="legend-row">
-            <span class="legend-item"><span class="swatch lqr"></span>LQR 实际</span>
-            <span class="legend-item"><span class="swatch pid"></span>PID 实际</span>
+            <span class="legend-item"><span class="swatch lqr"></span><span id="legend-a-label">方法 A 实际</span></span>
+            <span class="legend-item"><span class="swatch pid"></span><span id="legend-b-label">方法 B 实际</span></span>
             <span class="legend-item"><span class="swatch dashed"></span>虚线：请求推力</span>
             <label class="checkbox-label">
               <input type="checkbox" id="toggle-requested-force" checked />
@@ -275,12 +281,12 @@
               <tr>
                 <th>帧 / 区间</th>
                 <th>time_s (s)</th>
-                <th>LQR x (m)</th>
-                <th>PID x (m)</th>
-                <th>LQR θ (°)</th>
-                <th>PID θ (°)</th>
-                <th>LQR 请求 / 实际 (N)</th>
-                <th>PID 请求 / 实际 (N)</th>
+                <th id="th-a-x">方法 A x (m)</th>
+                <th id="th-b-x">方法 B x (m)</th>
+                <th id="th-a-theta">方法 A θ (°)</th>
+                <th id="th-b-theta">方法 B θ (°)</th>
+                <th id="th-a-force">方法 A 请求 / 实际 (N)</th>
+                <th id="th-b-force">方法 B 请求 / 实际 (N)</th>
               </tr>
             </thead>
             <tbody id="frame-table-body"></tbody>

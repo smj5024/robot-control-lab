@@ -10,7 +10,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from .loader import load_episodes_text, pair_episodes, parse_episodes_jsonl
 
@@ -149,7 +149,10 @@ def _make_handler(episodes_path: Path | None) -> type[BaseHTTPRequestHandler]:
                 self._send_bytes(
                     raw.encode("utf-8"),
                     content_type="application/x-ndjson; charset=utf-8",
-                    extra_headers={"X-Episodes-Source": str(episodes_path)},
+                    extra_headers={
+                        "X-Episodes-Source": quote(str(episodes_path), safe=""),
+                        "X-Episodes-Source-Encoding": "utf-8-percent",
+                    },
                 )
                 return
 

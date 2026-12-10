@@ -58,7 +58,57 @@ def _observations(episodes: list[dict], metric: str) -> dict:
     }
 
 
-def _controller_row(scenario: str, controller: dict, episodes: list[dict]) -> dict:
+def _case_has_disturbance(case_row: dict | None, episode: dict) -> bool:
+    if case_row is not None and isinstance(case_row.get("inputs"), list):
+        return any(
+            any(value != 0 for value in step.get("disturbance", ()))
+            for step in case_row["inputs"]
+            if isinstance(step, dict)
+        )
+    return any(
+        any(value != 0 for value in step.get("disturbance", ()))
+        for step in episode.get("trace", ())
+        if isinstance(step, dict)
+    )
+
+
+def _recovery_events(
+    episodes: list[dict],
+    cases_by_key: dict[tuple[str, int], dict],
+) -> dict:
+    disturbed = 0
+    recovered = 0
+    unrecovered = 0
+    no_event = 0
+    for episode in episodes:
+        key = (episode["scenario"], episode["seed"])
+        has_event = _case_has_disturbance(cases_by_key.get(key), episode)
+        observed = episode["metrics"]["recovery_time"] is not None
+        if has_event:
+            disturbed += 1
+            if observed:
+                recovered += 1
+            else:
+                unrecovered += 1
+        else:
+            no_event += 1
+    return {
+        "disturbed_episodes": disturbed,
+        "recovered": recovered,
+        "unrecovered": unrecovered,
+        "no_event": no_event,
+        "unrecovered_rate": (unrecovered / disturbed) if disturbed else None,
+    }
+
+
+def _controller_row(
+    scenario: str,
+    controller: dict,
+    episodes: list[dict],
+    *,
+    report_recovery_events: bool = False,
+    cases_by_key: dict[tuple[str, int], dict] | None = None,
+) -> dict:
     counts = {status: 0 for status in STATUSES}
     for episode in episodes:
         counts[episode["status"]] += 1
@@ -76,6 +126,8 @@ def _controller_row(scenario: str, controller: dict, episodes: list[dict]) -> di
         "control_effort": _observations(successes, "control_effort"),
         "recovery_time": _observations(episodes, "recovery_time"),
     }
+    if report_recovery_events:
+        result["recovery_events"] = _recovery_events(episodes, cases_by_key or {})
     if "method" in controller:
         result["method"] = controller["method"]
     return result
@@ -211,7 +263,10 @@ def summarize(manifest: dict, episodes: list[dict]) -> dict:
     controller_rows = []
     paired_rows = []
     controller_comparisons = []
-    pair = manifest.get("protocol", {}).get("controller_pair")
+    protocol = manifest.get("protocol", {})
+    pair = protocol.get("controller_pair")
+    report_events = bool(protocol.get("report_recovery_events", False))
+    cases_by_key = {(row["scenario"], row["seed"]): row for row in manifest["cases"]}
     for scenario, seeds in scenario_seeds.items():
         by_id = {}
         for controller_id, controller in controllers.items():
@@ -221,7 +276,15 @@ def summarize(manifest: dict, episodes: list[dict]) -> dict:
                 ]
             except KeyError as exc:
                 raise ValueError(f"missing episode {exc.args[0]!r}") from exc
-            controller_rows.append(_controller_row(scenario, controller, by_id[controller_id]))
+            controller_rows.append(
+                _controller_row(
+                    scenario,
+                    controller,
+                    by_id[controller_id],
+                    report_recovery_events=report_events,
+                    cases_by_key=cases_by_key,
+                )
+            )
         traditional_ids = [
             key for key, row in controllers.items() if row["family"] == "traditional"
         ]
@@ -242,18 +305,24 @@ def summarize(manifest: dict, episodes: list[dict]) -> dict:
                 )
             )
 
+    metric_scope = {
+        "stability_rate": "Successes divided by all registered episodes, including failures and timeouts.",
+        "tracking_error": "Mean of observed episode values among successful episodes only.",
+        "control_effort": "Mean of observed episode values among successful episodes only.",
+        "recovery_time": "Mean among observed recoveries across all statuses. Unobserved times are counted separately.",
+        "paired_metric_differences_rl_minus_traditional": (
+            "Mean of within-case differences for matching scenario and evaluation seed. "
+            "Tracking error and control effort require two successful episodes with observed values. "
+            "Recovery time requires two observed recoveries, regardless of final status."
+        ),
+    }
+    if report_events:
+        metric_scope["recovery_events"] = (
+            "Separates episodes with no disturbance event from disturbed episodes that "
+            "recovered or remained unrecovered by episode end."
+        )
     report = {
-        "metric_scope": {
-            "stability_rate": "Successes divided by all registered episodes, including failures and timeouts.",
-            "tracking_error": "Mean of observed episode values among successful episodes only.",
-            "control_effort": "Mean of observed episode values among successful episodes only.",
-            "recovery_time": "Mean among observed recoveries across all statuses. Unobserved times are counted separately.",
-            "paired_metric_differences_rl_minus_traditional": (
-                "Mean of within-case differences for matching scenario and evaluation seed. "
-                "Tracking error and control effort require two successful episodes with observed values. "
-                "Recovery time requires two observed recoveries, regardless of final status."
-            ),
-        },
+        "metric_scope": metric_scope,
         "by_controller": controller_rows,
         "paired_comparisons": paired_rows,
     }
