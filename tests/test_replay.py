@@ -547,6 +547,7 @@ def test_js_debug_api_resolves_lqr_and_pid_samples_by_controller_identity() -> N
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
+const tCrit = 2.5813333333333333;
 const mkEp = (cid, xVal, tEnd = 0.2) => ({{
   scenario: "large-tilt",
   seed: 1005,
@@ -555,14 +556,29 @@ const mkEp = (cid, xVal, tEnd = 0.2) => ({{
   action_limits: [-10, 10],
   observation_fields: ["x", "v", "theta", "omega"],
   initial_state: {{ time_s: 0, x: 0, v: 0, theta: 0.4, omega: 0 }},
-  trace: [
-    {{
-      step: 0,
-      requested_action: 1.0,
-      applied_action: 1.0,
-      state_after: {{ time_s: tEnd, x: xVal, v: 0, theta: 0.1, omega: 0 }},
-    }},
-  ],
+  trace: tEnd > tCrit + 1e-9
+    ? [
+        {{
+          step: 0,
+          requested_action: 1.0,
+          applied_action: 1.0,
+          state_after: {{ time_s: tCrit, x: xVal, v: 0, theta: 0.1, omega: 0 }},
+        }},
+        {{
+          step: 1,
+          requested_action: 0.5,
+          applied_action: 0.5,
+          state_after: {{ time_s: tEnd, x: xVal * 0.5, v: 0, theta: 0.02, omega: 0 }},
+        }},
+      ]
+    : [
+        {{
+          step: 0,
+          requested_action: 1.0,
+          applied_action: 1.0,
+          state_after: {{ time_s: tEnd, x: xVal, v: 0, theta: 0.1, omega: 0 }},
+        }},
+      ],
   status: "success",
   reason: "stable_at_horizon",
   metrics: {{ tracking_error: 0.1, control_effort: 1.0, recovery_time: null }},
@@ -716,8 +732,6 @@ const jumpToTime = (targetS) => {{
   assert.ok(row, `keyframe row for ${{targetS}} not found`);
   row.dispatch("click");
 }};
-
-const tCrit = 2.5813333333333333;
 
 // 1. PPO-22 / PPO-11: both legacy fields must be null; sampleA/sampleB preserve left/right order
 selectPair("ppo-seed22", "ppo-seed11");
