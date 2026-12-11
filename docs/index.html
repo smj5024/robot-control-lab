@@ -1,0 +1,2279 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>从传统建模到强化学习：小车倒立摆控制全景解析 · Robot Control Lab</title>
+<style>
+:root {
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --surface-alt: #f0ede6;
+  --ink: #1a2836;
+  --ink-soft: #4e6273;
+  --ink-muted: #768897;
+  --border: #dcd6ca;
+  --border-strong: #c2bab0;
+  --lqr: #126e9a;
+  --lqr-soft: #e6f3f8;
+  --pid: #b8531b;
+  --pid-soft: #fbeef0;
+  --ppo: #1f7a54;
+  --ppo-soft: #e7f6ee;
+  --warn: #b45309;
+  --warn-soft: #fef3c7;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --radius: 14px;
+  --shadow: 0 10px 30px rgba(26, 40, 54, 0.07);
+  --font-sans: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Top bar */
+.topbar {
+  height: 52px;
+  flex: 0 0 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 22px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  z-index: 20;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+.brand-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--lqr), var(--ppo));
+}
+.topbar-center {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.chapter-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.icon-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+.icon-btn:hover { background: var(--surface-alt); border-color: var(--border-strong); }
+.icon-btn:active { transform: translateY(1px); }
+.icon-btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+.icon-btn.primary:hover { background: #26394c; }
+
+/* Progress track */
+.progress-track {
+  height: 3px;
+  background: var(--border);
+  flex: 0 0 3px;
+}
+.progress-fill {
+  height: 100%;
+  width: 8.33%;
+  background: linear-gradient(90deg, var(--lqr), var(--ppo));
+  transition: width 0.25s ease;
+}
+
+/* Deck stage */
+.deck {
+  flex: 1 1 auto;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.slide {
+  display: none;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  padding: 18px 32px 20px;
+}
+.slide.active {
+  display: block;
+  animation: slideFade 0.2s ease-out;
+}
+@keyframes slideFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.slide-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+}
+
+/* Typography */
+.eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--lqr);
+  margin: 0 0 4px;
+}
+h1 {
+  font-size: clamp(28px, 3.6vw, 44px);
+  line-height: 1.18;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-size: clamp(22px, 2.4vw, 30px);
+  line-height: 1.24;
+  margin: 0;
+  letter-spacing: -0.015em;
+}
+h3 {
+  font-size: 16px;
+  margin: 0 0 8px;
+  line-height: 1.35;
+}
+.subtitle {
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+  margin: 4px 0 0;
+  max-width: 920px;
+}
+
+/* Layouts */
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.grid-2-wide { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr); gap: 16px; }
+.grid-2-left { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--shadow);
+}
+.card.soft { background: var(--surface-alt); box-shadow: none; }
+.card.accent-lqr { border-top: 3px solid var(--lqr); }
+.card.accent-pid { border-top: 3px solid var(--pid); }
+.card.accent-ppo { border-top: 3px solid var(--ppo); }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.badge.lqr { background: var(--lqr-soft); color: var(--lqr); }
+.badge.pid { background: var(--pid-soft); color: var(--pid); }
+.badge.ppo { background: var(--ppo-soft); color: var(--ppo); }
+.badge.warn { background: var(--warn-soft); color: var(--warn); }
+.badge.danger { background: var(--danger-soft); color: var(--danger); }
+
+/* Math & Formula blocks */
+.formula-box {
+  background: #fbfaf7;
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--lqr);
+  border-radius: 10px;
+  padding: 12px 15px;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.7;
+  overflow-x: auto;
+  color: var(--ink);
+}
+.formula-box.ppo { border-left-color: var(--ppo); }
+.formula-box.pid { border-left-color: var(--pid); }
+.formula-note {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  margin-top: 6px;
+  line-height: 1.55;
+}
+
+.matrix-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+}
+.matrix {
+  display: grid;
+  gap: 3px 10px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--ink);
+  border-right: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #fff;
+}
+.matrix.c4 { grid-template-columns: repeat(4, auto); text-align: right; }
+.matrix.c1 { grid-template-columns: auto; text-align: right; }
+
+/* Lists & Tables */
+ul.clean {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink-soft);
+}
+ul.clean li strong { color: var(--ink); }
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+table.data th, table.data td {
+  padding: 6.5px 9px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+table.data th {
+  font-size: 12px;
+  color: var(--ink-soft);
+  background: var(--surface-alt);
+  font-weight: 700;
+}
+table.data td.num, table.data th.num { text-align: right; font-family: var(--font-mono); }
+table.data tr:last-child td { border-bottom: none; }
+.cell-good { color: var(--ppo); font-weight: 700; }
+.cell-bad { color: var(--danger); font-weight: 700; }
+.cell-mid { color: var(--warn); font-weight: 700; }
+
+/* Cover Hero */
+.hero-card {
+  background: linear-gradient(135deg, #ffffff 0%, #f1f6f8 100%);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 36px 40px;
+  box-shadow: var(--shadow);
+  display: grid;
+  grid-template-columns: 1.3fr 0.9fr;
+  gap: 28px;
+  align-items: center;
+}
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+.stat-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.stat-val {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.stat-lbl {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 3px;
+}
+
+/* Interactive controls */
+.ctrl-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.ctrl-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.ctrl-head strong { color: var(--ink); font-family: var(--font-mono); }
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--lqr);
+  cursor: pointer;
+}
+.btn-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+.chip-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 6px 11px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip-btn:hover { background: var(--surface-alt); }
+.chip-btn.active {
+  background: var(--lqr);
+  border-color: var(--lqr);
+  color: #fff;
+}
+.chip-btn.ppo.active { background: var(--ppo); border-color: var(--ppo); }
+
+canvas.sim-canvas {
+  width: 100%;
+  display: block;
+  border-radius: 10px;
+  background: #fbfaf7;
+  border: 1px solid var(--border);
+}
+
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.kpi-mini {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 11px;
+}
+.kpi-mini .k { font-size: 11px; color: var(--ink-soft); }
+.kpi-mini .v { font-family: var(--font-mono); font-size: 14px; font-weight: 700; margin-top: 2px; }
+
+/* Flow diagram */
+.flow-chain {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+.flow-node {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 13px 14px;
+  position: relative;
+}
+.flow-node .step-no {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--lqr);
+}
+.flow-node h4 { margin: 4px 0 5px; font-size: 14px; }
+.flow-node p { margin: 0; font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
+
+/* Results image */
+.result-img {
+  width: 100%;
+  max-height: 410px;
+  object-fit: contain;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #fff;
+  display: block;
+}
+
+/* Bottom bar */
+.bottombar {
+  height: 46px;
+  flex: 0 0 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 22px;
+  background: rgba(255, 255, 255, 0.92);
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+.nav-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.page-counter {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 64px;
+  text-align: center;
+}
+
+/* TOC Modal */
+.toc-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 31, 42, 0.42);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 20px;
+}
+.toc-backdrop.open { display: flex; }
+.toc-panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  max-width: 880px;
+  width: 100%;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 22px 24px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+}
+.toc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.toc-item {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 11px 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.toc-item:hover { background: var(--surface-alt); border-color: var(--lqr); }
+.toc-item.current { border-color: var(--lqr); background: var(--lqr-soft); }
+.toc-item .num { font-family: var(--font-mono); font-size: 11px; color: var(--lqr); font-weight: 700; }
+.toc-item .ttl { font-size: 13px; font-weight: 700; color: var(--ink); margin-top: 3px; }
+.toc-item .tag { font-size: 11.5px; color: var(--ink-soft); margin-top: 3px; }
+
+/* Responsive */
+@media (max-width: 960px) {
+  .slide { padding: 16px 16px 24px; }
+  .hero-card, .grid-2, .grid-2-wide, .grid-2-left, .grid-3, .grid-4, .flow-chain, .toc-grid {
+    grid-template-columns: 1fr;
+  }
+  .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+  .topbar-center { display: none; }
+}
+
+/* Print all slides cleanly */
+@media print {
+  body { overflow: visible; height: auto; background: #fff; }
+  .topbar, .progress-track, .bottombar, .toc-backdrop { display: none !important; }
+  .deck { overflow: visible; display: block; }
+  .slide {
+    display: block !important;
+    height: auto;
+    overflow: visible;
+    page-break-after: always;
+    break-after: page;
+    padding: 16px 12px;
+  }
+  .card { box-shadow: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    <span>Robot Control Lab · 倒立摆控制全景幻灯片</span>
+  </div>
+  <div class="topbar-center">
+    <span class="chapter-pill" id="chapter-pill">第 1 章 · 项目导览</span>
+    <span id="slide-short-title">从经典建模到强化学习</span>
+  </div>
+  <div class="topbar-actions">
+    <button class="icon-btn" id="btn-toc" type="button" title="目录总览 (G)">目录</button>
+    <button class="icon-btn" id="btn-fullscreen" type="button" title="全屏演示 (F)">全屏</button>
+    <button class="icon-btn" id="btn-print" type="button" title="打印或另存为 PDF">打印 / PDF</button>
+  </div>
+</header>
+
+<div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+
+<main class="deck" id="deck">
+
+  <!-- SLIDE 1: COVER -->
+  <section class="slide active" data-chapter="导览" data-title="从传统建模到强化学习">
+    <div class="slide-inner">
+      <div class="hero-card">
+        <div>
+          <p class="eyebrow">ROBOT CONTROL LAB · BENCHMARK-V1</p>
+          <h1>从传统建模到强化学习<br />小车倒立摆控制全景解析</h1>
+          <p class="subtitle">
+            基于仓库真实源码（<code>cartpole.py</code> · <code>lqr.py</code> · <code>pid.py</code> · <code>ppo.py</code>），
+            系统拆解非线性刚体建模、离散 LQR 原理与参数调优，以及如何用强化学习逼近并超越传统控制器的最优表现。
+          </p>
+          <div class="btn-group" style="margin-top: 20px;">
+            <button class="icon-btn primary" type="button" data-goto="1">开始浏览 →</button>
+            <button class="icon-btn" type="button" data-goto="6">直达 LQR 调参实验</button>
+            <button class="icon-btn" type="button" data-goto="10">直达 LQR / PID / PPO 同屏对抗</button>
+          </div>
+        </div>
+        <div class="hero-stats">
+          <div class="stat-tile">
+            <div class="stat-val" style="color: var(--lqr);">750 Hz</div>
+            <div class="stat-lbl">RK4 物理积分（15 Hz 控制）</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-val" style="color: var(--pid);">±10 N</div>
+            <div class="stat-lbl">统一电机限幅，外力限幅后叠加</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-val" style="color: var(--ppo);">120 回合</div>
+            <div class="stat-lbl">24 配对工况 × 5 控制器快照</div>
+          </div>
+          <div class="stat-tile">
+            <div class="stat-val">369 参数</div>
+            <div class="stat-lbl">零模仿纯 Python PPO 策略网络</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="card soft">
+          <span class="badge lqr">01 · 建模</span>
+          <h3 style="margin-top:8px;">非线性刚体方程</h3>
+          <p class="formula-note">质量矩阵耦合、RK4 子步积分、四维稳定带与 0.5 s 驻留判据。</p>
+        </div>
+        <div class="card soft">
+          <span class="badge lqr">02 · LQR</span>
+          <h3 style="margin-top:8px;">线性化与 DARE</h3>
+          <p class="formula-note">直立点雅可比矩阵、前向欧拉离散化、Riccati 迭代与反向先导机制。</p>
+        </div>
+        <div class="card soft">
+          <span class="badge pid">03 · 调优</span>
+          <h3 style="margin-top:8px;">Q / R 权重设计</h3>
+          <p class="formula-note">Bryson 法则、能耗与响应速度权衡，内置浏览器实时 DARE 实验室。</p>
+        </div>
+        <div class="card soft">
+          <span class="badge ppo">04 · RL 超越</span>
+          <h3 style="margin-top:8px;">从 PPO-v1 到下一代</h3>
+          <p class="formula-note">120 回合实测胜负边界、真实冻结权重对抗与 5 条突破路线。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 2: SYSTEM ARCHITECTURE & PROTOCOL -->
+  <section class="slide" data-chapter="一 · 评测架构" data-title="同一台仿真小车与统一评测口径">
+    <div class="slide-inner">
+      <div>
+        <p class="eyebrow">01 · UNIFIED HARNESS ARCHITECTURE</p>
+        <h2>为什么必须用「同一套仿真与评分壳」来比较传统控制与 RL？</h2>
+        <p class="subtitle">
+          代码将控制器（<code>Policy</code>）与仿真计分（<code>Benchmark</code>）彻底解耦：LQR、串级 PID 与 3 组独立训练的 PPO 接收完全相同的白名单观测、经历同一条外力/噪声序列，由公共 <code>harness</code> 统一限幅并保留所有超时与失败样本。
+        </p>
+      </div>
+
+      <div class="flow-chain">
+        <div class="flow-node">
+          <div class="step-no">STEP 01</div>
+          <h4>冻结工况与种子</h4>
+          <p>4 类工况 × 6 种子（1001–1006），左右对称；噪声与脉冲预先生成。</p>
+        </div>
+        <div class="flow-node">
+          <div class="step-no">STEP 02</div>
+          <h4>15 Hz 白名单观测</h4>
+          <p>每 1/15 s 发送 <code>(x, v, θ, ω)</code> 观测值（加噪后），不泄露未来扰动。</p>
+        </div>
+        <div class="flow-node">
+          <div class="step-no">STEP 03</div>
+          <h4>策略请求推力</h4>
+          <p>PID / LQR / PPO 各自独立输出标量请求力 <code>F_req (N)</code>。</p>
+        </div>
+        <div class="flow-node">
+          <div class="step-no">STEP 04</div>
+          <h4>±10 N 限幅 + 物理积分</h4>
+          <p><code>F_app = clip(F_req, -10, 10)</code>，再叠加外力 <code>F_dist</code>，RK4 跑 50 子步。</p>
+        </div>
+        <div class="flow-node">
+          <div class="step-no">STEP 05</div>
+          <h4>严格终止与计分</h4>
+          <p>越界即失败；末尾连续 0.5 s 满足四维稳定带才计成功，否则计超时。</p>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card accent-lqr">
+          <h3>四维稳定带（末尾连续 0.5 s = 375 物理步）</h3>
+          <ul class="clean">
+            <li>小车位置：<strong>|x| ≤ 0.02 m</strong>（±2 cm 回中）</li>
+            <li>小车速度：<strong>|v| ≤ 0.05 m/s</strong>（几乎静止）</li>
+            <li>摆杆倾角：<strong>|θ| ≤ 1°</strong>（0.01745 rad）</li>
+            <li>摆杆角速：<strong>|ω| ≤ 5°/s</strong>（0.08727 rad/s）</li>
+          </ul>
+        </div>
+        <div class="card accent-pid">
+          <h3>越界硬约束与真实终止时刻</h3>
+          <ul class="clean">
+            <li>轨道边界：<strong>|x| &gt; 2.4 m</strong> → <code>cart_out_of_bounds</code></li>
+            <li>倒杆边界：<strong>|θ| &gt; 90°</strong>（π/2 rad）→ <code>pole_out_of_bounds</code></li>
+            <li>逐物理步（1/750 s）检查，越界立即截断并记录精确结束时刻。</li>
+            <li>例如教学 45° 工况在 <strong>0.729333 s</strong>（第 547 物理步）越界。</li>
+          </ul>
+        </div>
+        <div class="card accent-ppo">
+          <h3>四大核心评测指标</h3>
+          <ul class="clean">
+            <li><strong>稳定率</strong>：成功数 / 全部预登记回合（失败和超时均入分母）。</li>
+            <li><strong>跟踪误差</strong>：已完成物理步的杆角 RMSE（rad / °）。</li>
+            <li><strong>控制开销</strong>：<code>∫ F_applied² dt</code>（N²·s，仅计电机力）。</li>
+            <li><strong>脉冲恢复时间</strong>：脉冲结束后首次连续 375 步入带的耗时。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 3: NONLINEAR RIGID-BODY MODELING -->
+  <section class="slide" data-chapter="二 · 倒立摆建模" data-title="代码中非线性倒立摆模型如何建立">
+    <div class="slide-inner">
+      <div>
+        <p class="eyebrow">02 · RIGID-BODY DYNAMICS IN CARTPOLE.PY</p>
+        <h2>当前代码中，传统倒立摆物理模型是如何建立的？</h2>
+        <p class="subtitle">
+          <code>harness/benchmarks/cartpole.py</code> 采用无近似的二维刚体拉格朗日动力学，而非简化的质点摆模型：明确保留均匀杆绕枢轴的转动惯量 <code>I = 4ml²/3</code>、离心耦合项 <code>ml sin(θ) ω²</code> 与位置-角度质量矩阵耦合。
+        </p>
+      </div>
+
+      <div class="grid-2-wide">
+        <div class="card">
+          <h3>1. 物理参数与坐标系（向右为正，直立 θ = 0）</h3>
+          <table class="data">
+            <thead><tr><th>代码常量</th><th>符号与数值</th><th>物理含义</th></tr></thead>
+            <tbody>
+              <tr><td><code>CART_MASS</code></td><td class="num">M = 1.0 kg</td><td>小车质量</td></tr>
+              <tr><td><code>POLE_MASS</code></td><td class="num">m = 0.1 kg</td><td>均匀细杆质量（总质量 1.1 kg）</td></tr>
+              <tr><td><code>HALF_LENGTH</code></td><td class="num">l = 0.5 m</td><td>枢轴到杆质心距离（全长 1.0 m）</td></tr>
+              <tr><td><code>FIRST_MOMENT</code></td><td class="num">ml = 0.05 kg·m</td><td>杆静矩 / 耦合系数基准</td></tr>
+              <tr><td><code>PIVOT_INERTIA</code></td><td class="num">I = 4ml²/3 ≈ 0.03333</td><td>均匀杆绕枢轴转动惯量（含 1/3 系数）</td></tr>
+              <tr><td><code>GRAVITY</code></td><td class="num">g = 9.8 m/s²</td><td>重力加速度</td></tr>
+            </tbody>
+          </table>
+          <p class="formula-note">
+            注：均匀细杆绕质心惯量为 <code>I_cm = mL²/12 = ml²/3</code>，按平行轴定理移至底端枢轴得 <code>I = I_cm + ml² = 4ml²/3</code>。
+          </p>
+        </div>
+
+        <div class="card">
+          <h3>2. 耦合质量矩阵方程与显式消元（<code>_motion()</code>）</h3>
+          <div class="formula-box">
+            (M + m)·ẍ + (m l cosθ)·θ̈ = F_total + m l sinθ · ω²<br />
+            (m l cosθ)·ẍ + I·θ̈ &nbsp;&nbsp;&nbsp;&nbsp;= m l g sinθ
+          </div>
+          <p class="formula-note">
+            设耦合项 <code>c = ml cosθ</code>，质量矩阵行列式 <code>Δ(θ) = (M+m)I − c²</code>，水平有效力 <code>H = F + ml sinθ·ω²</code>，重力力矩 <code>τ = mlg sinθ</code>，按 2×2 克莱姆法则直接解出：
+          </p>
+          <div class="formula-box" style="margin-top:8px;">
+            ẍ = ( I · H − c · τ ) / Δ(θ)<br />
+            θ̈ = ( (M+m) · τ − c · H ) / Δ(θ)
+          </div>
+          <h3 style="margin-top:14px;">3. 零阶保持 + 750 Hz RK4 数值积分（<code>_rk4()</code>）</h3>
+          <ul class="clean">
+            <li>控制器每 <strong>1/15 s（66.67 ms）</strong>更新一次推力 <code>F_applied</code> 并在该周期内保持恒定。</li>
+            <li>物理引擎以 <strong>Δt = 1/750 s（1.333 ms）</strong>做 50 次 4 阶 Runge-Kutta 积分，保证与前端动画误差控制在 <strong>10⁻¹⁵</strong> 机器精度级。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 4: LINEARIZATION & INTERACTIVE LAB 1 -->
+  <section class="slide" data-chapter="二 · 倒立摆建模" data-title="直立点线性化与非线性失配交互演示">
+    <div class="slide-inner">
+      <div>
+        <p class="eyebrow">03 · JACOBIAN LINEARIZATION &amp; INTERACTIVE DEMO 1</p>
+        <h2>直立点线性化：<code>linear_model()</code> 如何把方程变成 <code>ṡ = A s + B u</code>？</h2>
+        <p class="subtitle">
+          在平衡点 <code>(θ = 0, ω = 0)</code> 附近做小角度近似 <code>sinθ ≈ θ</code>、<code>cosθ ≈ 1</code>、忽略高阶离心项 <code>ω² sinθ ≈ 0</code>，得到 LQR 设计所依赖的常系数线性模型。拖动右侧倾角滑块，实时观察角度增大后线性模型如何偏离真实非线性刚体！
+        </p>
+      </div>
+
+      <div class="grid-2-wide">
+        <div class="card">
+          <h3>直立点雅可比矩阵（代码精确值）</h3>
+          <div style="display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin:10px 0;">
+            <div class="matrix-wrap">
+              <span><strong>A =</strong></span>
+              <div class="matrix c4">
+                <span>0</span><span>1</span><span>0</span><span>0</span>
+                <span>0</span><span>0</span><span style="color:var(--lqr);font-weight:700;">-0.7171</span><span>0</span>
+                <span>0</span><span>0</span><span>0</span><span>1</span>
+                <span>0</span><span>0</span><span style="color:var(--danger);font-weight:700;">+15.7756</span><span>0</span>
+              </div>
+            </div>
+            <div class="matrix-wrap">
+              <span><strong>B =</strong></span>
+              <div class="matrix c1">
+                <span>0</span>
+                <span style="color:var(--lqr);font-weight:700;">+0.9756</span>
+                <span>0</span>
+                <span style="color:var(--pid);font-weight:700;">-1.4634</span>
+              </div>
+            </div>
+          </div>
+
+          <ul class="clean" style="margin-top:10px;">
+            <li><strong>为什么倒立摆天生会倒？</strong><code>A₄₃ = +15.7756</code> 带来正实部开环极点 <strong>λ = +3.972 s⁻¹</strong>，微小倾角每 <strong>0.25 秒</strong> 就会放大为 <em>e</em> 倍（约 2.72 倍）。</li>
+            <li><strong>为什么向右推能扶起右倾的杆？</strong><code>B₄ = −1.4634 &lt; 0</code>：施加正推力 <code>u &gt; 0</code> 时，小车向右加速（<code>B₂ &gt; 0</code>），惯性力把杆顶向负角加速度方向（<code>θ̈ &lt; 0</code>），实现“车追杆”。</li>
+            <li><strong>为什么线性近似在大倾角会失真？</strong>当 <code>θ = 24°</code> 时，<code>cosθ = 0.9135</code> 使耦合项与分母 <code>Δ(θ)</code> 明显改变，且 <code>sinθ</code> 小于 <code>θ</code>、高速摆动时 <code>ω² sinθ</code> 不可忽略。</li>
+          </ul>
+        </div>
+
+        <div class="card accent-lqr">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <h3 style="margin:0;">交互实验 1：非线性真值 vs 线性化模型偏差</h3>
+            <span class="badge lqr">实时物理计算</span>
+          </div>
+          <canvas id="lin-canvas" class="sim-canvas" width="540" height="205"></canvas>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:10px;">
+            <div class="ctrl-row" style="margin:0;">
+              <div class="ctrl-head"><span>测试倾角 θ</span><strong id="lin-theta-val">15.0°</strong></div>
+              <input id="lin-theta" type="range" min="0" max="60" step="0.5" value="15" />
+            </div>
+            <div class="ctrl-row" style="margin:0;">
+              <div class="ctrl-head"><span>施加水平力 F</span><strong id="lin-force-val">+6.0 N</strong></div>
+              <input id="lin-force" type="range" min="-10" max="10" step="0.5" value="6" />
+            </div>
+          </div>
+          <div class="kpi-strip" style="margin-top:10px;">
+            <div class="kpi-mini"><div class="k">非线性 θ̈ (rad/s²)</div><div class="v" id="lin-nl-ddt">0.00</div></div>
+            <div class="kpi-mini"><div class="k">线性化 θ̈ (rad/s²)</div><div class="v" id="lin-ln-ddt">0.00</div></div>
+            <div class="kpi-mini"><div class="k">角加速度误差</div><div class="v" id="lin-err-ddt" style="color:var(--pid);">0.0%</div></div>
+            <div class="kpi-mini"><div class="k">控制效能 cosθ</div><div class="v" id="lin-cos">0.966</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 5: HOW LQR WORKS -->
+  <section class="slide" data-chapter="三 · LQR 原理" data-title="LQR 是如何工作的：离散化与 Riccati 求解">
+    <div class="slide-inner">
+      <div>
+        <p class="eyebrow">04 · HOW DISCRETE LQR WORKS (LQR.PY)</p>
+        <h2>LQR 如何工作：把「既要稳又要省力」写成解析最优反馈</h2>
+        <p class="subtitle">
+          <code>controllers/traditional/lqr.py</code> 不靠手工试凑增益，而是先将线性模型离散到 15 Hz 控制周期，再以无限时域二次型代价函数通过离散代数 Riccati 方程（DARE）直接算出全局最优状态反馈向量 <code>K</code>。
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>1. 离散化与二次型最优目标</h3>
+          <div class="formula-box">
+            # 前向欧拉离散化 (dt = 1/15 s)<br />
+            A_d = I + A / 15 , &nbsp;&nbsp; B_d = B / 15<br />
+            s_{k+1} = A_d · s_k + B_d · u_k<br /><br />
+            # 无限时域二次型代价函数<br />
+            min J = Σ_{k=0..∞} ( s_kᵀ Q s_k + R · u_k² )
+          </div>
+          <p class="formula-note">
+            <strong>Q</strong> 衡量“偏离零点有多疼”（默认 <code>diag(1, 1, q_angle, 1)</code>），<strong>R</strong> 衡量“用大力气有多贵”（默认 <code>0.1</code>）。
+          </p>
+
+          <h3 style="margin-top:14px;">2. 代码中的 DARE 迭代求解（<code>_design_gain</code>）</h3>
+          <div class="formula-box">
+            K_t &nbsp;&nbsp;&nbsp;&nbsp;= (R + B_dᵀ P_t B_d)⁻¹ · (B_dᵀ P_t A_d)<br />
+            P_{t+1} = Q + A_dᵀ P_t A_d − (A_dᵀ P_t B_d) · K_t
+          </div>
+          <p class="formula-note">
+            从 <code>P₀ = Q</code> 起迭代（对称化保证数值稳定），直到 <code>max|P_{t+1} − P_t| &lt; 10⁻⁹</code> 收敛，输出固定反馈向量 <code>K</code>。
+          </p>
+        </div>
+
+        <div class="card accent-lqr">
+          <h3>3. 默认增益与控制律的物理直觉</h3>
+          <div class="formula-box">
+            Q = diag(1, 1, 1, 1), &nbsp; R = 0.1<br />
+            K = [ -2.1241, -4.2008, -39.7088, -10.4077 ]<br /><br />
+            u = -K · s = +2.124 x + 4.201 v + 39.709 θ + 10.408 ω
+          </div>
+
+          <ul class="clean" style="margin-top:12px;">
+            <li><strong>角度与角速度项占主导</strong>：<code>k_θ = 39.71 N/rad</code>、<code>k_ω = 10.41 N·s/rad</code>，只要杆稍向右歪，立刻输出大推力让小车冲到质心下方接住摆杆。</li>
+            <li><strong>精妙的「反向先导」回中动作</strong>：当杆直立但小车偏右（<code>x &gt; 0</code>）时，<code>+2.124 x &gt; 0</code> 居然会<strong>先向右多推一下</strong>！这让杆微微向左倾，随后小车向左加速追杆，把杆和小车一起平滑带回原点 <code>x = 0</code>。</li>
+            <li><strong>无内部状态、零推理延迟</strong>：每次控制仅做一次 4 维点积（4 乘 3 加），不需要积分器状态，也不会积分饱和。</li>
+            <li><strong>代价函数与评测指标的天然契合</strong>：代价里的 <code>R·u²</code> 直接对应控制开销 <code>∫ F² dt</code>，因此在线性区 LQR 往往能耗最低。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 6: LQR TUNING METHODOLOGY -->
+  <section class="slide" data-chapter="三 · LQR 原理" data-title="如何根据设置模型系统调优 LQR 参数">
+    <div class="slide-inner">
+      <div>
+        <p class="eyebrow">05 · SYSTEMATIC LQR TUNING GUIDE</p>
+        <h2>如何根据当前模型系统调优 LQR 的 Q、R 参数？</h2>
+        <p class="subtitle">
+          LQR 的调参核心不是盲猜数字，而是把物理目标（稳定带要求、±10 N 限幅、6 秒时限）翻译成 <code>Q</code> 与 <code>R</code> 的相对量级。重点记住：只有 <strong>Q 与 R 的比值</strong> 决定增益 <code>K</code>（同时乘 10 倍结果完全不变）。
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>第一步：用 Bryson 法则定物理量纲初值</h3>
+          <div class="formula-box">
+            Q_ii = w_i / (s_{i,max})² , &nbsp;&nbsp; R = w_u / (u_max)²
+          </div>
+          <p class="formula-note">以本项目物理量级为例：</p>
+          <table class="data" style="margin-top:8px;">
+            <thead><tr><th>变量</th><th>典型尺度 / 约束</th><th>增大对应权重的效果</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Q_x</strong></td><td class="num">轨道 ±2.4 m / 稳定带 0.02 m</td><td>小车回中更快，但过大易引起剧烈先导摆动</td></tr>
+              <tr><td><strong>Q_v</strong></td><td class="num">稳定带 0.05 m/s</td><td>增加小车平移阻尼，抑制来回超调</td></tr>
+              <tr><td><strong>Q_θ</strong></td><td class="num">倾角 5°–24° / 稳定带 1°</td><td>纠偏更硬、角度 RMSE 更小，但易触碰 ±10 N 限幅</td></tr>
+              <tr><td><strong>Q_ω</strong></td><td class="num">稳定带 5°/s</td><td>抑制摆杆高频晃动，但在强观测噪声下会放大噪声</td></tr>
+              <tr><td><strong>R</strong></td><td class="num">推力限幅 ±10 N</td><td>调大 R 显著省力柔和；调小 R 更激进、抗扰更强但更易饱和</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <h3>第二步：面向不同目标的调优权衡（仓库实测对比）</h3>
+          <table class="data">
+            <thead>
+              <tr><th>配置</th><th class="num">k_x</th><th class="num">k_v</th><th class="num">k_θ</th><th class="num">k_ω</th><th>性格特征</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>默认教学</strong><br /><span style="font-size:11px;color:var(--ink-muted)">Q=(1,1,1,1), R=0.1</span></td>
+                <td class="num">-2.12</td><td class="num">-4.20</td><td class="num">-39.71</td><td class="num">-10.41</td>
+                <td>极省力，15°/20° 柔和稳定；但外力脉冲回中偏慢（0/6 超时）</td>
+              </tr>
+              <tr>
+                <td><strong>强角度约束</strong><br /><span style="font-size:11px;color:var(--ink-muted)">Q=(1,1,20,1), R=0.1</span></td>
+                <td class="num">-2.10</td><td class="num">-4.27</td><td class="num">-41.76</td><td class="num">-10.70</td>
+                <td>稳杆更果断，小角 RMSE 更低</td>
+              </tr>
+              <tr>
+                <td><strong>快回中抗脉冲</strong><br /><span style="font-size:11px;color:var(--ink-muted)">Q=(18,4,8,2), R=0.05</span></td>
+                <td class="num">-10.1</td><td class="num">-11.5</td><td class="num">-61.8</td><td class="num">-15.9</td>
+                <td>位置收敛大幅提速，6 s 内可拉回 0.5 s 稳定带；代价是能耗翻倍、噪敏上升</td>
+              </tr>
+              <tr>
+                <td><strong>极度省力</strong><br /><span style="font-size:11px;color:var(--ink-muted)">Q=(1,1,1,1), R=2.0</span></td>
+                <td class="num">-0.53</td><td class="num">-1.43</td><td class="num">-26.38</td><td class="num">-6.72</td>
+                <td>推力丝滑平缓、几乎不饱和；但回中极慢（易在 6 s 超时）</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="card soft" style="margin-top:12px; padding:12px 14px;">
+            <strong style="font-size:13px;">工程调参四步口诀：</strong>
+            <span style="font-size:13px; color:var(--ink-soft);">
+              ① 先保能稳（定好 <code>Q_θ, Q_ω</code>）→ ② 查是否频繁打满 ±10 N（若饱和则增大 <code>R</code>）→ ③ 针对 6 s 驻留调高 <code>Q_x</code> 加速回中 → ④ 若存在传感器噪声，严控 <code>k_v, k_ω</code> 并加低通/卡尔曼滤波（LQG）。
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 7: INTERACTIVE LAB 2 - LQR DARE TUNING SANDBOX -->
+  <section class="slide" data-chapter="三 · LQR 原理" data-title="交互实验 2：LQR 实时 DARE 调参实验室">
+    <div class="slide-inner">
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:10px;">
+        <div>
+          <p class="eyebrow">06 · INTERACTIVE LAB 2 — LIVE DARE + 750 HZ RK4</p>
+          <h2>亲手调优 LQR：实时求解 DARE 并运行非线性倒立摆仿真</h2>
+        </div>
+        <div class="btn-group" style="margin:0;">
+          <button class="chip-btn active" type="button" data-lqr-preset="default">默认教学 (Q=1, R=0.1)</button>
+          <button class="chip-btn" type="button" data-lqr-preset="pulse">快回中抗脉冲 (高 Q_x)</button>
+          <button class="chip-btn" type="button" data-lqr-preset="eco">极度省力 (R=2.0)</button>
+          <button class="chip-btn" type="button" data-lqr-preset="big">大倾角 24° 测试</button>
+        </div>
+      </div>
+
+      <div class="grid-2-wide">
+        <div class="card">
+          <h3>权重与工况参数</h3>
+          <div class="ctrl-row">
+            <div class="ctrl-head"><span>位置权重 Q_x</span><strong id="val-qx">1.0</strong></div>
+            <input id="sl-qx" type="range" min="0.2" max="40" step="0.2" value="1.0" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-head"><span>车速权重 Q_v</span><strong id="val-qv">1.0</strong></div>
+            <input id="sl-qv" type="range" min="0.1" max="15" step="0.1" value="1.0" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-head"><span>倾角权重 Q_θ</span><strong id="val-qt">1.0</strong></div>
+            <input id="sl-qt" type="range" min="0.5" max="40" step="0.5" value="1.0" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-head"><span>角速权重 Q_ω</span><strong id="val-qw">1.0</strong></div>
+            <input id="sl-qw" type="range" min="0.1" max="10" step="0.1" value="1.0" />
+          </div>
+          <div class="ctrl-row">
+            <div class="ctrl-head"><span>推力代价 R</span><strong id="val-r">0.10</strong></div>
+            <input id="sl-r" type="range" min="0.02" max="2.5" step="0.02" value="0.10" />
+          </div>
+          <hr style="border:none;border-top:1px solid var(--border);margin:10px 0;" />
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <div class="ctrl-row" style="margin:0;">
+              <div class="ctrl-head"><span>初始倾角 θ₀</span><strong id="val-th0">15.0°</strong></div>
+              <input id="sl-th0" type="range" min="0" max="45" step="1" value="15" />
+            </div>
+            <div class="ctrl-row" style="margin:0;">
+              <div class="ctrl-head"><span>t=2s 外力脉冲 (0.2s)</span><strong id="val-imp">0.0 N</strong></div>
+              <input id="sl-imp" type="range" min="-6" max="6" step="0.5" value="0" />
+            </div>
+          </div>
+          <div class="formula-box" style="margin-top:10px; font-size:12px; padding:8px 10px;" id="lqr-gain-out">
+            K = [-2.1241, -4.2008, -39.7088, -10.4077]
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span id="lqr-status-badge" class="badge ppo">稳定成功 (stable_at_horizon)</span>
+            <button class="icon-btn" id="btn-lqr-replay" type="button">重播动画</button>
+          </div>
+          <canvas id="lqr-anim" class="sim-canvas" width="640" height="175"></canvas>
+          <canvas id="lqr-plot" class="sim-canvas" width="640" height="170" style="margin-top:10px;"></canvas>
+          <div class="kpi-strip" style="margin-top:10px;">
+            <div class="kpi-mini"><div class="k">角度 RMSE</div><div class="v" id="lqr-rmse">—</div></div>
+            <div class="kpi-mini"><div class="k">电机能耗 (N²·s)</div><div class="v" id="lqr-eff">—</div></div>
+            <div class="kpi-mini"><div class="k">饱和控制拍数</div><div class="v" id="lqr-sat">—</div></div>
+            <div class="kpi-mini"><div class="k">末段稳定驻留</div><div class="v" id="lqr-dwell">—</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 8: LIMITS OF CLASSICAL CONTROL -->
+  <section class="slide" data-chapter="四 · RL 演进与实测" data-title="传统控制的边界：为什么需要强化学习？">
+    <div class="slide-inner">
+      <div>
+        <p class="eyebrow">07 · WHERE LINEAR LQR &amp; HAND-TUNED PID HIT LIMITS</p>
+        <h2>传统控制的强项与硬天花板：正是强化学习的切入点</h2>
+        <p class="subtitle">
+          线性 LQR 与串级 PID 在小角度平滑区已经非常成熟，但当系统进入<strong>大倾角强非线性区、±10 N 执行器饱和区或突发外力冲击</strong>时，基于固定线性模型的反馈就会遇到根本性瓶颈。
+        </p>
+      </div>
+
+      <div class="grid-3">
+        <div class="card accent-lqr">
+          <span class="badge lqr">瓶颈 1 · 模型失配</span>
+          <h3 style="margin-top:10px;">局部线性化 ≠ 全局动力学</h3>
+          <p class="formula-note">
+            LQR 假设 <code>sinθ ≈ θ</code>、<code>cosθ ≈ 1</code>。在 ±24° 以上或高角速度时，真实质量矩阵行列式与有效控制力矩显著变化；且默认权重为了省力，在 6 s 脉冲工况下全部超时（<strong>0/6</strong>），拉回原点太慢。
+          </p>
+        </div>
+        <div class="card accent-pid">
+          <span class="badge pid">瓶颈 2 · 饱和与截断</span>
+          <h3 style="margin-top:10px;">无视 ±10 N 物理边界</h3>
+          <p class="formula-note">
+            无约束 LQR 和 PID 都会直接请求 20–35 N 推力再被硬削平到 ±10 N。在 <strong>45° 教学工况</strong>中，PID 与 LQR 连续 11 拍全被钉死在 +10 N，走出完全重合的轨迹并在 <strong>0.729333 s</strong> 同时冲出 ±2.4 m 轨道！
+          </p>
+        </div>
+        <div class="card accent-ppo">
+          <span class="badge ppo">瓶颈 3 · 复合目标难解析</span>
+          <h3 style="margin-top:10px;">难以直面「驻留 + 恢复 + 抗噪」</h3>
+          <p class="formula-note">
+            LQR 只能优化二次型代价，无法直接把“末尾连续 0.5 s 留在四维盒内”“受 ±6 N 脉冲后最快恢复”“带限幅提前预判减速”写进 Riccati 方程；而强化学习可以直接在真实非线性+限幅环境里端到端优化这些非凸目标。
+          </p>
+        </div>
+      </div>
+
+      <div class="card soft">
+        <h3>对比传统串级 PID（<code>controllers/traditional/pid.py</code>）的构造差异</h3>
+        <div class="grid-2" style="margin-top:8px;">
+          <div class="formula-box pid" style="margin:0;">
+            外环（位置 PID）：θ_target = clip(0.111·(-x) - 0.148·v + 0.00444·∫(-x)dt, ±12°)<br />
+            内环（角度 PD） ：F_req = 44.3·(θ - θ_target) + 8.6·ω （含条件抗饱和积分）
+          </div>
+          <ul class="clean">
+            <li>串级 PID 靠 12° 目标倾角限幅与外环积分，在 <strong>脉冲工况拿到 6/6</strong>（优于默认 LQR 的 0/6）。</li>
+            <li>但在 <strong>较大倾角（±16°/±20°/±24°）</strong>仅拿到 <strong>2/6</strong>，且推力开销明显高于 LQR。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 9: CURRENT PPO ARCHITECTURE -->
+  <section class="slide" data-chapter="四 · RL 演进与实测" data-title="当前 PPO-Clip 如何从零学出控制律">
+    <div class="slide-inner">
+      <div>
+        <p class="eyebrow">08 · REWARD-DRIVEN PPO-CLIP IN CONTROLLERS/RL/</p>
+        <h2>当前 PPO-Clip 强化学习：零模仿、纯物理奖励、369 参数</h2>
+        <p class="subtitle">
+          <code>controllers/rl/</code> 实现了纯 Python 连续动作 PPO-Clip，从随机权重出发（绝不复制 PID/LQR 参数或做模仿学习），在包含小角、大角、噪声和随机脉冲的在线分布上训练 3 个独立种子（11 / 22 / 33），并只在 16 个隔离开发工况上挑选冻结快照。
+        </p>
+      </div>
+
+      <div class="grid-2">
+        <div class="card accent-ppo">
+          <h3>1. 策略网络与训练预算（<code>policy.py</code> &amp; <code>ppo.py</code>）</h3>
+          <div class="formula-box ppo">
+            输入归一化：s_norm = clip(s_obs / [1.0, 1.5, 0.5, 1.5], -5, 5)<br />
+            Actor MLP ：4 → 16 (tanh) → 16 (tanh) → 1 (线性均值 μ)，共 369 参数<br />
+            Critic MLP：4 → 16 (tanh) → 16 (tanh) → 1 (状态价值 V(s))<br />
+            探索退火 ：训练采样 u ~ N(μ, σ²)，σ 从 0.45 线性退火至 0.06<br />
+            冻结推理 ：确定性输出 F_req = 10.0 · μ（零内部状态、零更新）
+          </div>
+          <ul class="clean" style="margin-top:10px;">
+            <li><strong>精确预算</strong>：每种子严格 <strong>120 轮 × 1,024 步 = 122,880 控制步</strong>（截断处用 Critic <code>V(s)</code> bootstrap）。</li>
+            <li><strong>超参配置</strong>：<code>γ=0.99</code>、<code>λ_GAE=0.95</code>、<code>clip_eps=0.20</code>、4 epochs、minibatch 128、Adam 线性衰减。</li>
+            <li><strong>防泄漏选模</strong>：仅在 16 个隔离开发样本上按 <code>(成功数, 平均回报)</code> 选模（选中第 90 / 90 / 120 轮，均为 12/16），并用 <code>inference_sha256</code> 锁定完整推理配置。</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>2. 五项稠密物理奖励函数（<code>reward.py</code>）</h3>
+          <div class="formula-box ppo">
+            r_t = 1.0 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 存活基准<br />
+            &nbsp;&nbsp;&nbsp;&nbsp;+ 0.80 · exp(-[(x/.08)²+(v/.20)²+(θ/.05)²+(ω/.25)²]) # 精准吸引盆<br />
+            &nbsp;&nbsp;&nbsp;&nbsp;+ 0.50 · I(in_4d_stable_band) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# 进入四维稳定带额外奖励<br />
+            &nbsp;&nbsp;&nbsp;&nbsp;- [0.35(x/1)²+0.08(v/1.5)²+1.20(θ/.5)²+0.12(ω/1.5)²] # 粗调二次惩罚<br />
+            &nbsp;&nbsp;&nbsp;&nbsp;- [0.03(F_app/10)² + 0.005(F_req/10)²] # 电机能耗与防饱和惩罚<br />
+            &nbsp;&nbsp;&nbsp;&nbsp;- 15.0 · I(failed_out_of_bounds) &nbsp;&nbsp;# 越界重罚
+          </div>
+          <p class="formula-note">
+            <strong>设计巧思</strong>：把粗调二次型（类 LQR 势能）+ 高斯精准吸引盆 + 0.50 稳定带阶跃奖励 + 双重动作/超限惩罚叠加，使 PPO 在没有线性模型公式的情况下，自己“长”出比 LQR 更激进的大角与脉冲恢复策略。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 10: BENCHMARK-V1 FORMAL RESULTS -->
+  <section class="slide" data-chapter="四 · RL 演进与实测" data-title="24 工况（120 回合）正式对照真实成绩">
+    <div class="slide-inner">
+      <div>
+        <p class="eyebrow">09 · BENCHMARK-V1 FORMAL RESULTS (120 EPISODES, AUDITED)</p>
+        <h2>实测成绩单：PPO 已经在哪超越传统控制，又在哪暴露短板？</h2>
+        <p class="subtitle">
+          以下数据全部来自经 537,436 个独立 RK4 物理步核验的正式运行结果，3 个 PPO 种子均经从头独立重训复现。结论客观明确：<strong>能否替代 PID/LQR 取决于工况</strong>。
+        </p>
+      </div>
+
+      <div class="grid-2-wide" style="align-items:start;">
+        <div class="card">
+          <h3>四类工况成功数（每类分母 = 6）</h3>
+          <table class="data">
+            <thead>
+              <tr>
+                <th>正式工况</th>
+                <th class="num">PID</th>
+                <th class="num">LQR</th>
+                <th class="num">PPO-11</th>
+                <th class="num">PPO-22</th>
+                <th class="num">PPO-33</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>小角度 (±4°/±7°/±10°)</td>
+                <td class="num cell-good">6</td><td class="num cell-good">6</td>
+                <td class="num cell-good">6</td><td class="num cell-good">6</td><td class="num cell-good">6</td>
+              </tr>
+              <tr>
+                <td>较大倾角 (±16°/±20°/±24°)</td>
+                <td class="num cell-bad">2</td><td class="num cell-mid">4</td>
+                <td class="num cell-good">6</td><td class="num cell-good">5</td><td class="num cell-good">6</td>
+              </tr>
+              <tr>
+                <td>近直立 + 四维观测噪声</td>
+                <td class="num cell-bad">1</td><td class="num cell-bad">1</td>
+                <td class="num cell-bad">0</td><td class="num cell-bad">0</td><td class="num cell-bad">0</td>
+              </tr>
+              <tr>
+                <td>静止直立 + 0.2 s 外力脉冲</td>
+                <td class="num cell-good">6</td><td class="num cell-bad">0</td>
+                <td class="num cell-good">6</td><td class="num cell-good">6</td><td class="num cell-good">6</td>
+              </tr>
+              <tr style="font-weight:700; background:var(--surface-alt);">
+                <td>合计 (/24)</td>
+                <td class="num">15 (62.5%)</td><td class="num">11 (45.8%)</td>
+                <td class="num cell-good">18 (75%)</td><td class="num cell-good">17 (71%)</td><td class="num cell-good">18 (75%)</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <ul class="clean" style="margin-top:12px;">
+            <li><strong>胜过 PID（14 对共同成功）</strong>：PPO 角度 RMSE 少 <strong>0.94–1.13°</strong>，能耗少 <strong>6.01–7.76 N²·s</strong>；脉冲恢复均值为 <strong>1.93–2.40 s</strong>，显著快于 PID 的 <strong>3.14 s</strong>。</li>
+            <li><strong>不如 LQR 省力（10 对共同成功）</strong>：PPO 推力能耗比 LQR 高 <strong>6.32–9.44 N²·s</strong>——平滑区仍是 LQR 省电最优。</li>
+            <li><strong>共同痛点（观测噪声）</strong>：三组 PPO 全为 <strong>0/6</strong>（均超时），成为下一阶段核心突破口。</li>
+          </ul>
+        </div>
+
+        <div class="card" style="padding:14px;">
+          <img src="./results/cartpole-results.png" alt="倒立摆直立平衡实验：正式工况表现与独立开发集选模" class="result-img" />
+          <p class="formula-note" style="margin-top:8px;">
+            来源：仓库已审计正式实验图表（<code>docs/results/cartpole-results.png</code>）。左图为 24 工况正式热力图，右图为 3 组 PPO 在 16 个隔离开发样本上的选模曲线。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 11: INTERACTIVE LAB 3 - LQR vs PID vs FROZEN PPO-SEED11 -->
+  <section class="slide" data-chapter="四 · RL 演进与实测" data-title="交互实验 3：LQR / PID / 真实冻结 PPO-seed11 同屏对抗">
+    <div class="slide-inner">
+      <div style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:10px;">
+        <div>
+          <p class="eyebrow">10 · INTERACTIVE LAB 3 — REAL FROZEN PPO-SEED11 WEIGHTS</p>
+          <h2>同屏实测对抗：LQR vs 串级 PID vs 本仓库真实冻结 PPO-seed11</h2>
+        </div>
+        <div class="btn-group" style="margin:0;">
+          <button class="chip-btn ppo active" type="button" data-arena="small">小角度 +10°</button>
+          <button class="chip-btn ppo" type="button" data-arena="large">大倾角 +24°</button>
+          <button class="chip-btn ppo" type="button" data-arena="pulse">外力脉冲 +6 N</button>
+          <button class="chip-btn ppo" type="button" data-arena="noise">近直立观测噪声</button>
+          <button class="icon-btn" id="btn-arena-replay" type="button">重播</button>
+        </div>
+      </div>
+
+      <div class="card" style="padding:14px 16px;">
+        <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap; margin-bottom:8px; font-size:12.5px;">
+          <span><strong style="color:var(--lqr);">■ LQR (Q=I, R=0.1)</strong></span>
+          <span><strong style="color:var(--pid);">■ 串级 PID (cascade-v1)</strong></span>
+          <span><strong style="color:var(--ppo);">■ PPO-seed11 (真实 369 参数权重)</strong></span>
+          <span id="arena-desc" style="color:var(--ink-soft); margin-left:auto;">工况：小角度 +10°，无噪声无扰动</span>
+        </div>
+        <canvas id="arena-stage" class="sim-canvas" width="1160" height="156"></canvas>
+        <div class="grid-2" style="margin-top:8px; gap:10px;">
+          <canvas id="arena-angle" class="sim-canvas" width="570" height="130"></canvas>
+          <canvas id="arena-force" class="sim-canvas" width="570" height="130"></canvas>
+        </div>
+        <table class="data" style="margin-top:8px;">
+          <thead>
+            <tr>
+              <th>控制器</th><th>结果</th><th class="num">结束时刻</th><th class="num">角度 RMSE (°)</th><th class="num">电机能耗 (N²·s)</th><th class="num">脉冲恢复 (s)</th><th class="num">饱和拍数</th>
+            </tr>
+          </thead>
+          <tbody id="arena-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 12: ROADMAP TO BEAT CLASSICAL OPTIMAL + GITHUB PAGES -->
+  <section class="slide" data-chapter="五 · 超越之路与发布" data-title="如何用 RL 逼近并全面超越传统控制最佳效果">
+    <div class="slide-inner">
+      <div>
+        <p class="eyebrow">11 · ROADMAP: FROM MATCHING TO SURPASSING OPTIMAL CONTROL</p>
+        <h2>下一步：如何用强化学习逼近并全面超越传统控制的最佳效果？</h2>
+        <p class="subtitle">
+          从 <code>benchmark-v1</code> 实测暴露的两大缺口（<strong>观测噪声 0/6</strong> 与 <strong>线性区能耗高于 LQR</strong>）出发，给出 5 条按投入产出比排序的工程演进路径。
+        </p>
+      </div>
+
+      <div class="grid-3">
+        <div class="card accent-ppo">
+          <span class="badge ppo">路线 1 · 必做（解决 0/6 噪声）</span>
+          <h3 style="margin-top:8px;">观测滤波 / 历史帧 + 动作平滑</h3>
+          <ul class="clean">
+            <li>单帧 MLP 无法区分真实角速度和瞬时高斯噪声，高频抖动导致始终凑不够连续 0.5 s 驻留。</li>
+            <li>改为<strong>堆叠最近 4–6 帧观测 / 轻量 GRU</strong>，或在策略前接入 <strong>EKF/Kalman 状态估计器</strong>，并在奖励中加入动作变化率惩罚 <code>-λ(u_t − u_{t-1})²</code>。</li>
+          </ul>
+        </div>
+        <div class="card accent-lqr">
+          <span class="badge lqr">路线 2 · 最快逼近 LQR 能耗下界</span>
+          <h3 style="margin-top:8px;">Residual RL（LQR + 残差策略）</h3>
+          <ul class="clean">
+            <li>令总控制律为 <strong><code>u = clip(u_LQR + Δu_θ(s), ±10)</code></strong>，初始时让残差输出接近 0。</li>
+            <li>小倾角平滑区天然继承 LQR 的二次型最低能耗；大倾角非线性、限幅边界与脉冲冲击区由 RL 残差接管，兼得「LQR 的省电」与「RL 的 6/6 强鲁棒」。</li>
+          </ul>
+        </div>
+        <div class="card accent-pid">
+          <span class="badge pid">路线 3 · 样本效率翻倍</span>
+          <h3 style="margin-top:8px;">物理奇对称性 + 域随机化</h3>
+          <ul class="clean">
+            <li>倒立摆满足精确奇对称 <strong><code>π(−s) = −π(s)</code></strong>，强制反对称网络或做镜像数据增强可消除左右偏置并让样本效率直接翻倍。</li>
+            <li>对质量 <code>M, m</code>、杆长 <code>l</code>、控制延迟与摩擦做域随机化，训练出能对抗模型误差的鲁棒策略。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>路线 4 &amp; 5：超越线性控制器的「非凸与全局」疆域</h3>
+          <ul class="clean">
+            <li><strong>路线 4 · 饱和感知与长视界优化</strong>：在奖励中直接提高稳定带连续驻留的边际收益、采用 SAC / TD3 或更长预算（50 万–100 万步）突破纯 Python 12 万步的收敛天花板，实现“大角 6/6 + 脉冲 6/6 + 噪声 6/6 + 低能耗”全能超越。</li>
+            <li><strong>路线 5 · 从平衡走向全状态起摆（Swing-Up）</strong>：传统控制必须手工拼接「能量起摆控制器 + LQR 切换阈值」；强化学习可以用单一端到端策略平滑完成 <code>180° → 0°</code> 起摆并直接锁死直立稳定带。</li>
+          </ul>
+        </div>
+        <div class="card soft">
+          <h3>GitHub 静态网页远程部署发布方式</h3>
+          <ul class="clean">
+            <li><strong>页面位置</strong>：已直接生成为仓库根目录下的 <code>docs/index.html</code>（附 <code>docs/.nojekyll</code> 与自动工作流 <code>.github/workflows/pages.yml</code>）。</li>
+            <li><strong>一键开启远程访问</strong>：将本次提交推送到 GitHub <code>main</code> 后，在仓库 <strong>Settings → Pages</strong> 中选择 <strong>GitHub Actions</strong>（或 <code>Deploy from a branch: main / docs</code>）。</li>
+            <li><strong>访问地址</strong>：<code>https://smj5024.github.io/robot-control-lab/</code>（若仓库当前为 Private，Free 套餐需改为 Public 才可启用 GitHub Pages）。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="bottombar">
+  <div>快捷键：<kbd>←</kbd> / <kbd>→</kbd> 或 <kbd>Space</kbd> 翻页 · <kbd>G</kbd> 目录 · <kbd>F</kbd> 全屏 · 完全离线可用</div>
+  <div class="nav-controls">
+    <button class="icon-btn" id="btn-prev" type="button">← 上一页</button>
+    <span class="page-counter" id="page-counter">1 / 12</span>
+    <button class="icon-btn primary" id="btn-next" type="button">下一页 →</button>
+  </div>
+</footer>
+
+<!-- TOC Modal -->
+<div class="toc-backdrop" id="toc-backdrop" role="dialog" aria-modal="true" aria-label="幻灯片目录">
+  <div class="toc-panel">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3 style="margin:0; font-size:18px;">幻灯片目录总览（共 12 页）</h3>
+      <button class="icon-btn" id="btn-toc-close" type="button">关闭 (Esc)</button>
+    </div>
+    <div class="toc-grid" id="toc-grid"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  // =========================================================================
+  // 1. EXACT PHYSICAL CONSTANTS & FROZEN PPO-SEED11 WEIGHTS (FROM REPO)
+  // =========================================================================
+  const CONTROL_HZ = 15;
+  const PHYSICS_HZ = 750;
+  const SUBSTEPS = 50;
+  const DURATION_S = 6;
+  const HORIZON_STEPS = DURATION_S * PHYSICS_HZ; // 4500
+  const PHYSICS_DT = 1 / PHYSICS_HZ;
+  const FORCE_LIMIT = 10.0;
+  const TRACK_LIMIT = 2.4;
+  const ANGLE_LIMIT = Math.PI / 2;
+  const DWELL_STEPS = 375;
+  const STABLE_LIMITS = [0.02, 0.05, Math.PI / 180, 5 * Math.PI / 180];
+
+  const CART_MASS = 1.0;
+  const POLE_MASS = 0.1;
+  const HALF_LENGTH = 0.5;
+  const GRAVITY = 9.8;
+  const TOTAL_MASS = CART_MASS + POLE_MASS; // 1.1
+  const FIRST_MOMENT = POLE_MASS * HALF_LENGTH; // 0.05
+  const PIVOT_INERTIA = (4 * POLE_MASS * HALF_LENGTH * HALF_LENGTH) / 3; // 1/30
+
+  const PPO_MODEL = {"seed":11,"selected_update":90,"scale":[1.0,1.5,0.5,1.5],"clip":5.0,"action_scale_n":10.0,"actor":{"b1":[0.01046195368411398,0.014975097810295507,0.023535099647400054,-0.0456842551620103,-0.0713692778251179,0.01738192580053134,-0.04369350682642191,0.0014333257444577093,-0.03401656561037533,-0.0553851365265299,-0.02654735743935838,0.010830095290271796,0.0338613267049856,0.0056531100744676285,0.027372768501951264,-0.003946803668660554],"b2":[0.019970124397551105,0.0010845622676658245,-0.04117307117316277,-0.011279910461207835,0.027744210701525072,-0.002355981226935225,0.008153114002319852,0.06966530927336331,-0.006249875932975041,0.005066382628681988,0.014760333900813336,-0.0003328991221634276,-0.033003492442300476,-0.01321909997662806,0.0404665106499356,-0.03467086946035938],"b3":0.036013921808202745,"hidden_dims":[16,16],"in_dim":4,"w1":[-0.18614592699212534,0.11962854624268517,0.5438484545574481,-0.027668593020956554,0.10185036638689832,-0.01849703833285768,-0.44181228190343447,0.02624973904620457,0.16594242759654024,0.06032986181326014,-0.43793688159779476,0.0028765619534923854,-0.37578141419964534,0.23384814432033338,0.16941527309674012,-0.466609428346136,0.4726498355461782,0.7773976735897692,0.22699985805569806,0.13997592265932285,-0.20734002272111698,-0.6242806554033841,0.03498458923665768,-0.42277798939871264,-0.5928574940893127,-0.4972111333083221,-1.1387720419707825,-0.6066424678290921,-0.2042543980364497,0.3725525214714343,0.09690273571993598,0.24556877048191988,0.09142890911243796,0.06512979177500919,-0.12060967761617739,-0.2080478429579644,0.35945996916404743,0.6634313611860636,0.2907027292527727,0.06371496143831684,-0.007932560842018911,-0.35402433772496916,-0.16896946535824703,-0.3787732212241297,0.44169466778174465,-0.07477964002224867,0.26111284753528685,-0.15439198471029875,0.09381017661323568,-0.13878857477022452,-1.1675727049402673,-0.8786325814114329,0.426422389844931,0.1935878555902513,0.6479826408761329,0.01216389757105453,-0.3528837425408915,0.32586054211367366,0.43507550980741116,-0.06059329348959962,0.03032337573472672,0.25820318421772026,1.2798243348434588,1.0062214780919652],"w2":[-0.28283212985122574,-0.2639071102475419,-0.3624963801906278,-0.3099498347207339,0.24000856990912273,-0.2000734621564248,0.22425470983892862,-0.016098816878930118,-0.22613539745793193,0.14266616675358346,-0.21770642229768422,0.16336583191310297,-0.14502326561047169,-0.06769625147790304,-0.13799487473182173,-0.4839398393568007,0.4449097465311933,0.1855187500658063,-0.26769192002727304,0.32107814814533703,-0.34314013017764444,0.030766277826455534,0.5263959787383354,0.06566920833082719,-0.3773601463574206,0.3253505373583838,-0.12126041036167007,-0.14383242998771287,0.33990849628870257,-0.14223333885459638,-0.17254174976042053,-0.5749841669935821,-0.5980712012438835,0.20843112280821022,-0.1620310115341835,0.19836368507165872,-0.5796424556991332,0.48095816023611904,0.961879696566323,-0.3953779186674241,0.15330900900769057,-0.13779440873974627,0.28986143446601575,-0.38978890320768456,0.6801964281121735,-0.01376715823086963,-0.2586393126967448,-0.6889668767566045,0.2479739872285915,0.35548849503502133,-0.2533108385871576,0.43905168935496686,0.2677214651717414,0.15745869297861978,0.0982394646089863,-0.30615134340598904,-0.3492973077199182,0.3307490626755032,-0.15690832270985586,0.2611313642364967,-0.07811276531010243,0.2942352265392404,0.15457284119834058,-0.39105151746875716,-0.3144975533138161,0.21386917760404572,-0.38468650879552696,-0.2580095555306387,0.11728568802252039,0.25824379864896563,-0.05660168131900083,-0.2215229107586532,0.3193645815657727,-0.19506207134577877,-0.47101225024886234,-0.30182058648540533,-0.19056213519802825,-0.40385179249908326,-0.3166852032940118,0.1062887043102804,0.03273191885111727,-0.2982461910291764,-0.11699402249661171,0.423159808449369,0.371884382237483,0.24797364514633122,0.2884093092137657,-0.06489407014563485,-0.20556194089042532,-0.43995201719518773,-0.315945623832001,0.4150056968856858,0.11475520673902811,0.40025531398886427,-0.4445286077141859,0.1454140747329055,-0.1462728882443535,0.340262877911712,-0.057771640160741544,0.4774895671364238,-0.42151607719656053,0.07637948133576344,0.1520411162055157,0.2484630583905284,0.2646874698540748,0.13211944352306826,0.26456216648283615,0.20915149913432549,-0.20741488450737086,0.04756421439218907,0.2450909893834094,0.478255117481636,-0.08707434839324045,0.25200261733005536,0.2649257105901104,0.0547301228510756,0.06595148221935877,-0.08857661892333615,-0.017412937528587833,0.07052885655331739,-0.4166627746212627,0.10172951218337406,0.38787275138416977,0.20557804660919565,0.06225353387574259,-0.14990067882770686,0.17277455760514263,0.2762751308094221,-0.16266146596720193,0.38584480942845073,-0.32590170562324416,0.20843229281978692,-0.40245821191857967,0.09148345250354724,-0.08777608436824537,-0.33541105679913963,0.15260016050101186,-0.0031749848903368173,0.11673754345704551,0.22405325750699773,-0.32087248533755436,-0.520971390491575,-0.26170326167924557,0.3293936968967028,-0.8290817051763911,0.18343886991731997,0.6008575591646358,0.2124686907679914,-0.783549294576834,1.1696729783200126,0.7527466054034743,-0.4973792675502903,-0.08333420038181008,-0.7953119193015917,1.2002068441523108,0.14262905642775814,0.8608387031589296,-0.6245872941203737,-0.09779498553237674,-0.8034069885819386,-0.4320450504619311,0.11364158076456175,0.3573320657133845,0.27536552187988583,0.14602143778137408,0.4109376929045159,-0.2868444273242671,-0.39043553372371625,-0.036864477416800226,-0.22067421562596531,-0.2583644727315462,-0.1797362122251875,0.008664777000848166,-0.08997935155322491,-0.2740661851689771,0.4780604901203166,0.4784694409895951,-0.09700163930739748,-0.38108560777138567,-0.33033490233429336,0.31581544470425277,-0.35531452015909487,0.3429617269396593,0.1354978561102238,-0.12181322012689344,0.21525965328288985,-0.33690664233410655,-0.27915987092325356,0.1322564096051721,-0.4016747875975675,0.40714879781493896,-0.48685758969291065,-0.1883800841737915,-0.5084221338913156,0.05208878517054522,-0.06612576025345185,0.22088697932940451,0.07307231549429366,0.3061269480487643,0.49018412835727465,0.15109490358135336,-0.17135151422955947,-0.027300407644077727,-0.08500009156749888,-0.3663677072956967,0.11901325451879781,0.2630048822808591,-0.4194617821294141,-0.3904327743866395,0.04757378038724396,0.2794569510288567,0.04751738891842075,0.03343384409857357,0.3013232784562877,-0.09651789288179667,0.07123105687617061,0.39553554518003636,-0.4253787023839961,0.4576197614419271,0.031994925122783506,-0.3649944536793582,-0.19841259043089923,-0.036273644695836264,0.4733452194401477,0.06077646393296153,-0.10461991625396778,0.20949042287266187,0.08689950966833687,0.7384929023198685,-0.4969160787927844,-0.3946761101274513,0.08121727499670077,-0.005983411439618313,0.6263552667938748,-0.34046077781011796,0.13980445714939585,-0.619379862801193,0.5149477180674282,0.394354765877389,0.871235882108798,0.09579043430588477,0.15197517849069736,-0.29544840061433014,0.17666813685886665,0.2582086318549277,-0.12440036315894602,-0.3489122380431352,-0.030671869986685002,-0.13471387443612567,0.18127676150921793,-0.05243988135125992,-0.35979869782308316,0.16198745283709237,-0.34617898057555724,0.1661005647631254,-0.23111681111335367],"w3":[-0.0028654328761904425,-0.16408744675711148,-0.36390014684808875,-0.09674423330223408,0.0776654582981796,-0.019809168137559716,0.16681067885208198,0.023562243731326347,0.2311218892296776,-0.46251309628845044,0.24647872568984458,-0.12510991222925538,-0.06662476772782457,0.3166801951182958,0.30121683159039214,-0.005410364030208871]}};
+
+  // =========================================================================
+  // 2. EXACT CARTPOLE PHYSICS, LINEAR MODEL, DARE LQR, PID, PPO INFERENCE
+  // =========================================================================
+  function linearModel() {
+    const det = TOTAL_MASS * PIVOT_INERTIA - FIRST_MOMENT * FIRST_MOMENT;
+    const cartAngle = -(FIRST_MOMENT * FIRST_MOMENT) * GRAVITY / det;
+    const poleAngle = (TOTAL_MASS * FIRST_MOMENT * GRAVITY) / det;
+    const A = [
+      [0, 1, 0, 0],
+      [0, 0, cartAngle, 0],
+      [0, 0, 0, 1],
+      [0, 0, poleAngle, 0],
+    ];
+    const B = [0, PIVOT_INERTIA / det, 0, -FIRST_MOMENT / det];
+    return { A, B };
+  }
+
+  function motion(s, force) {
+    const [, v, theta, omega] = s;
+    const sn = Math.sin(theta);
+    const cs = Math.cos(theta);
+    const coupling = FIRST_MOMENT * cs;
+    const det = TOTAL_MASS * PIVOT_INERTIA - coupling * coupling;
+    const horiz = force + FIRST_MOMENT * sn * omega * omega;
+    const torque = FIRST_MOMENT * GRAVITY * sn;
+    return [
+      v,
+      (PIVOT_INERTIA * horiz - coupling * torque) / det,
+      omega,
+      (TOTAL_MASS * torque - coupling * horiz) / det,
+    ];
+  }
+
+  function rk4Step(s, force) {
+    const dt = PHYSICS_DT;
+    const a = motion(s, force);
+    const s1 = [s[0] + 0.5 * dt * a[0], s[1] + 0.5 * dt * a[1], s[2] + 0.5 * dt * a[2], s[3] + 0.5 * dt * a[3]];
+    const b = motion(s1, force);
+    const s2 = [s[0] + 0.5 * dt * b[0], s[1] + 0.5 * dt * b[1], s[2] + 0.5 * dt * b[2], s[3] + 0.5 * dt * b[3]];
+    const c = motion(s2, force);
+    const s3 = [s[0] + dt * c[0], s[1] + dt * c[1], s[2] + dt * c[2], s[3] + dt * c[3]];
+    const d = motion(s3, force);
+    return [
+      s[0] + (dt * (a[0] + 2 * b[0] + 2 * c[0] + d[0])) / 6,
+      s[1] + (dt * (a[1] + 2 * b[1] + 2 * c[1] + d[1])) / 6,
+      s[2] + (dt * (a[2] + 2 * b[2] + 2 * c[2] + d[2])) / 6,
+      s[3] + (dt * (a[3] + 2 * b[3] + 2 * c[3] + d[3])) / 6,
+    ];
+  }
+
+  function inStableBand(s) {
+    return (
+      Math.abs(s[0]) <= STABLE_LIMITS[0] &&
+      Math.abs(s[1]) <= STABLE_LIMITS[1] &&
+      Math.abs(s[2]) <= STABLE_LIMITS[2] &&
+      Math.abs(s[3]) <= STABLE_LIMITS[3]
+    );
+  }
+
+  function designLqrGain(qDiag, rForce) {
+    const { A, B } = linearModel();
+    const Ad = Array.from({ length: 4 }, (_, i) =>
+      Array.from({ length: 4 }, (_, j) => (i === j ? 1 : 0) + A[i][j] / CONTROL_HZ)
+    );
+    const Bd = B.map((v) => v / CONTROL_HZ);
+    let P = Array.from({ length: 4 }, (_, i) =>
+      Array.from({ length: 4 }, (_, j) => (i === j ? qDiag[i] : 0))
+    );
+    let K = [0, 0, 0, 0];
+    for (let iter = 0; iter < 2500; iter++) {
+      const Pb = [0, 0, 0, 0];
+      for (let i = 0; i < 4; i++) {
+        let sum = 0;
+        for (let j = 0; j < 4; j++) sum += P[i][j] * Bd[j];
+        Pb[i] = sum;
+      }
+      const AtPb = [0, 0, 0, 0];
+      for (let j = 0; j < 4; j++) {
+        let sum = 0;
+        for (let i = 0; i < 4; i++) sum += Ad[i][j] * Pb[i];
+        AtPb[j] = sum;
+      }
+      let denom = rForce;
+      for (let i = 0; i < 4; i++) denom += Bd[i] * Pb[i];
+      if (!Number.isFinite(denom) || denom <= 0) break;
+      K = AtPb.map((v) => v / denom);
+
+      // P * Ad
+      const PA = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+          let sum = 0;
+          for (let k = 0; k < 4; k++) sum += P[i][k] * Ad[k][j];
+          PA[i][j] = sum;
+        }
+      }
+      const nextP = Array.from({ length: 4 }, () => [0, 0, 0, 0]);
+      let delta = 0;
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+          let sum = i === j ? qDiag[i] : 0;
+          for (let k = 0; k < 4; k++) sum += Ad[k][i] * PA[k][j];
+          nextP[i][j] = sum - AtPb[i] * K[j];
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < i; j++) {
+          const avg = 0.5 * (nextP[i][j] + nextP[j][i]);
+          nextP[i][j] = nextP[j][i] = avg;
+        }
+      }
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+          delta = Math.max(delta, Math.abs(nextP[i][j] - P[i][j]));
+        }
+      }
+      P = nextP;
+      if (delta < 1e-9) return K;
+    }
+    return K;
+  }
+
+  function makeLqrController(K) {
+    return {
+      reset() {},
+      act(obs) {
+        return -(K[0] * obs[0] + K[1] * obs[1] + K[2] * obs[2] + K[3] * obs[3]);
+      },
+    };
+  }
+
+  function makePidController() {
+    const kpX = 0.111, kiX = 0.00444, kdX = 0.148;
+    const kpT = 44.3, kdT = 8.6, tiltLim = (12 * Math.PI) / 180;
+    let integral = 0;
+    return {
+      reset() { integral = 0; },
+      act(obs) {
+        const [x, v, theta, omega] = obs;
+        const err = -x;
+        const damping = kdT * omega;
+        const tiltBase = kpX * err - kdX * v;
+        const evalWith = (integ) => {
+          const rawTilt = tiltBase + kiX * integ;
+          const limTilt = Math.max(-tiltLim, Math.min(tiltLim, rawTilt));
+          return [rawTilt, kpT * (theta - limTilt) + damping];
+        };
+        const proposed = integral + err / CONTROL_HZ;
+        let [rawTilt, force] = evalWith(proposed);
+        const inc = (kiX * err) / CONTROL_HZ;
+        const pushTilt = Math.abs(rawTilt) > tiltLim && rawTilt * inc > 0;
+        const pushForce = Math.abs(force) > FORCE_LIMIT && force * inc < 0;
+        if (pushTilt || pushForce) {
+          [, force] = evalWith(integral);
+        } else {
+          integral = proposed;
+        }
+        return force;
+      },
+    };
+  }
+
+  function makePpoController() {
+    const { scale, clip, action_scale_n, actor } = PPO_MODEL;
+    const { hidden_dims, w1, b1, w2, b2, w3, b3 } = actor;
+    const [h1, h2] = hidden_dims;
+    return {
+      reset() {},
+      act(obs) {
+        const x = [0, 0, 0, 0];
+        for (let i = 0; i < 4; i++) {
+          let v = obs[i] / scale[i];
+          if (v > clip) v = clip;
+          else if (v < -clip) v = -clip;
+          x[i] = v;
+        }
+        const a1 = new Array(h1);
+        for (let j = 0; j < h1; j++) {
+          const off = j * 4;
+          a1[j] = Math.tanh(
+            w1[off] * x[0] + w1[off + 1] * x[1] + w1[off + 2] * x[2] + w1[off + 3] * x[3] + b1[j]
+          );
+        }
+        const a2 = new Array(h2);
+        for (let j = 0; j < h2; j++) {
+          const off = j * h1;
+          let sum = b2[j];
+          for (let k = 0; k < h1; k++) sum += w2[off + k] * a1[k];
+          a2[j] = Math.tanh(sum);
+        }
+        let out = b3;
+        for (let j = 0; j < h2; j++) out += w3[j] * a2[j];
+        return action_scale_n * out;
+      },
+    };
+  }
+
+  function deterministicNoise(seed, steps, noiseScale) {
+    // Simple deterministic Box-Muller PRNG (Mulberry32) so all 3 controllers share identical noise
+    let a = seed >>> 0;
+    const rand = () => {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const gauss = () => {
+      const u1 = Math.max(1e-12, rand());
+      const u2 = rand();
+      return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+    };
+    const stds = [0.004, 0.015, (0.35 * Math.PI) / 180, (1.5 * Math.PI) / 180];
+    return Array.from({ length: steps }, () =>
+      stds.map((sd) => gauss() * sd * noiseScale)
+    );
+  }
+
+  function runEpisode(controller, { initState, pulseForce = 0, pulseStart = 30, pulseEnd = 33, noiseSeq = null }) {
+    controller.reset();
+    let s = initState.slice();
+    let steps = 0;
+    let dwell = 0;
+    let angleSq = 0;
+    let effort = 0;
+    let satCount = 0;
+    let hadDist = false;
+    let distEndSteps = null;
+    let recDwell = 0;
+    let recoveryTime = null;
+    let status = "timeout";
+    let reason = "step_limit";
+
+    const frames = [{ t: 0, s: s.slice(), req: 0, app: 0, dist: 0 }];
+
+    for (let k = 0; k < CONTROL_HZ * DURATION_S; k++) {
+      const obs = noiseSeq
+        ? [s[0] + noiseSeq[k][0], s[1] + noiseSeq[k][1], s[2] + noiseSeq[k][2], s[3] + noiseSeq[k][3]]
+        : s;
+      const req = controller.act(obs);
+      const app = Math.max(-FORCE_LIMIT, Math.min(FORCE_LIMIT, req));
+      if (Math.abs(req) > FORCE_LIMIT) satCount++;
+      const dist = pulseForce !== 0 && k >= pulseStart && k < pulseEnd ? pulseForce : 0;
+      const totalF = app + dist;
+      if (dist !== 0) {
+        hadDist = true;
+        recDwell = 0;
+      }
+
+      let ended = false;
+      for (let sub = 0; sub < SUBSTEPS; sub++) {
+        s = rk4Step(s, totalF);
+        steps++;
+        angleSq += s[2] * s[2];
+        effort += app * app * PHYSICS_DT;
+        const ok = inStableBand(s);
+        dwell = ok ? dwell + 1 : 0;
+
+        if (dist !== 0) {
+          distEndSteps = steps;
+          recDwell = 0;
+        } else if (hadDist && recoveryTime === null) {
+          if (ok) {
+            recDwell++;
+            if (recDwell >= DWELL_STEPS && distEndSteps !== null) {
+              recoveryTime = (steps - distEndSteps) / PHYSICS_HZ;
+            }
+          } else {
+            recDwell = 0;
+          }
+        }
+
+        if (Math.abs(s[0]) > TRACK_LIMIT) {
+          status = "failure"; reason = "cart_out_of_bounds"; ended = true; break;
+        }
+        if (Math.abs(s[2]) > ANGLE_LIMIT) {
+          status = "failure"; reason = "pole_out_of_bounds"; ended = true; break;
+        }
+        if (steps === HORIZON_STEPS) {
+          if (dwell >= DWELL_STEPS) { status = "success"; reason = "stable_at_horizon"; }
+          ended = true; break;
+        }
+      }
+      frames.push({ t: steps / PHYSICS_HZ, s: s.slice(), req, app, dist });
+      if (ended) break;
+    }
+
+    return {
+      frames,
+      status,
+      reason,
+      endTime: steps / PHYSICS_HZ,
+      rmseDeg: (Math.sqrt(angleSq / Math.max(1, steps)) * 180) / Math.PI,
+      effort,
+      satCount,
+      dwellS: dwell / PHYSICS_HZ,
+      recoveryTime,
+    };
+  }
+
+  function sampleEpisode(ep, t) {
+    const fs = ep.frames;
+    if (t <= 0) return { ...fs[0], ended: false };
+    const last = fs[fs.length - 1];
+    if (t >= last.t) return { ...last, ended: true };
+    let lo = 0, hi = fs.length - 1;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (fs[mid].t <= t) lo = mid; else hi = mid;
+    }
+    const a = fs[lo], b = fs[hi];
+    const alpha = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0;
+    return {
+      t,
+      s: [
+        a.s[0] + (b.s[0] - a.s[0]) * alpha,
+        a.s[1] + (b.s[1] - a.s[1]) * alpha,
+        a.s[2] + (b.s[2] - a.s[2]) * alpha,
+        a.s[3] + (b.s[3] - a.s[3]) * alpha,
+      ],
+      req: b.req,
+      app: b.app,
+      dist: b.dist,
+      ended: false,
+    };
+  }
+
+  // =========================================================================
+  // 3. SLIDE NAVIGATION & TOC
+  // =========================================================================
+  const slides = Array.from(document.querySelectorAll(".slide"));
+  let currentSlide = 0;
+
+  const progressFill = document.getElementById("progress-fill");
+  const chapterPill = document.getElementById("chapter-pill");
+  const slideShortTitle = document.getElementById("slide-short-title");
+  const pageCounter = document.getElementById("page-counter");
+  const tocBackdrop = document.getElementById("toc-backdrop");
+  const tocGrid = document.getElementById("toc-grid");
+
+  function buildToc() {
+    tocGrid.innerHTML = "";
+    slides.forEach((sl, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "toc-item" + (idx === currentSlide ? " current" : "");
+      btn.innerHTML = `<div class="num">SLIDE ${String(idx + 1).padStart(2, "0")}</div><div class="ttl">${sl.dataset.title || ""}</div><div class="tag">${sl.dataset.chapter || ""}</div>`;
+      btn.addEventListener("click", () => { goToSlide(idx); tocBackdrop.classList.remove("open"); });
+      tocGrid.appendChild(btn);
+    });
+  }
+
+  function goToSlide(idx) {
+    const next = Math.max(0, Math.min(slides.length - 1, idx));
+    slides[currentSlide].classList.remove("active");
+    currentSlide = next;
+    slides[currentSlide].classList.add("active");
+    slides[currentSlide].scrollTop = 0;
+
+    const pct = ((currentSlide + 1) / slides.length) * 100;
+    progressFill.style.width = `${pct}%`;
+    chapterPill.textContent = slides[currentSlide].dataset.chapter || "";
+    slideShortTitle.textContent = slides[currentSlide].dataset.title || "";
+    pageCounter.textContent = `${currentSlide + 1} / ${slides.length}`;
+    history.replaceState(null, "", `#slide-${currentSlide + 1}`);
+
+    if (currentSlide === 3) renderLinDemo();
+    if (currentSlide === 6) startLqrLab();
+    if (currentSlide === 10) startArena();
+  }
+
+  document.getElementById("btn-prev").addEventListener("click", () => goToSlide(currentSlide - 1));
+  document.getElementById("btn-next").addEventListener("click", () => goToSlide(currentSlide + 1));
+  document.getElementById("btn-toc").addEventListener("click", () => { buildToc(); tocBackdrop.classList.add("open"); });
+  document.getElementById("btn-toc-close").addEventListener("click", () => tocBackdrop.classList.remove("open"));
+  tocBackdrop.addEventListener("click", (e) => { if (e.target === tocBackdrop) tocBackdrop.classList.remove("open"); });
+  document.getElementById("btn-print").addEventListener("click", () => window.print());
+  document.getElementById("btn-fullscreen").addEventListener("click", () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.().catch(() => {});
+  });
+  document.querySelectorAll("[data-goto]").forEach((btn) => {
+    btn.addEventListener("click", () => goToSlide(Number(btn.dataset.goto)));
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.target && ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+    if (e.key === "Escape") { tocBackdrop.classList.remove("open"); return; }
+    if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") { e.preventDefault(); goToSlide(currentSlide + 1); }
+    else if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); goToSlide(currentSlide - 1); }
+    else if (e.key === "Home") { e.preventDefault(); goToSlide(0); }
+    else if (e.key === "End") { e.preventDefault(); goToSlide(slides.length - 1); }
+    else if (e.key === "g" || e.key === "G") { buildToc(); tocBackdrop.classList.toggle("open"); }
+    else if (e.key === "f" || e.key === "F") {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    }
+  });
+
+  // =========================================================================
+  // 4. INTERACTIVE LAB 1: LINEARIZATION VS NONLINEAR (SLIDE 4)
+  // =========================================================================
+  const linCanvas = document.getElementById("lin-canvas");
+  const linTheta = document.getElementById("lin-theta");
+  const linForce = document.getElementById("lin-force");
+
+  function renderLinDemo() {
+    const thetaDeg = Number(linTheta.value);
+    const force = Number(linForce.value);
+    const theta = (thetaDeg * Math.PI) / 180;
+    document.getElementById("lin-theta-val").textContent = `${thetaDeg.toFixed(1)}°`;
+    document.getElementById("lin-force-val").textContent = `${force >= 0 ? "+" : ""}${force.toFixed(1)} N`;
+
+    const nl = motion([0, 0, theta, 0], force);
+    const { A, B } = linearModel();
+    const lnDdt = A[3][2] * theta + B[3] * force;
+    const errPct = Math.abs(nl[3]) > 1e-4 ? (Math.abs(lnDdt - nl[3]) / Math.abs(nl[3])) * 100 : 0;
+
+    document.getElementById("lin-nl-ddt").textContent = nl[3].toFixed(2);
+    document.getElementById("lin-ln-ddt").textContent = lnDdt.toFixed(2);
+    document.getElementById("lin-err-ddt").textContent = `${errPct.toFixed(1)}%`;
+    document.getElementById("lin-cos").textContent = Math.cos(theta).toFixed(3);
+
+    const ctx = linCanvas.getContext("2d");
+    const W = linCanvas.width, H = linCanvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Left: cart-pole vector sketch
+    const cx = 145, cy = 152, poleLen = 96;
+    ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(28, cy + 16); ctx.lineTo(262, cy + 16); ctx.stroke();
+
+    // Upright dashed reference
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - poleLen - 14); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Cart
+    ctx.fillStyle = "#1a2836";
+    ctx.fillRect(cx - 28, cy - 12, 56, 24);
+    ctx.fillStyle = "#475569";
+    ctx.beginPath(); ctx.arc(cx - 16, cy + 14, 5, 0, Math.PI * 2); ctx.arc(cx + 16, cy + 14, 5, 0, Math.PI * 2); ctx.fill();
+
+    // Force arrow
+    if (Math.abs(force) > 0.1) {
+      const len = force * 5.2;
+      ctx.strokeStyle = "#b8531b"; ctx.fillStyle = "#b8531b"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + len, cy); ctx.stroke();
+      const sgn = Math.sign(len);
+      ctx.beginPath();
+      ctx.moveTo(cx + len, cy);
+      ctx.lineTo(cx + len - sgn * 8, cy - 5);
+      ctx.lineTo(cx + len - sgn * 8, cy + 5);
+      ctx.closePath(); ctx.fill();
+    }
+
+    // Pole
+    const px = cx + Math.sin(theta) * poleLen;
+    const py = cy - Math.cos(theta) * poleLen;
+    ctx.strokeStyle = "#126e9a"; ctx.lineWidth = 6; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(px, py); ctx.stroke();
+    ctx.fillStyle = "#1f7a54";
+    ctx.beginPath(); ctx.arc(px, py, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#1a2836"; ctx.font = "12px sans-serif";
+    ctx.fillText(`θ = ${thetaDeg.toFixed(1)}°`, cx + 10, cy - poleLen - 2);
+
+    // Right: curve of ddt(theta) from 0..60 deg
+    const gx = 300, gy = 22, gw = 218, gh = 152;
+    ctx.strokeStyle = "#e2ddd3"; ctx.lineWidth = 1;
+    ctx.strokeRect(gx, gy, gw, gh);
+    const maxY = 22, minY = -22;
+    const toX = (deg) => gx + (deg / 60) * gw;
+    const toY = (val) => gy + ((maxY - Math.max(minY, Math.min(maxY, val))) / (maxY - minY)) * gh;
+
+    // Zero line
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.beginPath(); ctx.moveTo(gx, toY(0)); ctx.lineTo(gx + gw, toY(0)); ctx.stroke();
+
+    // Linear curve
+    ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    for (let d = 0; d <= 60; d += 2) {
+      const r = (d * Math.PI) / 180;
+      const y = A[3][2] * r + B[3] * force;
+      if (d === 0) ctx.moveTo(toX(d), toY(y)); else ctx.lineTo(toX(d), toY(y));
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+
+    // Nonlinear curve
+    ctx.strokeStyle = "#126e9a"; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let d = 0; d <= 60; d += 2) {
+      const r = (d * Math.PI) / 180;
+      const y = motion([0, 0, r, 0], force)[3];
+      if (d === 0) ctx.moveTo(toX(d), toY(y)); else ctx.lineTo(toX(d), toY(y));
+    }
+    ctx.stroke();
+
+    // Current angle marker
+    ctx.fillStyle = "#b8531b";
+    ctx.beginPath(); ctx.arc(toX(thetaDeg), toY(nl[3]), 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#4e6273"; ctx.font = "11px sans-serif";
+    ctx.fillText("实线=非线性真值 · 虚线=线性近似 (θ̈)", gx + 4, gy + 14);
+    ctx.fillText("0°", gx, gy + gh + 14);
+    ctx.fillText("30°", toX(30) - 8, gy + gh + 14);
+    ctx.fillText("60°", gx + gw - 18, gy + gh + 14);
+  }
+  linTheta.addEventListener("input", renderLinDemo);
+  linForce.addEventListener("input", renderLinDemo);
+
+  // =========================================================================
+  // 5. INTERACTIVE LAB 2: LQR DARE SANDBOX (SLIDE 7)
+  // =========================================================================
+  const lqrInputs = {
+    qx: document.getElementById("sl-qx"),
+    qv: document.getElementById("sl-qv"),
+    qt: document.getElementById("sl-qt"),
+    qw: document.getElementById("sl-qw"),
+    r: document.getElementById("sl-r"),
+    th0: document.getElementById("sl-th0"),
+    imp: document.getElementById("sl-imp"),
+  };
+  let lqrEp = null;
+  let lqrRaf = null;
+  let lqrStartMs = 0;
+
+  function drawSingleCart(canvas, sample, ep, color, label) {
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const padX = 46;
+    const trackY = H - 36;
+    const xToPx = (x) => padX + ((x + TRACK_LIMIT) / (2 * TRACK_LIMIT)) * (W - 2 * padX);
+
+    // Track & limits
+    ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(padX, trackY); ctx.lineTo(W - padX, trackY); ctx.stroke();
+    ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(padX, trackY - 12); ctx.lineTo(padX, trackY + 12);
+    ctx.moveTo(W - padX, trackY - 12); ctx.lineTo(W - padX, trackY + 12);
+    ctx.stroke();
+
+    // Target center band
+    const cx0 = xToPx(0);
+    ctx.strokeStyle = "#94a3b8"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(cx0, 20); ctx.lineTo(cx0, trackY); ctx.stroke();
+    ctx.setLineDash([]);
+
+    const [x, , theta] = sample.s;
+    const cx = Math.max(padX - 10, Math.min(W - padX + 10, xToPx(x)));
+    const poleLen = 92;
+    const px = cx + Math.sin(theta) * poleLen;
+    const py = trackY - 14 - Math.cos(theta) * poleLen;
+
+    // Pulse arrow if active
+    if (Math.abs(sample.dist) > 0.01) {
+      ctx.fillStyle = "#b91c1c"; ctx.font = "bold 12px sans-serif";
+      ctx.fillText(`外力脉冲 ${sample.dist > 0 ? "+" : ""}${sample.dist.toFixed(1)} N`, cx - 44, 24);
+    }
+
+    // Cart
+    ctx.fillStyle = "#1a2836";
+    ctx.fillRect(cx - 24, trackY - 24, 48, 20);
+    ctx.fillStyle = "#64748b";
+    ctx.beginPath(); ctx.arc(cx - 14, trackY - 2, 4.5, 0, Math.PI * 2); ctx.arc(cx + 14, trackY - 2, 4.5, 0, Math.PI * 2); ctx.fill();
+
+    // Motor force arrow
+    if (Math.abs(sample.app) > 0.1) {
+      const len = sample.app * 4.5;
+      ctx.strokeStyle = Math.abs(sample.req) > FORCE_LIMIT ? "#dc2626" : "#b8531b";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx, trackY - 14); ctx.lineTo(cx + len, trackY - 14); ctx.stroke();
+    }
+
+    // Pole
+    ctx.strokeStyle = color; ctx.lineWidth = 6; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(cx, trackY - 14); ctx.lineTo(px, py); ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI * 2); ctx.fill();
+
+    // HUD
+    ctx.fillStyle = "#1a2836"; ctx.font = "12px monospace";
+    ctx.fillText(
+      `${label}  t=${sample.t.toFixed(2)}s / ${ep.endTime.toFixed(2)}s   x=${x.toFixed(3)}m   θ=${((theta * 180) / Math.PI).toFixed(2)}°   u=${sample.app.toFixed(2)}N`,
+      14,
+      18
+    );
+    ctx.fillStyle = "#768897"; ctx.font = "11px monospace";
+    ctx.fillText("-2.4m", padX - 14, trackY + 24);
+    ctx.fillText("0m", cx0 - 8, trackY + 24);
+    ctx.fillText("+2.4m", W - padX - 18, trackY + 24);
+  }
+
+  function drawLqrPlot(canvas, ep, curT) {
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const padL = 42, padR = 16, padT = 20, padB = 22;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const toX = (t) => padL + (t / DURATION_S) * pw;
+
+    // Background grid
+    ctx.strokeStyle = "#e6e1d7"; ctx.lineWidth = 1;
+    ctx.strokeRect(padL, padT, pw, ph);
+    const midY = padT + ph / 2;
+    ctx.beginPath(); ctx.moveTo(padL, midY); ctx.lineTo(padL + pw, midY); ctx.stroke();
+
+    // ±10N saturation dashed guides (scaled to ±12 range)
+    const fToY = (f) => midY - (Math.max(-13, Math.min(13, f)) / 13) * (ph / 2);
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(185,28,28,0.45)";
+    ctx.beginPath();
+    ctx.moveTo(padL, fToY(10)); ctx.lineTo(padL + pw, fToY(10));
+    ctx.moveTo(padL, fToY(-10)); ctx.lineTo(padL + pw, fToY(-10));
+    ctx.stroke(); ctx.setLineDash([]);
+
+    // Angle trace (scaled to ±45 deg)
+    const aToY = (rad) => midY - (Math.max(-45, Math.min(45, (rad * 180) / Math.PI)) / 45) * (ph / 2);
+    ctx.strokeStyle = "#126e9a"; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ep.frames.forEach((f, idx) => {
+      const x = toX(f.t), y = aToY(f.s[2]);
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+
+    // Force trace (zero-order hold steps)
+    ctx.strokeStyle = "#b8531b"; ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let i = 1; i < ep.frames.length; i++) {
+      const prev = ep.frames[i - 1], cur = ep.frames[i];
+      const y = fToY(cur.app);
+      if (i === 1) ctx.moveTo(toX(prev.t), y); else ctx.lineTo(toX(prev.t), y);
+      ctx.lineTo(toX(cur.t), y);
+    }
+    ctx.stroke();
+
+    // Playhead
+    const px = toX(Math.min(curT, ep.endTime));
+    ctx.strokeStyle = "#1a2836"; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+
+    ctx.fillStyle = "#126e9a"; ctx.font = "11px sans-serif";
+    ctx.fillText("蓝线：杆角 θ (±45°)", padL + 6, 14);
+    ctx.fillStyle = "#b8531b";
+    ctx.fillText("橙线：实际电机力 u (±10 N 红虚线)", padL + 130, 14);
+    ctx.fillStyle = "#768897"; ctx.font = "11px monospace";
+    for (let t = 0; t <= 6; t++) ctx.fillText(`${t}s`, toX(t) - 6, H - 6);
+  }
+
+  function recomputeLqr(resetPlay = true) {
+    const qx = Number(lqrInputs.qx.value);
+    const qv = Number(lqrInputs.qv.value);
+    const qt = Number(lqrInputs.qt.value);
+    const qw = Number(lqrInputs.qw.value);
+    const r = Number(lqrInputs.r.value);
+    const th0 = Number(lqrInputs.th0.value);
+    const imp = Number(lqrInputs.imp.value);
+
+    document.getElementById("val-qx").textContent = qx.toFixed(1);
+    document.getElementById("val-qv").textContent = qv.toFixed(1);
+    document.getElementById("val-qt").textContent = qt.toFixed(1);
+    document.getElementById("val-qw").textContent = qw.toFixed(1);
+    document.getElementById("val-r").textContent = r.toFixed(2);
+    document.getElementById("val-th0").textContent = `${th0.toFixed(1)}°`;
+    document.getElementById("val-imp").textContent = `${imp >= 0 ? "+" : ""}${imp.toFixed(1)} N`;
+
+    const K = designLqrGain([qx, qv, qt, qw], r);
+    document.getElementById("lqr-gain-out").textContent =
+      `K = [${K.map((v) => v.toFixed(4)).join(", ")}]`;
+
+    lqrEp = runEpisode(makeLqrController(K), {
+      initState: [0, 0, (th0 * Math.PI) / 180, 0],
+      pulseForce: imp,
+    });
+
+    const badge = document.getElementById("lqr-status-badge");
+    if (lqrEp.status === "success") {
+      badge.className = "badge ppo"; badge.textContent = "稳定成功 (stable_at_horizon)";
+    } else if (lqrEp.status === "timeout") {
+      badge.className = "badge warn"; badge.textContent = "6s 超时未满 0.5s 驻留 (timeout)";
+    } else {
+      badge.className = "badge danger"; badge.textContent = `提前越界 (${lqrEp.reason} @ ${lqrEp.endTime.toFixed(3)}s)`;
+    }
+    document.getElementById("lqr-rmse").textContent = `${lqrEp.rmseDeg.toFixed(2)}°`;
+    document.getElementById("lqr-eff").textContent = lqrEp.effort.toFixed(2);
+    document.getElementById("lqr-sat").textContent = `${lqrEp.satCount} 拍`;
+    document.getElementById("lqr-dwell").textContent = `${lqrEp.dwellS.toFixed(2)} s`;
+
+    if (resetPlay) startLqrAnim();
+  }
+
+  function startLqrAnim() {
+    if (lqrRaf) cancelAnimationFrame(lqrRaf);
+    lqrStartMs = performance.now();
+    const animCanvas = document.getElementById("lqr-anim");
+    const plotCanvas = document.getElementById("lqr-plot");
+    const loop = (nowMs) => {
+      if (currentSlide !== 6 || !lqrEp) return;
+      const t = Math.min(lqrEp.endTime, (nowMs - lqrStartMs) / 1000);
+      drawSingleCart(animCanvas, sampleEpisode(lqrEp, t), lqrEp, "#126e9a", "LQR");
+      drawLqrPlot(plotCanvas, lqrEp, t);
+      if (t < lqrEp.endTime) lqrRaf = requestAnimationFrame(loop);
+    };
+    lqrRaf = requestAnimationFrame(loop);
+  }
+
+  function startLqrLab() { recomputeLqr(true); }
+
+  Object.values(lqrInputs).forEach((el) => el.addEventListener("input", () => recomputeLqr(true)));
+  document.getElementById("btn-lqr-replay").addEventListener("click", startLqrAnim);
+  const LQR_PRESETS = {
+    default: { qx: 1, qv: 1, qt: 1, qw: 1, r: 0.1, th0: 15, imp: 0 },
+    pulse:   { qx: 18, qv: 4, qt: 8, qw: 2, r: 0.06, th0: 0, imp: 6 },
+    eco:     { qx: 1, qv: 1, qt: 1, qw: 1, r: 2.0, th0: 15, imp: 0 },
+    big:     { qx: 1, qv: 1, qt: 1, qw: 1, r: 0.1, th0: 24, imp: 0 },
+  };
+  document.querySelectorAll("[data-lqr-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-lqr-preset]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      const p = LQR_PRESETS[btn.dataset.lqrPreset];
+      Object.entries(p).forEach(([k, v]) => { lqrInputs[k].value = String(v); });
+      recomputeLqr(true);
+    });
+  });
+
+  // =========================================================================
+  // 6. INTERACTIVE LAB 3: LQR VS PID VS REAL FROZEN PPO-SEED11 (SLIDE 11)
+  // =========================================================================
+  const ARENA_SCENARIOS = {
+    small: {
+      desc: "工况：小角度 +10°（无噪声无扰动）— 三者全部稳定，可对比能耗与收敛速度",
+      initState: [0, 0, (10 * Math.PI) / 180, 0],
+      pulseForce: 0,
+      noiseScale: 0,
+    },
+    large: {
+      desc: "工况：大倾角 +24°（无噪声无扰动）— 强非线性+饱和区，PPO 明显优于 PID 与 LQR",
+      initState: [0, 0, (24 * Math.PI) / 180, 0],
+      pulseForce: 0,
+      noiseScale: 0,
+    },
+    pulse: {
+      desc: "工况：静止直立 + t=2.0s 外力脉冲 +6.0 N（0.2 s）— PPO 恢复最快，LQR 6 s 超时",
+      initState: [0, 0, 0, 0],
+      pulseForce: 6.0,
+      noiseScale: 0,
+    },
+    noise: {
+      desc: "工况：近直立 (-0.06 m, +3.5°) + 1.0x 高斯观测噪声 — 直观看到无记忆单帧策略如何被噪声干扰",
+      initState: [-0.06, 0, (3.5 * Math.PI) / 180, 0],
+      pulseForce: 0,
+      noiseScale: 1.0,
+    },
+  };
+
+  let arenaMode = "small";
+  let arenaRuns = null;
+  let arenaRaf = null;
+  let arenaStartMs = 0;
+
+  function drawArenaStage(canvas, runs, t) {
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const items = [
+      { key: "lqr", label: "LQR (Q=I, R=0.1)", color: "#126e9a" },
+      { key: "pid", label: "串级 PID", color: "#b8531b" },
+      { key: "ppo", label: "PPO-seed11 (冻结权重)", color: "#1f7a54" },
+    ];
+    const colW = W / 3;
+    items.forEach((it, idx) => {
+      const ep = runs[it.key];
+      const smp = sampleEpisode(ep, t);
+      const x0 = idx * colW;
+      if (idx > 0) {
+        ctx.strokeStyle = "#e2ddd3"; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x0, 10); ctx.lineTo(x0, H - 10); ctx.stroke();
+      }
+      const pad = 28;
+      const trackY = H - 22;
+      const toX = (xm) => x0 + pad + ((xm + TRACK_LIMIT) / (2 * TRACK_LIMIT)) * (colW - 2 * pad);
+      ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(x0 + pad, trackY); ctx.lineTo(x0 + colW - pad, trackY); ctx.stroke();
+      const centerPx = toX(0);
+      ctx.strokeStyle = "#cbd5e1"; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(centerPx, 38); ctx.lineTo(centerPx, trackY); ctx.stroke();
+      ctx.setLineDash([]);
+
+      const [x, , theta] = smp.s;
+      const cx = Math.max(x0 + pad, Math.min(x0 + colW - pad, toX(x)));
+      const pLen = 64;
+      const px = cx + Math.sin(theta) * pLen;
+      const py = trackY - 12 - Math.cos(theta) * pLen;
+
+      ctx.fillStyle = "#1a2836";
+      ctx.fillRect(cx - 20, trackY - 20, 40, 16);
+      ctx.strokeStyle = it.color; ctx.lineWidth = 5; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(cx, trackY - 12); ctx.lineTo(px, py); ctx.stroke();
+      ctx.fillStyle = it.color;
+      ctx.beginPath(); ctx.arc(px, py, 4.5, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = it.color; ctx.font = "bold 13px sans-serif";
+      ctx.fillText(it.label, x0 + 14, 20);
+      ctx.fillStyle = "#4e6273"; ctx.font = "11.5px monospace";
+      ctx.fillText(`x=${x.toFixed(2)}m θ=${((theta * 180) / Math.PI).toFixed(1)}° u=${smp.app.toFixed(1)}N`, x0 + 14, 36);
+      if (Math.abs(smp.dist) > 0.01) {
+        ctx.fillStyle = "#b91c1c"; ctx.font = "bold 11.5px sans-serif";
+        ctx.fillText(`外力 +${smp.dist.toFixed(0)}N`, x0 + colW - 84, 20);
+      }
+    });
+  }
+
+  function drawArenaMultiPlot(canvas, runs, t, field) {
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    const padL = 40, padR = 12, padT = 20, padB = 20;
+    const pw = W - padL - padR, ph = H - padT - padB;
+    const toX = (ts) => padL + (ts / DURATION_S) * pw;
+    const midY = padT + ph / 2;
+    const lim = field === "angle" ? 32 : 12;
+    const toY = (v) => midY - (Math.max(-lim, Math.min(lim, v)) / lim) * (ph / 2);
+
+    ctx.strokeStyle = "#e6e1d7"; ctx.lineWidth = 1;
+    ctx.strokeRect(padL, padT, pw, ph);
+    ctx.beginPath(); ctx.moveTo(padL, midY); ctx.lineTo(padL + pw, midY); ctx.stroke();
+
+    if (field === "force") {
+      ctx.setLineDash([4, 4]); ctx.strokeStyle = "rgba(185,28,28,0.45)";
+      ctx.beginPath();
+      ctx.moveTo(padL, toY(10)); ctx.lineTo(padL + pw, toY(10));
+      ctx.moveTo(padL, toY(-10)); ctx.lineTo(padL + pw, toY(-10));
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    const specs = [
+      { key: "lqr", color: "#126e9a" },
+      { key: "pid", color: "#b8531b" },
+      { key: "ppo", color: "#1f7a54" },
+    ];
+    specs.forEach(({ key, color }) => {
+      const ep = runs[key];
+      ctx.strokeStyle = color; ctx.lineWidth = 2;
+      ctx.beginPath();
+      if (field === "angle") {
+        ep.frames.forEach((f, i) => {
+          const x = toX(f.t), y = toY((f.s[2] * 180) / Math.PI);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+      } else {
+        for (let i = 1; i < ep.frames.length; i++) {
+          const p = ep.frames[i - 1], c = ep.frames[i];
+          const y = toY(c.app);
+          if (i === 1) ctx.moveTo(toX(p.t), y); else ctx.lineTo(toX(p.t), y);
+          ctx.lineTo(toX(c.t), y);
+        }
+      }
+      ctx.stroke();
+    });
+
+    const px = toX(Math.min(t, DURATION_S));
+    ctx.strokeStyle = "#1a2836"; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, padT + ph); ctx.stroke();
+
+    ctx.fillStyle = "#1a2836"; ctx.font = "11.5px sans-serif";
+    ctx.fillText(field === "angle" ? "杆角 θ (°) 对比（±32° 视图）" : "实际电机推力 u (N) 对比（±10 N 限幅）", padL + 6, 14);
+    ctx.fillStyle = "#768897"; ctx.font = "10.5px monospace";
+    for (let s = 0; s <= 6; s++) ctx.fillText(`${s}s`, toX(s) - 6, H - 5);
+  }
+
+  function runArena(mode) {
+    arenaMode = mode;
+    const spec = ARENA_SCENARIOS[mode];
+    document.getElementById("arena-desc").textContent = spec.desc;
+    const noiseSeq = spec.noiseScale > 0 ? deterministicNoise(1003, CONTROL_HZ * DURATION_S, spec.noiseScale) : null;
+    const Kdef = designLqrGain([1, 1, 1, 1], 0.1);
+    const common = { initState: spec.initState, pulseForce: spec.pulseForce, noiseSeq };
+
+    arenaRuns = {
+      lqr: runEpisode(makeLqrController(Kdef), common),
+      pid: runEpisode(makePidController(), common),
+      ppo: runEpisode(makePpoController(), common),
+    };
+
+    const tbody = document.getElementById("arena-table");
+    const rows = [
+      ["LQR (Q=I, R=0.1)", arenaRuns.lqr, "var(--lqr)"],
+      ["串级 PID (cascade-v1)", arenaRuns.pid, "var(--pid)"],
+      ["PPO-seed11 (真实冻结权重)", arenaRuns.ppo, "var(--ppo)"],
+    ];
+    tbody.innerHTML = rows.map(([name, ep, col]) => {
+      const stCls = ep.status === "success" ? "cell-good" : ep.status === "timeout" ? "cell-mid" : "cell-bad";
+      const stTxt = ep.status === "success" ? "稳定成功" : ep.status === "timeout" ? "6s 超时" : `失败 (${ep.reason})`;
+      const rec = ep.recoveryTime === null ? "—" : ep.recoveryTime.toFixed(2);
+      return `<tr>
+        <td><strong style="color:${col}">${name}</strong></td>
+        <td class="${stCls}">${stTxt}</td>
+        <td class="num">${ep.endTime.toFixed(2)} s</td>
+        <td class="num">${ep.rmseDeg.toFixed(2)}°</td>
+        <td class="num">${ep.effort.toFixed(2)}</td>
+        <td class="num">${rec}</td>
+        <td class="num">${ep.satCount}</td>
+      </tr>`;
+    }).join("");
+
+    startArenaAnim();
+  }
+
+  function startArenaAnim() {
+    if (arenaRaf) cancelAnimationFrame(arenaRaf);
+    arenaStartMs = performance.now();
+    const stage = document.getElementById("arena-stage");
+    const cAng = document.getElementById("arena-angle");
+    const cFrc = document.getElementById("arena-force");
+    const maxT = Math.max(arenaRuns.lqr.endTime, arenaRuns.pid.endTime, arenaRuns.ppo.endTime);
+    const loop = (nowMs) => {
+      if (currentSlide !== 10 || !arenaRuns) return;
+      const t = Math.min(maxT, (nowMs - arenaStartMs) / 1000);
+      drawArenaStage(stage, arenaRuns, t);
+      drawArenaMultiPlot(cAng, arenaRuns, t, "angle");
+      drawArenaMultiPlot(cFrc, arenaRuns, t, "force");
+      if (t < maxT) arenaRaf = requestAnimationFrame(loop);
+    };
+    arenaRaf = requestAnimationFrame(loop);
+  }
+
+  function startArena() { runArena(arenaMode); }
+
+  document.querySelectorAll("[data-arena]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("[data-arena]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      runArena(btn.dataset.arena);
+    });
+  });
+  document.getElementById("btn-arena-replay").addEventListener("click", startArenaAnim);
+
+  // Initialize from hash if present
+  const m = window.location.hash.match(/^#slide-(\d+)$/);
+  if (m) goToSlide(Number(m[1]) - 1);
+  else goToSlide(0);
+})();
+</script>
+</body>
+</html>

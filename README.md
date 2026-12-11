@@ -6,6 +6,7 @@
 
 | 想做什么 | 入口 |
 | --- | --- |
+| 用交互幻灯片看倒立摆建模、LQR 调参到 RL 演进 | [控制原理与 RL 演进幻灯片](docs/index.html)（支持 GitHub Pages 静态发布） |
 | 了解传感器、控制器与仿真间的数据流 | [项目架构](docs/architecture.md) |
 | 看公式、增益和小车为何要先反向推动 | [串级 PID 设计](controllers/traditional/README.md) |
 | 调初态和 LQR 的 Q、R，观察动画 | [离线参数实验](examples/lqr-lab.html) |
