@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 748" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">倒立摆闭环：三种控制器从同一组观测计算推力</title>
+  <desc id="desc">从左到右，传感环节将四个状态量交给当前选用的 PID、LQR 或冻结 PPO；请求力经电机限幅，再与外力相加，推动小车和摆杆。新状态回到传感环节，形成闭环。PPO 训练另用奖励更新权重，正式控制只读取冻结的策略。</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="m1 1 8 4-8 4z" fill="#234b56"/></marker>
+    <marker id="return" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="m1 1 8 4-8 4z" fill="#217065"/></marker>
+    <style>
+      text { font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif; fill:#19343d; }
+      .heading { font-size:21px; font-weight:700; } .normal { font-size:17px; } .small { font-size:15px; }
+      .wire {fill:none;stroke:#234b56;stroke-width:2.6;stroke-linejoin:round;marker-end:url(#arrow)}
+      .loop {fill:none;stroke:#217065;stroke-width:3;stroke-linejoin:round;marker-end:url(#return)}
+    </style>
+  </defs>
+  <rect width="800" height="748" rx="14" fill="#f8f7f2"/>
+  <text x="28" y="44" style="font-size:30px;font-weight:700">同一台小车，一拍控制怎样完成？</text>
+  <text x="29" y="76" class="normal">目标：车回到中央，杆保持直立。每秒做 15 次控制决策。</text>
+
+  <rect x="23" y="190" width="150" height="143" rx="11" fill="#e4f3ef" stroke="#6e9e92"/>
+  <text x="40" y="222" class="heading">观测</text>
+  <text x="40" y="252" class="normal">车位、车速</text>
+  <text x="40" y="278" class="normal">杆角、角速度</text>
+  <text x="40" y="310" class="small">可叠加观测噪声</text>
+  <path d="M173 264H209" class="wire"/>
+
+  <rect x="214" y="109" width="356" height="282" rx="12" fill="#fff" stroke="#73939e" stroke-width="1.4"/>
+  <text x="233" y="140" class="heading">本回合选择一种控制器</text>
+  <path d="M232 154h320" stroke="#cfdbdc"/>
+  <text x="233" y="180" class="normal" style="font-weight:700;fill:#964b16">串级 PID</text>
+  <text x="233" y="204" class="normal">车位和车速 → 目标倾角</text>
+  <text x="233" y="228" class="normal">目标倾角、实测杆角和角速度 → 推力</text>
+  <path d="M232 240h320" stroke="#dce4e5"/>
+  <text x="233" y="265" class="normal" style="font-weight:700;fill:#176181">LQR</text>
+  <text x="233" y="289" class="normal">四项观测 → 用预先算好的增益 K 求推力</text>
+  <path d="M232 303h320" stroke="#dce4e5"/>
+  <text x="233" y="329" class="normal" style="font-weight:700;fill:#1f6a53">冻结的 PPO</text>
+  <text x="233" y="353" class="normal">四项观测 → 归一化 → 策略网络</text>
+  <text x="233" y="377" class="normal">网络输出换算为请求推力</text>
+
+  <path d="M570 264h37" class="wire"/>
+  <rect x="612" y="201" width="165" height="115" rx="11" fill="#eff3f6" stroke="#879ba9"/>
+  <text x="627" y="232" class="heading">电机限幅</text>
+  <text x="627" y="262" class="normal">输入：请求力</text>
+  <text x="627" y="288" class="normal">输出：±10 N 内</text>
+  <path d="M695 316v91" class="wire"/>
+  <text x="706" y="370" class="small">电机力</text>
+  <text x="458" y="438" class="normal">环境施加的外力脉冲</text>
+  <path d="M618 431h52" class="wire"/>
+  <circle cx="695" cy="431" r="20" fill="#fff" stroke="#234b56" stroke-width="2"/>
+  <path d="M686 431h18m-9-9v18" stroke="#234b56" stroke-width="2.4"/>
+  <path d="M695 451v44" class="wire"/>
+  <rect x="504" y="500" width="273" height="84" rx="11" fill="#e5f1ec" stroke="#6e9e92"/>
+  <text x="522" y="533" class="heading">小车与摆杆</text>
+  <text x="522" y="561" class="normal">按合力积分，更新真实状态</text>
+  <path d="M504 547H98V340" class="loop"/>
+  <text x="130" y="532" class="normal" style="fill:#166452">新状态反馈到下一拍的观测</text>
+  <text x="130" y="572" class="small">评分单独读取真实状态和实际电机力。</text>
+
+  <rect x="23" y="615" width="754" height="108" rx="11" fill="#e9eee5" stroke="#a0b09a"/>
+  <text x="40" y="647" class="heading">PPO 的权重从哪里来？</text>
+  <text x="40" y="676" class="normal">训练时在仿真里试不同推力，用奖励和价值估计更新策略，再用开发工况选权重。</text>
+  <text x="40" y="704" class="normal">正式回合加载选好的权重。每一拍只需四项观测，就能给出一个请求力。</text>
+</svg>

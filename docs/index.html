@@ -536,6 +536,47 @@ canvas.sim-canvas {
   }
   .card { box-shadow: none; }
 }
+@media screen and (max-width: 600px) {
+  .topbar, .bottombar { padding: 0 10px; gap: 8px; }
+  .brand { min-width: 0; gap: 6px; }
+  .brand-dot, .topbar-actions { flex-shrink: 0; }
+  .brand span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .topbar-actions { gap: 4px; }
+  .topbar-actions .icon-btn, .nav-controls .icon-btn { white-space: nowrap; padding: 5px 8px; }
+  .bottombar > div:first-child { display: none; }
+  .nav-controls { width: 100%; justify-content: space-between; }
+}
+/* Readable, offline diagram of the shared control loop. */
+.loop-page {max-width:1100px;gap:12px;}
+.loop-head {display:flex;align-items:center;justify-content:space-between;gap:14px;}
+.loop-head a {white-space:nowrap;text-decoration:none;}
+.loop-grid {display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:18px;align-items:stretch;}
+.loop-plant,.loop-method {margin:0;min-width:0;padding:18px 22px;border:1px solid var(--border);border-radius:12px;background:var(--surface,#fff);}
+.loop-plant figcaption,.loop-picks legend {font-size:18px;font-weight:700;margin-bottom:8px;}
+.loop-path,.loop-steps {margin:0;padding:0;list-style:none;}
+.loop-path {padding-left:17px;border-left:2px solid #437b70;margin-left:5px;}
+.loop-path li,.loop-steps li {position:relative;padding:7px 12px;border:1px solid #bacbc8;border-radius:6px;background:#fff;font-size:15px;line-height:1.4;}
+.loop-path li+li,.loop-steps li+li {margin-top:13px;}
+.loop-path li+li::before,.loop-steps li+li::before {content:"↓";position:absolute;left:22px;top:-16px;color:#35616b;font-size:14px;line-height:15px;font-weight:700;}
+.loop-path li:first-child::after {content:"→";position:absolute;left:-23px;top:0;color:#296958;font-size:17px;}
+.loop-path li b,.loop-path li span {display:block;}
+.loop-path li span {color:#3a5059;}
+.loop-path li.loop-selected {border:2px solid #266d82;background:#f1f9fa;padding:6px 11px;}
+.loop-return {margin-left:5px;border-left:2px solid #437b70;border-bottom:2px solid #437b70;padding:4px 0 4px 13px;color:#24584f;font-size:15px;font-weight:700;}
+.loop-return span {margin-right:5px;}
+.loop-note,.loop-foot,.loop-try p {font-size:14px;line-height:1.5;margin:9px 0 0;}
+.loop-picks {display:flex;flex-wrap:wrap;gap:8px;padding:0;border:0;margin:0 0 14px;}
+.loop-picks label {display:inline-flex;min-height:36px;gap:6px;align-items:center;padding:3px 12px;border:1px solid #8b9fa3;border-radius:18px;cursor:pointer;}
+.loop-picks label:has(input:checked) {background:#e1f1f2;color:#124b5c;border-color:#236b7d;}
+.loop-picks input {accent-color:#206477;}
+.loop-method h3 {font-size:18px;margin:4px 0 8px;}
+.loop-try {margin-top:13px;padding:12px;background:#f0f3e9;border-radius:7px;color:#243f35;}
+.loop-try label,.loop-try output {display:block;font-weight:700;font-size:15px;}
+.loop-try select {display:block;width:100%;max-width:100%;margin:7px 0;font:inherit;font-size:15px;padding:5px;}
+.loop-try output {font-size:20px;color:#195448;}
+.loop-foot a {color:#15536b;}
+@media(max-width:780px){.loop-grid{grid-template-columns:minmax(0,1fr)}.loop-head{align-items:flex-start;flex-wrap:wrap}.loop-plant,.loop-method{padding:14px}.loop-picks label{min-height:42px}.loop-page{padding-bottom:8px;}.loop-try select{font-size:14px;}}
+@media print{.loop-page [data-loop-detail][hidden]{display:block}.loop-picks,.loop-try select{display:none}.loop-grid{display:block}.loop-method h3{margin-top:10px}}
 </style>
 </head>
 <body>
@@ -574,6 +615,7 @@ canvas.sim-canvas {
           <div class="btn-group" style="margin-top: 20px;">
             <button class="icon-btn primary" type="button" data-goto="1">开始浏览 →</button>
             <button class="icon-btn" type="button" data-goto="6">直达 LQR 调参实验</button>
+            <button class="icon-btn" type="button" data-goto="12">看控制环路图解</button>
             <button class="icon-btn" type="button" data-goto="10">直达 LQR / PID / PPO 同屏对抗</button>
           </div>
         </div>
@@ -1279,13 +1321,56 @@ canvas.sim-canvas {
     </div>
   </section>
 
+  <section class="slide" data-chapter="控制环路图解" data-title="三种控制器怎样给出一拍推力" id="control-loops">
+    <div class="slide-inner loop-page">
+      <header class="loop-head"><div><p class="eyebrow">控制环路图解</p><h2>看同一辆小车，三种方法怎么决定推力</h2></div><a class="icon-btn" href="control-loop.svg">放大总图 ↗</a></header>
+      <div class="loop-grid">
+        <figure class="loop-plant">
+          <figcaption>从一次观测到下一次观测</figcaption>
+          <ol class="loop-path">
+            <li><b>观测车和杆</b><span>读取车位、车速、杆角和角速度。传感噪声在这里叠加。</span></li>
+            <li class="loop-selected"><b id="loop-controller">串级 PID</b><span>按照当前策略，给出带方向的请求力。</span></li>
+            <li><b>电机执行</b><span>实际电机力限制在 −10 到 +10 N，再与外力脉冲相加。</span></li>
+            <li><b>小车和杆运动</b><span>同一仿真按合力积分，得到下一时刻的真实状态。</span></li>
+          </ol>
+          <div class="loop-return"><span aria-hidden="true">↰</span> 新状态回到观测端，每秒重复 15 次</div>
+          <p class="loop-note">评分从旁路读取真实状态，单独记录回中、摆角和实际电机力。</p>
+        </figure>
+        <div class="loop-method">
+          <fieldset class="loop-picks"><legend>查看控制器内部</legend>
+            <label><input type="radio" name="loop-policy" value="pid" checked>串级 PID</label>
+            <label><input type="radio" name="loop-policy" value="lqr">LQR</label>
+            <label><input type="radio" name="loop-policy" value="ppo">PPO</label>
+          </fieldset>
+          <div data-loop-detail="pid">
+            <h3>先决定杆该往哪倾，再决定推车</h3>
+            <ol class="loop-steps"><li>位置外环用回中误差、车速和累积误差，给出目标倾角（限 ±12°）。</li><li>角度内环比较实测角和目标角，结合角速度，用 PD 算出请求力。</li></ol>
+          </div>
+          <div data-loop-detail="lqr" hidden>
+            <h3>把四个偏差合成一个力</h3>
+            <ol class="loop-steps"><li>设计时在直立点线性化。用 Q 衡量状态偏差、R 衡量用力代价，解出反馈增益 K。</li><li>运行时，四个观测分别乘以对应增益，按控制律 −K·s 求和。每一拍都沿用同一组 K。</li></ol>
+          </div>
+          <div data-loop-detail="ppo" hidden>
+            <h3>训练时尝试动作，运行时按观测出力</h3>
+            <ol class="loop-steps"><li>训练：在仿真里采样推力。奖励和价值网络帮助估计动作的好坏，PPO 据此更新策略。</li><li>控制：加载冻结的策略网络（Actor）。四项观测经归一化和两层网络，输出均值乘以 10 N，得到请求力。</li></ol>
+          </div>
+          <div class="loop-try"><label for="loop-case">观察第一拍 · 各控制器刚复位</label>
+            <select id="loop-case"><option value="lean">车在中央，杆向右倾 5°，两者静止</option><option value="offset">车在中央右侧 20 cm，杆直立，两者静止</option></select>
+            <output id="loop-force" aria-live="polite"></output><p id="loop-expl"></p>
+          </div>
+        </div>
+      </div>
+      <p class="loop-foot">读架构时看三个位置：观测端可以比较状态估计，策略端可以更换控制器，工况端可以增加噪声或扰动试验。</p>
+    </div>
+  </section>
+
 </main>
 
 <footer class="bottombar">
   <div>快捷键：<kbd>←</kbd> / <kbd>→</kbd> 或 <kbd>Space</kbd> 翻页 · <kbd>G</kbd> 目录 · <kbd>F</kbd> 全屏 · 完全离线可用</div>
   <div class="nav-controls">
     <button class="icon-btn" id="btn-prev" type="button">← 上一页</button>
-    <span class="page-counter" id="page-counter">1 / 12</span>
+    <span class="page-counter" id="page-counter">1 / 13</span>
     <button class="icon-btn primary" id="btn-next" type="button">下一页 →</button>
   </div>
 </footer>
@@ -1294,7 +1379,7 @@ canvas.sim-canvas {
 <div class="toc-backdrop" id="toc-backdrop" role="dialog" aria-modal="true" aria-label="幻灯片目录">
   <div class="toc-panel">
     <div style="display:flex; justify-content:space-between; align-items:center;">
-      <h3 style="margin:0; font-size:18px;">幻灯片目录总览（共 12 页）</h3>
+      <h3 style="margin:0; font-size:18px;">幻灯片目录总览（共 13 页）</h3>
       <button class="icon-btn" id="btn-toc-close" type="button">关闭 (Esc)</button>
     </div>
     <div class="toc-grid" id="toc-grid"></div>
@@ -2270,6 +2355,36 @@ canvas.sim-canvas {
   document.getElementById("btn-arena-replay").addEventListener("click", startArenaAnim);
 
   // Initialize from hash if present
+  // The demonstration uses the same controller constructors as the three-way arena.
+  const loopPage = document.getElementById("control-loops");
+  const loopCase = document.getElementById("loop-case");
+  const loopPolicies = {
+    pid: {name:"串级 PID", build:makePidController},
+    lqr: {name:"默认 LQR", build:() => makeLqrController(designLqrGain([1,1,1,1], 0.1))},
+    ppo: {name:"冻结 PPO · 种子 11", build:makePpoController},
+  };
+  const loopExamples = {
+    lean: {state:[0,0,5*Math.PI/180,0], note:"杆向右倾，先把小车向右加速，让支点追上杆。"},
+    offset: {state:[0.2,0,0,0], note:"回中需要先建立倾角。比较第一拍的方向，再到同屏实验观察后续制动和回中。"},
+  };
+  function updateLoopExample() {
+    const key = loopPage.querySelector('input[name="loop-policy"]:checked').value;
+    const policy = loopPolicies[key];
+    const example = loopExamples[loopCase.value];
+    const controller = policy.build();
+    controller.reset();
+    const force = controller.act(example.state);
+    loopPage.querySelectorAll("[data-loop-detail]").forEach(panel => {
+      panel.hidden = panel.dataset.loopDetail !== key;
+    });
+    document.getElementById("loop-controller").textContent = policy.name;
+    document.getElementById("loop-force").textContent = policy.name + " 请求向" +
+      (force >= 0 ? "右 " : "左 ") + Math.abs(force).toFixed(2) + " N";
+    document.getElementById("loop-expl").textContent = example.note;
+  }
+  loopPage.addEventListener("change", updateLoopExample);
+  updateLoopExample();
+
   const m = window.location.hash.match(/^#slide-(\d+)$/);
   if (m) goToSlide(Number(m[1]) - 1);
   else goToSlide(0);
