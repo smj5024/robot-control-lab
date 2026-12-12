@@ -546,37 +546,117 @@ canvas.sim-canvas {
   .bottombar > div:first-child { display: none; }
   .nav-controls { width: 100%; justify-content: space-between; }
 }
-/* Readable, offline diagram of the shared control loop. */
-.loop-page {max-width:1100px;gap:12px;}
-.loop-head {display:flex;align-items:center;justify-content:space-between;gap:14px;}
-.loop-head a {white-space:nowrap;text-decoration:none;}
-.loop-grid {display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr);gap:18px;align-items:stretch;}
-.loop-plant,.loop-method {margin:0;min-width:0;padding:18px 22px;border:1px solid var(--border);border-radius:12px;background:var(--surface,#fff);}
-.loop-plant figcaption,.loop-picks legend {font-size:18px;font-weight:700;margin-bottom:8px;}
-.loop-path,.loop-steps {margin:0;padding:0;list-style:none;}
-.loop-path {padding-left:17px;border-left:2px solid #437b70;margin-left:5px;}
-.loop-path li,.loop-steps li {position:relative;padding:7px 12px;border:1px solid #bacbc8;border-radius:6px;background:#fff;font-size:15px;line-height:1.4;}
-.loop-path li+li,.loop-steps li+li {margin-top:13px;}
-.loop-path li+li::before,.loop-steps li+li::before {content:"↓";position:absolute;left:22px;top:-16px;color:#35616b;font-size:14px;line-height:15px;font-weight:700;}
-.loop-path li:first-child::after {content:"→";position:absolute;left:-23px;top:0;color:#296958;font-size:17px;}
-.loop-path li b,.loop-path li span {display:block;}
-.loop-path li span {color:#3a5059;}
-.loop-path li.loop-selected {border:2px solid #266d82;background:#f1f9fa;padding:6px 11px;}
-.loop-return {margin-left:5px;border-left:2px solid #437b70;border-bottom:2px solid #437b70;padding:4px 0 4px 13px;color:#24584f;font-size:15px;font-weight:700;}
-.loop-return span {margin-right:5px;}
-.loop-note,.loop-foot,.loop-try p {font-size:14px;line-height:1.5;margin:9px 0 0;}
-.loop-picks {display:flex;flex-wrap:wrap;gap:8px;padding:0;border:0;margin:0 0 14px;}
-.loop-picks label {display:inline-flex;min-height:36px;gap:6px;align-items:center;padding:3px 12px;border:1px solid #8b9fa3;border-radius:18px;cursor:pointer;}
-.loop-picks label:has(input:checked) {background:#e1f1f2;color:#124b5c;border-color:#236b7d;}
-.loop-picks input {accent-color:#206477;}
-.loop-method h3 {font-size:18px;margin:4px 0 8px;}
-.loop-try {margin-top:13px;padding:12px;background:#f0f3e9;border-radius:7px;color:#243f35;}
-.loop-try label,.loop-try output {display:block;font-weight:700;font-size:15px;}
-.loop-try select {display:block;width:100%;max-width:100%;margin:7px 0;font:inherit;font-size:15px;padding:5px;}
-.loop-try output {font-size:20px;color:#195448;}
-.loop-foot a {color:#15536b;}
-@media(max-width:780px){.loop-grid{grid-template-columns:minmax(0,1fr)}.loop-head{align-items:flex-start;flex-wrap:wrap}.loop-plant,.loop-method{padding:14px}.loop-picks label{min-height:42px}.loop-page{padding-bottom:8px;}.loop-try select{font-size:14px;}}
-@media print{.loop-page [data-loop-detail][hidden]{display:block}.loop-picks,.loop-try select{display:none}.loop-grid{display:block}.loop-method h3{margin-top:10px}}
+/* Paper-style control block diagrams on Slide 13 (self-contained SVG, offline). */
+.loop-page { max-width: 1200px; gap: 10px; }
+.loop-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.loop-head-title h2 { margin-top: 2px; }
+.loop-head-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.loop-head-actions a { white-space: nowrap; text-decoration: none; }
+.loop-picks {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px; margin: 0; border: 1px solid var(--border);
+  border-radius: 10px; background: var(--surface-alt);
+}
+.loop-picks legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.loop-picks label {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 34px; padding: 4px 13px; border-radius: 7px;
+  font-size: 13.5px; font-weight: 700; color: var(--ink-soft);
+  cursor: pointer; transition: background 0.15s, color 0.15s, box-shadow 0.15s;
+}
+.loop-picks input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.loop-picks label:has(input:checked) {
+  background: var(--surface); color: var(--ink);
+  box-shadow: 0 1px 4px rgba(26, 40, 54, 0.12);
+}
+.loop-picks label[data-tone="pid"]:has(input:checked) { color: var(--pid); }
+.loop-picks label[data-tone="lqr"]:has(input:checked) { color: var(--lqr); }
+.loop-picks label[data-tone="ppo"]:has(input:checked) { color: var(--ppo); }
+.loop-picks label:has(input:focus-visible) { outline: 2px solid var(--lqr); outline-offset: 2px; }
+
+.loop-stage {
+  margin: 0; padding: 12px 14px 12px; min-width: 0; max-width: 100%;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; box-shadow: var(--shadow);
+}
+.loop-svg-wrap {
+  width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+  border-radius: 10px; background: #fdfcf9; border: 1px solid #e1dcd0;
+}
+.loop-svg-wrap[hidden] { display: none; }
+.cd-svg { display: block; width: 100%; height: auto; max-height: 430px; }
+.cd-svg text { font-family: var(--font-sans); fill: #182c38; }
+.cd-svg .math { font-family: "Times New Roman", "Cambria Math", Georgia, serif; font-style: italic; }
+.cd-svg .blk-t { font-size: 16px; font-weight: 700; text-anchor: middle; }
+.cd-svg .blk-s { font-size: 13px; fill: #3f5563; text-anchor: middle; }
+.cd-svg .sig { font-size: 14px; text-anchor: middle; }
+.cd-svg .sig-d { font-size: 14px; font-weight: 700; fill: #b42318; text-anchor: middle; }
+.cd-svg .pol-p { font-size: 15px; font-weight: 700; fill: #182c38; text-anchor: middle; }
+.cd-svg .pol-m { font-size: 16px; font-weight: 700; fill: #b42318; text-anchor: middle; }
+.cd-svg .grp-t { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; }
+.cd-svg .wire { fill: none; stroke: #182c38; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cd-svg .wire-d { fill: none; stroke: #b42318; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+.cd-svg .wire-off { fill: none; stroke: #526775; stroke-width: 1.65; stroke-dasharray: 5 4; stroke-linejoin: round; stroke-linecap: round; }
+.cd-svg .sum { fill: #ffffff; stroke: #182c38; stroke-width: 2; }
+.cd-svg .dot, .cd-svg .demux { fill: #182c38; }
+.cd-svg .box-plant { fill: #edf7f3; stroke: #1f6e5c; stroke-width: 1.9; }
+.cd-svg .box-act { fill: #f3f5f8; stroke: #3b505e; stroke-width: 1.9; }
+.cd-svg .box-pid { fill: #fdf4ec; stroke: #b4531b; stroke-width: 1.8; }
+.cd-svg .box-lqr { fill: #ebf5fa; stroke: #126e9a; stroke-width: 1.8; }
+.cd-svg .box-ppo { fill: #ebf7f0; stroke: #1f7a54; stroke-width: 2; }
+.cd-svg .box-off { fill: #f5f7f6; stroke: #6a7e8b; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.cd-svg .box-off-node { fill: #ffffff; stroke: #6a7e8b; stroke-width: 1.4; }
+.loop-scroll-hint {
+  display: none; font-size: 12.5px; font-weight: 600; color: var(--ink-soft);
+  margin: 7px 2px 0; text-align: center;
+}
+
+.loop-caption {
+  margin-top: 10px; padding-top: 9px; border-top: 1px solid #e6e1d7;
+  font-size: 13px; line-height: 1.55; color: var(--ink-soft);
+}
+.loop-caption p { margin: 0; }
+.loop-caption p + p { margin-top: 4px; }
+.loop-caption strong { color: var(--ink); }
+.loop-caption code {
+  font-family: var(--font-mono); font-size: 12px;
+  padding: 1px 5px; border-radius: 4px; background: var(--surface-alt); color: var(--ink);
+}
+.loop-caption .loop-dn-note { font-size: 12.2px; color: var(--ink-muted); }
+
+.loop-try-bar {
+  display: grid; grid-template-columns: auto minmax(220px, 1.1fr) auto minmax(220px, 1.3fr);
+  align-items: center; gap: 10px 14px;
+  padding: 10px 14px; border-radius: 10px;
+  background: #f0f4ec; border: 1px solid #d4dfcc; color: #223b32;
+}
+.loop-try-bar label { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.loop-try-bar select {
+  font: inherit; font-size: 13px; padding: 5px 8px;
+  border-radius: 7px; border: 1px solid #b5c6b0; background: #fff; color: var(--ink);
+  min-width: 0; width: 100%;
+}
+.loop-try-bar output { font-size: 15px; font-weight: 700; color: #165446; white-space: nowrap; }
+.loop-try-bar p { margin: 0; font-size: 12.5px; line-height: 1.4; color: #365047; }
+
+@media (max-width: 900px) {
+  .loop-try-bar { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .loop-try-bar output { white-space: normal; }
+}
+@media (max-width: 760px) {
+  .loop-page { max-width: 100%; overflow-x: clip; }
+  .loop-stage { padding: 10px; }
+  .cd-svg { width: 1080px; min-width: 1080px; max-height: none; }
+  .loop-scroll-hint { display: block; }
+  .loop-picks label { min-height: 38px; padding: 4px 11px; }
+}
+@media print {
+  .loop-page [data-loop-diagram][hidden],
+  .loop-page [data-loop-detail][hidden] { display: block !important; }
+  .loop-svg-wrap + .loop-svg-wrap { margin-top: 10px; }
+  .cd-svg { min-width: 0; max-height: none; }
+  .loop-picks, .loop-try-bar, .loop-scroll-hint { display: none; }
+}
 </style>
 </head>
 <body>
@@ -1321,46 +1401,429 @@ canvas.sim-canvas {
     </div>
   </section>
 
-  <section class="slide" data-chapter="控制环路图解" data-title="三种控制器怎样给出一拍推力" id="control-loops">
+  <section class="slide" data-chapter="控制环路框图" data-title="倒立摆闭环控制系统方框图" id="control-loops">
     <div class="slide-inner loop-page">
-      <header class="loop-head"><div><p class="eyebrow">控制环路图解</p><h2>看同一辆小车，三种方法怎么决定推力</h2></div><a class="icon-btn" href="control-loop.svg">放大总图 ↗</a></header>
-      <div class="loop-grid">
-        <figure class="loop-plant">
-          <figcaption>从一次观测到下一次观测</figcaption>
-          <ol class="loop-path">
-            <li><b>观测车和杆</b><span>读取车位、车速、杆角和角速度。传感噪声在这里叠加。</span></li>
-            <li class="loop-selected"><b id="loop-controller">串级 PID</b><span>按照当前策略，给出带方向的请求力。</span></li>
-            <li><b>电机执行</b><span>实际电机力限制在 −10 到 +10 N，再与外力脉冲相加。</span></li>
-            <li><b>小车和杆运动</b><span>同一仿真按合力积分，得到下一时刻的真实状态。</span></li>
-          </ol>
-          <div class="loop-return"><span aria-hidden="true">↰</span> 新状态回到观测端，每秒重复 15 次</div>
-          <p class="loop-note">评分从旁路读取真实状态，单独记录回中、摆角和实际电机力。</p>
-        </figure>
-        <div class="loop-method">
-          <fieldset class="loop-picks"><legend>查看控制器内部</legend>
-            <label><input type="radio" name="loop-policy" value="pid" checked>串级 PID</label>
-            <label><input type="radio" name="loop-policy" value="lqr">LQR</label>
-            <label><input type="radio" name="loop-policy" value="ppo">PPO</label>
+      <header class="loop-head">
+        <div class="loop-head-title">
+          <p class="eyebrow">控制环路框图 · FIGURE 1</p>
+          <h2>倒立摆闭环控制系统方框图</h2>
+        </div>
+        <div class="loop-head-actions">
+          <fieldset class="loop-picks">
+            <legend>切换控制器实际框图</legend>
+            <label data-tone="pid"><input type="radio" name="loop-policy" value="pid" checked>串级 PID</label>
+            <label data-tone="lqr"><input type="radio" name="loop-policy" value="lqr">离散 LQR</label>
+            <label data-tone="ppo"><input type="radio" name="loop-policy" value="ppo">冻结 PPO</label>
           </fieldset>
+          <a class="icon-btn" href="control-loop.svg">总览框图 SVG ↗</a>
+        </div>
+      </header>
+
+      <figure class="loop-stage">
+        <!-- Diagram 1: Cascaded PID -->
+        <div class="loop-svg-wrap" data-loop-diagram="pid">
+          <svg class="cd-svg" viewBox="0 0 1160 408" role="img" aria-label="串级 PID 实际控制方框图：位置外环输出目标倾角至角度内环，含单独角速度阻尼支路、执行器力限幅、外部扰动 d、小车倒立摆、观测噪声 n 与经向量分路器拆分的 y 四分量反馈线">
+            <defs>
+              <marker id="pid-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M0.5,1.5 L9,5 L0.5,8.5 L2.4,5 Z" fill="#182c38"/>
+              </marker>
+              <marker id="pid-arr-d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M0.5,1.5 L9,5 L0.5,8.5 L2.4,5 Z" fill="#b42318"/>
+              </marker>
+            </defs>
+
+            <!-- Outer / Inner loop academic grouping frames -->
+            <rect x="72" y="62" width="402" height="196" rx="8" fill="none" stroke="#d89b72" stroke-width="1.35" stroke-dasharray="6 4"/>
+            <text x="84" y="82" class="grp-t" style="fill:#9a3f11;">位置外环</text>
+
+            <rect x="508" y="62" width="252" height="196" rx="8" fill="none" stroke="#c87442" stroke-width="1.35" stroke-dasharray="6 4"/>
+            <text x="520" y="82" class="grp-t" style="fill:#9a3f11;">角度内环</text>
+
+            <!-- Reference x_ref = 0 -->
+            <text x="38" y="130" class="sig"><tspan class="math">x</tspan><tspan dy="3" font-size="10.5">ref</tspan><tspan dy="-3"> = 0</tspan></text>
+            <path d="M 12 144 H 78" class="wire" marker-end="url(#pid-arr)"/>
+
+            <!-- S1: e_x = x_ref - x -->
+            <circle cx="94" cy="144" r="14" class="sum"/>
+            <text x="80" y="164" class="pol-p">+</text>
+            <text x="109" y="173" class="pol-m">−</text>
+            <path d="M 108 144 H 192" class="wire" marker-end="url(#pid-arr)"/>
+            <text x="150" y="130" class="sig"><tspan class="math">e</tspan><tspan dy="3" font-size="10.5">x</tspan><tspan dy="-3"> = </tspan><tspan class="math">x</tspan><tspan dy="3" font-size="10.5">ref</tspan><tspan dy="-3"> − </tspan><tspan class="math">x</tspan></text>
+
+            <!-- Position PI block -->
+            <rect x="194" y="114" width="96" height="60" rx="6" class="box-pid"/>
+            <text x="242" y="140" class="blk-t">位置 PI</text>
+            <text x="242" y="162" class="blk-s"><tspan class="math">K</tspan><tspan dy="2" font-size="10">px</tspan><tspan dy="-2">, </tspan><tspan class="math">K</tspan><tspan dy="2" font-size="10">ix</tspan><tspan dy="-2">*</tspan></text>
+            <path d="M 290 144 H 326" class="wire" marker-end="url(#pid-arr)"/>
+
+            <!-- S2: outer velocity damping (- Kd_x * v) -->
+            <circle cx="342" cy="144" r="14" class="sum"/>
+            <text x="319" y="135" class="pol-p">+</text>
+            <text x="357" y="173" class="pol-m">−</text>
+            <path d="M 356 144 H 394" class="wire" marker-end="url(#pid-arr)"/>
+            <text x="375" y="130" class="sig"><tspan class="math">θ</tspan><tspan dy="3" font-size="10">cmd</tspan></text>
+
+            <!-- Tilt limit ±12° -->
+            <rect x="396" y="114" width="70" height="60" rx="6" class="box-act"/>
+            <path d="M 411 146 H 423 L 435 128 H 447" fill="none" stroke="#3b505e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="431" y="166" class="blk-s" style="font-weight:700;">±12°</text>
+            <path d="M 466 144 H 516" class="wire" marker-end="url(#pid-arr)"/>
+            <text x="491" y="130" class="sig"><tspan class="math">θ</tspan><tspan dy="3" font-size="10.5">ref</tspan></text>
+
+            <!-- S3: inner angle error (theta - theta_ref) -->
+            <circle cx="532" cy="144" r="14" class="sum"/>
+            <text x="518" y="164" class="pol-m">−</text>
+            <text x="547" y="173" class="pol-p">+</text>
+            <path d="M 546 144 H 614" class="wire" marker-end="url(#pid-arr)"/>
+            <text x="580" y="130" class="sig"><tspan class="math">θ</tspan> − <tspan class="math">θ</tspan><tspan dy="3" font-size="10.5">ref</tspan></text>
+
+            <!-- Inner Kp_theta -->
+            <rect x="616" y="116" width="68" height="56" rx="6" class="box-pid"/>
+            <text x="650" y="141" class="blk-t"><tspan class="math">K</tspan><tspan dy="3" font-size="11.5">pθ</tspan></text>
+            <text x="650" y="162" class="blk-s">比例</text>
+            <path d="M 684 144 H 718" class="wire" marker-end="url(#pid-arr)"/>
+
+            <!-- S4: inner force sum (+ Kp_theta*(theta-theta_ref) + Kd_theta*omega) -->
+            <circle cx="734" cy="144" r="14" class="sum"/>
+            <text x="711" y="135" class="pol-p">+</text>
+            <text x="749" y="173" class="pol-p">+</text>
+            <path d="M 748 144 H 798" class="wire" marker-end="url(#pid-arr)"/>
+            <text x="779" y="130" class="sig"><tspan class="math">u</tspan><tspan dy="3" font-size="10.5">req</tspan></text>
+
+            <!-- Actuator Force Limit ±10 N -->
+            <rect x="800" y="110" width="80" height="68" rx="6" class="box-act"/>
+            <text x="840" y="130" class="blk-s" style="font-weight:700;fill:#182c38;">力限幅</text>
+            <path d="M 816 155 H 829 L 841 139 H 854" fill="none" stroke="#3b505e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="840" y="171" class="blk-s" style="font-weight:700;">±10 N</text>
+            <path d="M 880 144 H 912" class="wire" marker-end="url(#pid-arr)"/>
+            <text x="893" y="130" class="sig"><tspan class="math">u</tspan></text>
+
+            <!-- S5: external disturbance d -->
+            <text x="928" y="52" class="sig-d"><tspan class="math">d</tspan><tspan font-weight="600" font-size="13">（扰动）</tspan></text>
+            <path d="M 928 60 V 128" class="wire-d" marker-end="url(#pid-arr-d)"/>
+            <circle cx="928" cy="144" r="14" class="sum"/>
+            <text x="907" y="164" class="pol-p">+</text>
+            <text x="913" y="119" class="pol-p" style="fill:#b42318;">+</text>
+            <path d="M 942 144 H 974" class="wire" marker-end="url(#pid-arr)"/>
+            <text x="958" y="130" class="sig"><tspan class="math">F</tspan></text>
+
+            <!-- Plant: Cart-Pole -->
+            <rect x="976" y="110" width="114" height="68" rx="7" class="box-plant"/>
+            <text x="1033" y="139" class="blk-t">小车倒立摆</text>
+            <text x="1033" y="162" class="blk-s">750 Hz RK4</text>
+
+            <!-- Output true state s -->
+            <path d="M 1090 144 H 1148" class="wire" marker-end="url(#pid-arr)"/>
+            <text x="1124" y="130" class="sig"><tspan class="math">s</tspan></text>
+            <circle cx="1110" cy="144" r="3.6" class="dot"/>
+
+            <!-- Feedback to S6: observation noise n -->
+            <path d="M 1110 144 V 314 H 1046" class="wire" marker-end="url(#pid-arr)"/>
+            <circle cx="1030" cy="314" r="14" class="sum"/>
+            <text x="1053" y="305" class="pol-p">+</text>
+            <text x="1045" y="343" class="pol-p" style="fill:#b42318;">+</text>
+            <path d="M 1030 374 V 330" class="wire-d" marker-end="url(#pid-arr-d)"/>
+            <text x="1030" y="394" class="sig-d"><tspan class="math">n</tspan><tspan font-weight="600" font-size="13">（观测噪声）</tspan></text>
+
+            <!-- 4D vector feedback bus y -> explicit Demux bar splitting y into 4 scalar components -->
+            <path d="M 1016 314 H 858" class="wire" marker-end="url(#pid-arr)"/>
+            <line x1="872" y1="322" x2="882" y2="306" stroke="#182c38" stroke-width="1.8"/>
+            <text x="888" y="304" class="blk-s" style="font-weight:700;fill:#182c38;">4</text>
+            <text x="956" y="294" class="sig"><tspan class="math">y</tspan> = <tspan class="math">s</tspan> + <tspan class="math">n</tspan></text>
+            <text x="956" y="338" class="blk-s">[<tspan class="math">x̂</tspan>, <tspan class="math">v̂</tspan>, <tspan class="math">θ̂</tspan>, <tspan class="math">ω̂</tspan>]<tspan dy="-3" font-size="9.5">T</tspan></text>
+            <rect x="850" y="268" width="6" height="108" rx="2" class="demux"/>
+            <text x="853" y="392" class="blk-s" style="font-weight:700;">分路</text>
+
+            <!-- Derivative blocks Kd_x and Kd_theta -->
+            <rect x="308" y="206" width="68" height="40" rx="6" class="box-pid"/>
+            <text x="342" y="232" class="blk-t"><tspan class="math">K</tspan><tspan dy="3" font-size="11.5">dx</tspan></text>
+            <path d="M 342 206 V 160" class="wire" marker-end="url(#pid-arr)"/>
+
+            <rect x="700" y="206" width="68" height="40" rx="6" class="box-pid"/>
+            <text x="734" y="232" class="blk-t"><tspan class="math">K</tspan><tspan dy="3" font-size="11.5">dθ</tspan></text>
+            <path d="M 734 206 V 160" class="wire" marker-end="url(#pid-arr)"/>
+
+            <!-- Track 1: omega (separate angular-rate branch) -->
+            <path d="M 850 276 H 734 V 248" class="wire" marker-end="url(#pid-arr)"/>
+            <text x="794" y="270" class="sig"><tspan class="math">ω</tspan></text>
+
+            <!-- Track 2: theta -->
+            <path d="M 850 306 H 532 V 160" class="wire" marker-end="url(#pid-arr)"/>
+            <text x="640" y="300" class="sig"><tspan class="math">θ</tspan></text>
+
+            <!-- Track 3: v -->
+            <path d="M 850 336 H 342 V 248" class="wire" marker-end="url(#pid-arr)"/>
+            <text x="456" y="330" class="sig"><tspan class="math">v</tspan></text>
+
+            <!-- Track 4: x -->
+            <path d="M 850 366 H 94 V 160" class="wire" marker-end="url(#pid-arr)"/>
+            <text x="236" y="360" class="sig"><tspan class="math">x</tspan></text>
+          </svg>
+        </div>
+
+        <!-- Diagram 2: Discrete LQR (parallel (Ad,Bd) and (Q,R) -> DARE) -->
+        <div class="loop-svg-wrap" data-loop-diagram="lqr" hidden>
+          <svg class="cd-svg" viewBox="0 0 1160 436" role="img" aria-label="离散 LQR 状态反馈控制方框图：标明状态顺序 [x, v, theta, omega]^T、参考 s_ref=0、负反馈 u_req=-K(y-s_ref)、力限幅、外部扰动 d、小车倒立摆、观测噪声 n，以及离散模型 (Ad,Bd) 与代价 Q,R 并行输入 DARE">
+            <defs>
+              <marker id="lqr-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M0.5,1.5 L9,5 L0.5,8.5 L2.4,5 Z" fill="#182c38"/>
+              </marker>
+              <marker id="lqr-arr-d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M0.5,1.5 L9,5 L0.5,8.5 L2.4,5 Z" fill="#b42318"/>
+              </marker>
+              <marker id="lqr-arr-off" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M0.5,1.5 L9,5 L0.5,8.5 L2.4,5 Z" fill="#526775"/>
+              </marker>
+            </defs>
+
+            <text x="36" y="34" class="grp-t" style="fill:#0f5c82;">在线闭环</text>
+
+            <!-- Forward negative-feedback junction S1 -->
+            <text x="150" y="118" class="sig"><tspan class="math">u</tspan><tspan dy="3" font-size="10.5">ref</tspan><tspan dy="-3"> = 0</tspan></text>
+            <path d="M 114 132 H 204" class="wire" marker-end="url(#lqr-arr)"/>
+            <circle cx="220" cy="132" r="14" class="sum"/>
+            <text x="197" y="123" class="pol-p">+</text>
+            <text x="235" y="161" class="pol-m">−</text>
+
+            <!-- u_req = -K(y - s_ref) -->
+            <path d="M 234 132 H 462" class="wire" marker-end="url(#lqr-arr)"/>
+            <text x="348" y="118" class="sig"><tspan class="math">u</tspan><tspan dy="3" font-size="10.5">req</tspan><tspan dy="-3"> = −</tspan><tspan class="math">K</tspan>(<tspan class="math">y</tspan> − <tspan class="math">s</tspan><tspan dy="3" font-size="10.5">ref</tspan><tspan dy="-3">)</tspan></text>
+
+            <!-- Actuator Force Limit ±10 N -->
+            <rect x="464" y="98" width="114" height="68" rx="7" class="box-act"/>
+            <text x="521" y="120" class="blk-t">力限幅</text>
+            <path d="M 484 152 H 500 L 514 135 H 530" fill="none" stroke="#3b505e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="553" y="149" class="blk-s" style="font-weight:700;">±10 N</text>
+
+            <!-- u -> S2 (+ d) -->
+            <path d="M 578 132 H 662" class="wire" marker-end="url(#lqr-arr)"/>
+            <text x="618" y="118" class="sig"><tspan class="math">u</tspan></text>
+
+            <text x="678" y="48" class="sig-d"><tspan class="math">d</tspan><tspan font-weight="600" font-size="13">（外部扰动）</tspan></text>
+            <path d="M 678 56 V 116" class="wire-d" marker-end="url(#lqr-arr-d)"/>
+            <circle cx="678" cy="132" r="14" class="sum"/>
+            <text x="655" y="152" class="pol-p">+</text>
+            <text x="662" y="106" class="pol-p" style="fill:#b42318;">+</text>
+
+            <!-- F = u + d -> Plant -->
+            <path d="M 692 132 H 780" class="wire" marker-end="url(#lqr-arr)"/>
+            <text x="736" y="118" class="sig"><tspan class="math">F</tspan> = <tspan class="math">u</tspan> + <tspan class="math">d</tspan></text>
+
+            <rect x="782" y="98" width="150" height="68" rx="8" class="box-plant"/>
+            <text x="857" y="127" class="blk-t">小车倒立摆</text>
+            <text x="857" y="150" class="blk-s">750 Hz RK4</text>
+
+            <!-- True state s -->
+            <path d="M 932 132 H 1126" class="wire" marker-end="url(#lqr-arr)"/>
+            <text x="1034" y="117" class="sig"><tspan class="math">s</tspan> = [<tspan class="math">x</tspan>, <tspan class="math">v</tspan>, <tspan class="math">θ</tspan>, <tspan class="math">ω</tspan>]<tspan dy="-4" font-size="10.5">T</tspan></text>
+            <circle cx="1010" cy="132" r="3.6" class="dot"/>
+
+            <!-- Feedback -> Observation noise S3 -->
+            <path d="M 1010 132 V 234" class="wire" marker-end="url(#lqr-arr)"/>
+            <circle cx="1010" cy="250" r="14" class="sum"/>
+            <text x="1026" y="227" class="pol-p">+</text>
+            <text x="1038" y="272" class="pol-p" style="fill:#b42318;">+</text>
+            <path d="M 1126 250 H 1026" class="wire-d" marker-end="url(#lqr-arr-d)"/>
+            <text x="1084" y="234" class="sig-d"><tspan class="math">n</tspan><tspan font-weight="600" font-size="13">（观测噪声）</tspan></text>
+
+            <!-- 4-state feedback bus y = s + n -> Reference subtraction S4 -->
+            <path d="M 996 250 H 738" class="wire" marker-end="url(#lqr-arr)"/>
+            <line x1="768" y1="258" x2="778" y2="242" stroke="#182c38" stroke-width="1.8"/>
+            <text x="784" y="240" class="blk-s" style="font-weight:700;fill:#182c38;">4</text>
+            <text x="888" y="231" class="sig"><tspan class="math">y</tspan> = <tspan class="math">s</tspan> + <tspan class="math">n</tspan></text>
+            <text x="888" y="274" class="blk-s">[<tspan class="math">x̂</tspan>, <tspan class="math">v̂</tspan>, <tspan class="math">θ̂</tspan>, <tspan class="math">ω̂</tspan>]<tspan dy="-3" font-size="9.5">T</tspan></text>
+
+            <!-- S4: y - s_ref -->
+            <circle cx="722" cy="250" r="14" class="sum"/>
+            <text x="745" y="241" class="pol-p">+</text>
+            <text x="706" y="279" class="pol-m">−</text>
+            <path d="M 722 332 V 266" class="wire" marker-end="url(#lqr-arr)"/>
+            <text x="722" y="354" class="sig"><tspan class="math">s</tspan><tspan dy="3" font-size="10.5">ref</tspan><tspan dy="-3"> = [0, 0, 0, 0]</tspan><tspan dy="-4" font-size="10.5">T</tspan></text>
+
+            <!-- y - s_ref -> State feedback gain K -->
+            <path d="M 708 250 H 586" class="wire" marker-end="url(#lqr-arr)"/>
+            <text x="647" y="236" class="sig"><tspan class="math">y</tspan> − <tspan class="math">s</tspan><tspan dy="3" font-size="10.5">ref</tspan></text>
+
+            <rect x="436" y="220" width="148" height="60" rx="7" class="box-lqr"/>
+            <text x="510" y="246" class="blk-t">状态反馈 <tspan class="math">K</tspan></text>
+            <text x="510" y="268" class="blk-s">1×4 固定增益</text>
+
+            <!-- K(y - s_ref) -> S1 negative terminal -->
+            <path d="M 436 250 H 220 V 148" class="wire" marker-end="url(#lqr-arr)"/>
+            <text x="328" y="236" class="sig"><tspan class="math">K</tspan>(<tspan class="math">y</tspan> − <tspan class="math">s</tspan><tspan dy="3" font-size="10.5">ref</tspan><tspan dy="-3">)</tspan></text>
+
+            <!-- Offline DARE design block: PARALLEL inputs (Ad, Bd) and (Q, R) -> DARE -->
+            <rect x="40" y="308" width="556" height="112" rx="8" class="box-off"/>
+            <text x="56" y="328" class="grp-t" style="fill:#526775;">离线设计</text>
+
+            <rect x="60" y="338" width="184" height="32" rx="5" class="box-off-node"/>
+            <text x="152" y="360" class="blk-s" style="font-weight:700;fill:#182c38;">离散模型 (<tspan class="math">A</tspan><tspan dy="2" font-size="10">d</tspan><tspan dy="-2">, </tspan><tspan class="math">B</tspan><tspan dy="2" font-size="10">d</tspan><tspan dy="-2">)</tspan></text>
+
+            <rect x="60" y="378" width="184" height="32" rx="5" class="box-off-node"/>
+            <text x="152" y="400" class="blk-s" style="font-weight:700;fill:#182c38;">代价权重 <tspan class="math">Q</tspan>, <tspan class="math">R</tspan></text>
+
+            <path d="M 244 354 H 314" class="wire-off" marker-end="url(#lqr-arr-off)"/>
+            <path d="M 244 394 H 314" class="wire-off" marker-end="url(#lqr-arr-off)"/>
+
+            <rect x="316" y="346" width="132" height="56" rx="6" class="box-off-node"/>
+            <text x="382" y="380" class="blk-t" style="font-size:15px;">DARE 求解</text>
+
+            <path d="M 448 374 H 510 V 282" class="wire-off" marker-end="url(#lqr-arr-off)"/>
+            <text x="548" y="328" class="blk-s" style="font-weight:700;fill:#526775;">固化 <tspan class="math">K</tspan></text>
+          </svg>
+        </div>
+
+        <!-- Diagram 3: Frozen PPO (Online linear-mu Actor + Sim Training, zero title crossing) -->
+        <div class="loop-svg-wrap" data-loop-diagram="ppo" hidden>
+          <svg class="cd-svg" viewBox="0 0 1160 446" role="img" aria-label="冻结 PPO 控制方框图：上方实线为在线控制，仅包含观测归一化、冻结 Actor（两隐藏层 tanh 与线性输出 μ）、力缩放、执行器力限幅、外部扰动 d、小车倒立摆、观测噪声 n 与四状态反馈；下方虚线框为仿真训练，单列采样探索、物理奖励、Critic、GAE 与 PPO-Clip 更新">
+            <defs>
+              <marker id="ppo-arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M0.5,1.5 L9,5 L0.5,8.5 L2.4,5 Z" fill="#182c38"/>
+              </marker>
+              <marker id="ppo-arr-d" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M0.5,1.5 L9,5 L0.5,8.5 L2.4,5 Z" fill="#b42318"/>
+              </marker>
+              <marker id="ppo-arr-off" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+                <path d="M0.5,1.5 L9,5 L0.5,8.5 L2.4,5 Z" fill="#526775"/>
+              </marker>
+            </defs>
+
+            <!-- Short online label -->
+            <text x="36" y="34" class="grp-t" style="fill:#186646;">在线控制（冻结 Actor）</text>
+
+            <!-- Online forward path y=120 -->
+            <rect x="92" y="90" width="122" height="60" rx="6" class="box-act"/>
+            <text x="153" y="115" class="blk-t">观测归一化</text>
+            <text x="153" y="137" class="blk-s">÷<tspan class="math">σ</tspan><tspan dy="2" font-size="10">obs</tspan><tspan dy="-2">, ±5</tspan></text>
+            <path d="M 214 120 H 256" class="wire" marker-end="url(#ppo-arr)"/>
+            <text x="235" y="107" class="sig"><tspan class="math">z</tspan></text>
+
+            <!-- Frozen Actor: 2x16 tanh hidden layers -> linear mu -->
+            <rect x="258" y="86" width="184" height="68" rx="7" class="box-ppo"/>
+            <text x="350" y="115" class="blk-t" style="fill:#145c3f;">冻结 Actor <tspan class="math">π</tspan><tspan dy="3" font-size="10.5">θ*</tspan></text>
+            <text x="350" y="138" class="blk-s">2×16 tanh → 线性 <tspan class="math">μ</tspan></text>
+            <path d="M 442 120 H 482" class="wire" marker-end="url(#ppo-arr)"/>
+            <text x="462" y="107" class="sig"><tspan class="math">μ</tspan></text>
+
+            <!-- Force scaling -->
+            <rect x="484" y="92" width="84" height="56" rx="6" class="box-act"/>
+            <text x="526" y="116" class="blk-t">力缩放</text>
+            <text x="526" y="137" class="blk-s">×10 N</text>
+            <path d="M 568 120 H 620" class="wire" marker-end="url(#ppo-arr)"/>
+            <text x="594" y="107" class="sig"><tspan class="math">u</tspan><tspan dy="3" font-size="10.5">req</tspan></text>
+
+            <!-- Actuator saturation ±10 N -->
+            <rect x="622" y="86" width="96" height="68" rx="6" class="box-act"/>
+            <text x="670" y="106" class="blk-s" style="font-weight:700;fill:#182c38;">力限幅</text>
+            <path d="M 642 132 H 656 L 670 116 H 684" fill="none" stroke="#3b505e" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+            <text x="670" y="148" class="blk-s" style="font-weight:700;">±10 N</text>
+            <path d="M 718 120 H 778" class="wire" marker-end="url(#ppo-arr)"/>
+            <text x="746" y="107" class="sig"><tspan class="math">u</tspan></text>
+
+            <!-- External disturbance S1 (generous spacing from F = u + d) -->
+            <text x="794" y="44" class="sig-d"><tspan class="math">d</tspan><tspan font-weight="600" font-size="13">（外部扰动）</tspan></text>
+            <path d="M 794 52 V 104" class="wire-d" marker-end="url(#ppo-arr-d)"/>
+            <circle cx="794" cy="120" r="14" class="sum"/>
+            <text x="772" y="140" class="pol-p">+</text>
+            <text x="778" y="94" class="pol-p" style="fill:#b42318;">+</text>
+            <path d="M 808 120 H 878" class="wire" marker-end="url(#ppo-arr)"/>
+            <text x="844" y="107" class="sig"><tspan class="math">F</tspan> = <tspan class="math">u</tspan> + <tspan class="math">d</tspan></text>
+
+            <!-- Plant -->
+            <rect x="880" y="86" width="134" height="68" rx="7" class="box-plant"/>
+            <text x="947" y="115" class="blk-t">小车倒立摆</text>
+            <text x="947" y="138" class="blk-s">750 Hz RK4</text>
+
+            <!-- True state s -->
+            <path d="M 1014 120 H 1142" class="wire" marker-end="url(#ppo-arr)"/>
+            <text x="1082" y="106" class="sig"><tspan class="math">s</tspan> = [<tspan class="math">x</tspan>, <tspan class="math">v</tspan>, <tspan class="math">θ</tspan>, <tspan class="math">ω</tspan>]<tspan dy="-4" font-size="10.5">T</tspan></text>
+            <circle cx="1050" cy="120" r="3.6" class="dot"/>
+
+            <!-- Feedback -> Observation noise S2 -->
+            <path d="M 1050 120 V 198" class="wire" marker-end="url(#ppo-arr)"/>
+            <circle cx="1050" cy="214" r="14" class="sum"/>
+            <text x="1066" y="191" class="pol-p">+</text>
+            <text x="1076" y="236" class="pol-p" style="fill:#b42318;">+</text>
+            <path d="M 1138 214 H 1066" class="wire-d" marker-end="url(#ppo-arr-d)"/>
+            <text x="1108" y="200" class="sig-d"><tspan class="math">n</tspan><tspan font-weight="600" font-size="12.5">（噪声）</tspan></text>
+
+            <!-- 4-state feedback bus y back to Normalization -->
+            <path d="M 1036 214 H 54 V 120 H 90" class="wire" marker-end="url(#ppo-arr)"/>
+            <line x1="596" y1="222" x2="606" y2="206" stroke="#182c38" stroke-width="1.8"/>
+            <text x="612" y="206" class="blk-s" style="font-weight:700;fill:#182c38;">4</text>
+            <text x="698" y="202" class="sig"><tspan class="math">y</tspan> = <tspan class="math">s</tspan> + <tspan class="math">n</tspan> = [<tspan class="math">x̂</tspan>, <tspan class="math">v̂</tspan>, <tspan class="math">θ̂</tspan>, <tspan class="math">ω̂</tspan>]<tspan dy="-4" font-size="10.5">T</tspan></text>
+
+            <!-- ==================== SIMULATION TRAINING DASHED ZONE ==================== -->
+            <rect x="36" y="266" width="1088" height="164" rx="10" class="box-off"/>
+            <!-- Short label top-left, 220px clear of vertical weights wire at x=346 -->
+            <text x="52" y="290" class="grp-t" style="fill:#526775;">仿真训练</text>
+
+            <!-- Right-to-left offline training flow -->
+            <rect x="968" y="314" width="132" height="56" rx="6" class="box-off-node"/>
+            <text x="1034" y="338" class="blk-t" style="font-size:15px;">物理奖励 <tspan class="math">r</tspan><tspan dy="3" font-size="10.5">t</tspan></text>
+            <text x="1034" y="359" class="blk-s">真值 <tspan class="math">s</tspan>, 电机力 <tspan class="math">u</tspan></text>
+
+            <rect x="782" y="314" width="138" height="56" rx="6" class="box-off-node"/>
+            <text x="851" y="338" class="blk-t" style="font-size:15px;">Critic <tspan class="math">V</tspan><tspan dy="3" font-size="10.5">φ</tspan></text>
+            <text x="851" y="359" class="blk-s">2×16 tanh → 线性</text>
+
+            <rect x="606" y="314" width="128" height="56" rx="6" class="box-off-node"/>
+            <text x="670" y="338" class="blk-t" style="font-size:15px;">GAE <tspan class="math">Â</tspan><tspan dy="3" font-size="10.5">t</tspan></text>
+            <text x="670" y="359" class="blk-s"><tspan class="math">γ</tspan>=0.99, <tspan class="math">λ</tspan>=0.95</text>
+
+            <rect x="434" y="314" width="126" height="56" rx="6" class="box-off-node"/>
+            <text x="497" y="338" class="blk-t" style="font-size:15px;">PPO-Clip</text>
+            <text x="497" y="359" class="blk-s">ε=0.2 · Adam</text>
+
+            <rect x="284" y="314" width="122" height="56" rx="6" class="box-off-node"/>
+            <text x="345" y="338" class="blk-t" style="font-size:15px;">开发集冻结</text>
+            <text x="345" y="359" class="blk-s">选模 <tspan class="math">θ*</tspan></text>
+
+            <rect x="64" y="314" width="160" height="56" rx="6" class="box-off-node"/>
+            <text x="144" y="338" class="blk-t" style="font-size:15px;">仿真采样探索</text>
+            <text x="144" y="359" class="blk-s"><tspan class="math">a</tspan> ~ <tspan class="math">N</tspan>(<tspan class="math">μ</tspan>, <tspan class="math">σ</tspan><tspan dy="-3" font-size="9.5">2</tspan><tspan dy="3">)</tspan></text>
+
+            <!-- Offline dashed connections (zero crossings) -->
+            <path d="M 1034 370 V 398 H 670 V 372" class="wire-off" marker-end="url(#ppo-arr-off)"/>
+            <text x="852" y="416" class="blk-s" style="fill:#526775;">回报与时序差分</text>
+            <path d="M 782 342 H 736" class="wire-off" marker-end="url(#ppo-arr-off)"/>
+            <path d="M 606 342 H 562" class="wire-off" marker-end="url(#ppo-arr-off)"/>
+            <path d="M 434 342 H 408" class="wire-off" marker-end="url(#ppo-arr-off)"/>
+            <path d="M 144 370 V 398 H 497 V 372" class="wire-off" marker-end="url(#ppo-arr-off)"/>
+            <text x="320" y="416" class="blk-s" style="fill:#526775;">采样轨迹更新</text>
+
+            <!-- Dashed arrow up to Frozen Actor: clear of "仿真训练" (x=52..112) and bridged over y=214 -->
+            <path d="M 345 314 V 221 A 7 7 0 0 1 345 207 V 156" class="wire-off" marker-end="url(#ppo-arr-off)"/>
+            <text x="398" y="185" class="blk-s" style="font-weight:700;fill:#186646;">冻结 <tspan class="math">θ*</tspan></text>
+          </svg>
+        </div>
+
+        <p class="loop-scroll-hint">← 左右滑动查看完整框图细节 →</p>
+
+        <!-- Figure caption outside the diagram -->
+        <figcaption class="loop-caption">
           <div data-loop-detail="pid">
-            <h3>先决定杆该往哪倾，再决定推车</h3>
-            <ol class="loop-steps"><li>位置外环用回中误差、车速和累积误差，给出目标倾角（限 ±12°）。</li><li>角度内环比较实测角和目标角，结合角速度，用 PD 算出请求力。</li></ol>
+            <p><strong>图 1(a) · 串级 PID（<code>controllers/traditional/pid.py</code>）</strong>：15 Hz 四维观测向量 <code>y = s + n = [x̂, v̂, θ̂, ω̂]ᵀ</code> 经分路拆出四个标量分量。位置外环计算 <code>e_x = x_ref − x</code>（<code>x_ref = 0</code>），由 <code>θ_cmd = Kpx·e_x + Kix·I_x − Kdx·v</code> 经 <code>±12°</code> 限幅得 <code>θ_ref</code>；角度内环按 <code>u_req = Kpθ·(θ − θ_ref) + Kdθ·ω</code> 合成请求力（含独立角速度支路）。星号 <code>*</code> 为位置积分条件抗饱和。冻结增益：<code>Kpx=0.111</code>、<code>Kix=0.00444</code>、<code>Kdx=0.148</code>、<code>Kpθ=44.3</code>、<code>Kdθ=8.6</code>。</p>
           </div>
           <div data-loop-detail="lqr" hidden>
-            <h3>把四个偏差合成一个力</h3>
-            <ol class="loop-steps"><li>设计时在直立点线性化。用 Q 衡量状态偏差、R 衡量用力代价，解出反馈增益 K。</li><li>运行时，四个观测分别乘以对应增益，按控制律 −K·s 求和。每一拍都沿用同一组 K。</li></ol>
+            <p><strong>图 1(b) · 离散 LQR（<code>controllers/traditional/lqr.py</code>）</strong>：在线闭环以 15 Hz 读取四状态（固定顺序 <code>s = [x, v, θ, ω]ᵀ</code>，单位 <code>m, m/s, rad, rad/s</code>），相对参考 <code>s_ref = [0, 0, 0, 0]ᵀ</code> 执行线性负反馈 <code>u_req = −K(y − s_ref)</code>。离线设计阶段将直立点前向欧拉离散模型 <code>(Ad, Bd)</code> 与代价权重 <code>Q=diag(1,1,1,1)</code>、<code>R=0.1</code> 独立并行输入 DARE 求解器，离线固化默认增益 <code>K = [-2.1241, -4.2008, -39.7088, -10.4077]</code>。</p>
           </div>
           <div data-loop-detail="ppo" hidden>
-            <h3>训练时尝试动作，运行时按观测出力</h3>
-            <ol class="loop-steps"><li>训练：在仿真里采样推力。奖励和价值网络帮助估计动作的好坏，PPO 据此更新策略。</li><li>控制：加载冻结的策略网络（Actor）。四项观测经归一化和两层网络，输出均值乘以 10 N，得到请求力。</li></ol>
+            <p><strong>图 1(c) · 冻结 PPO（<code>controllers/rl/policy.py</code> · <code>ppo.py</code>）</strong>：仿真训练阶段在仿真环境中按 <code>N(μ, σ²)</code> 采样探索，用物理奖励 <code>r_t</code>、Critic <code>V_φ</code>、GAE 与 PPO-Clip 更新参数，经开发集选模后冻结权重 <code>θ*</code>。上线评测仅运行冻结 Actor 确定性前向链路：15 Hz 观测经 <code>σ_obs=(1.0, 1.5, 0.5, 1.5)</code> 归一化并截断至 <code>±5</code>，通过两层 16 单元 <code>tanh</code> 隐藏层与线性输出层得到均值 <code>μ</code>，再乘 <code>10 N</code> 输出 <code>u_req</code>。</p>
           </div>
-          <div class="loop-try"><label for="loop-case">观察第一拍 · 各控制器刚复位</label>
-            <select id="loop-case"><option value="lean">车在中央，杆向右倾 5°，两者静止</option><option value="offset">车在中央右侧 20 cm，杆直立，两者静止</option></select>
-            <output id="loop-force" aria-live="polite"></output><p id="loop-expl"></p>
-          </div>
-        </div>
+          <p class="loop-dn-note"><strong>公共注入点注</strong>：向右及杆右倾为正；<code>d</code>（外部水平扰动力，限幅后叠加）与 <code>n</code>（四维加性观测噪声）标示基准公共注入点。在 <code>benchmark-v1</code> 中，仅 <code>impulse-disturbance</code> 注入非零 <code>d</code>，仅 <code>noisy-upright</code> 注入非零 <code>n</code>；其余工况（<code>small-tilt</code>、<code>large-tilt</code>）及默认教学基线均取 <code>d=0, n=0</code>（无扰动/无噪声工况下仅作结构注入点示意）。计分与终止判定读取真值 <code>s</code> 与限幅电机力 <code>u</code>。</p>
+        </figcaption>
+      </figure>
+
+      <div class="loop-try-bar">
+        <label for="loop-case">首拍推力实时验证（<span id="loop-controller">串级 PID</span>）：</label>
+        <select id="loop-case">
+          <option value="lean">车在中央，杆向右倾 5°，两者静止</option>
+          <option value="offset">车在中央右侧 20 cm，杆直立，两者静止</option>
+        </select>
+        <output id="loop-force" aria-live="polite"></output>
+        <p id="loop-expl"></p>
       </div>
-      <p class="loop-foot">读架构时看三个位置：观测端可以比较状态估计，策略端可以更换控制器，工况端可以增加噪声或扰动试验。</p>
     </div>
   </section>
 
@@ -2374,20 +2837,33 @@ canvas.sim-canvas {
     const controller = policy.build();
     controller.reset();
     const force = controller.act(example.state);
+    loopPage.querySelectorAll("[data-loop-diagram]").forEach(el => {
+      el.hidden = el.dataset.loopDiagram !== key;
+    });
     loopPage.querySelectorAll("[data-loop-detail]").forEach(panel => {
       panel.hidden = panel.dataset.loopDetail !== key;
     });
     document.getElementById("loop-controller").textContent = policy.name;
-    document.getElementById("loop-force").textContent = policy.name + " 请求向" +
-      (force >= 0 ? "右 " : "左 ") + Math.abs(force).toFixed(2) + " N";
+    document.getElementById("loop-force").textContent =
+      "请求向" + (force >= 0 ? "右 +" : "左 −") + Math.abs(force).toFixed(2) + " N";
     document.getElementById("loop-expl").textContent = example.note;
+  }
+  const initialPolicy = new URLSearchParams(window.location.search).get("policy");
+  if (initialPolicy && Object.prototype.hasOwnProperty.call(loopPolicies, initialPolicy)) {
+    const radio = loopPage.querySelector(`input[name="loop-policy"][value="${initialPolicy}"]`);
+    if (radio) radio.checked = true;
   }
   loopPage.addEventListener("change", updateLoopExample);
   updateLoopExample();
 
-  const m = window.location.hash.match(/^#slide-(\d+)$/);
-  if (m) goToSlide(Number(m[1]) - 1);
-  else goToSlide(0);
+  function syncSlideFromHash() {
+    const m = window.location.hash.match(/^#slide-(\d+)$/);
+    if (m) goToSlide(Number(m[1]) - 1);
+    else if (window.location.hash === "#control-loops") goToSlide(slides.length - 1);
+    else goToSlide(0);
+  }
+  window.addEventListener("hashchange", syncSlideFromHash);
+  syncSlideFromHash();
 })();
 </script>
 </body>
