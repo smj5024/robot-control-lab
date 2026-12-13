@@ -1,4 +1,4 @@
-"""Independently compare a formal run with the frozen benchmark-v1 experimental design."""
+"""独立核对正式实验和冻结的 benchmark-v1 设计。"""
 
 from __future__ import annotations
 
@@ -15,17 +15,22 @@ FIELDS = ("x", "v", "theta", "omega")
 EXPECTED_CONTROLLERS = {
     "pid": ("traditional", "pid", None, "cascade-v1"),
     "lqr": ("traditional", "lqr", None, "lesson-v1"),
-    **{f"ppo-seed{s}": ("rl", "ppo-mlp-v1", s, f"ppo-mlp-v1-seed{s}") for s in (11, 22, 33)},
+    **{
+        f"ppo-seed{s}": ("rl", "ppo-mlp-v1", s, f"ppo-mlp-v1-seed{s}")
+        for s in (11, 22, 33)
+    },
 }
 NOISE_SD = (0.004, 0.015, math.radians(0.35), math.radians(1.5))
 
 
 def require(ok, message):
+    """检查 ok (bool)，不成立时按 message (str) 报错，通过则返回 None。"""
     if not ok:
         raise ValueError(message)
 
 
 def numbers_match(values, expected):
+    """比较 values 和 expected (数值序列) 的长度与逐项误差，返回 bool。"""
     return len(values) == len(expected) and all(
         type(a) in (int, float) and math.isclose(a, b, rel_tol=1e-13, abs_tol=1e-14)
         for a, b in zip(values, expected, strict=True)
@@ -33,6 +38,7 @@ def numbers_match(values, expected):
 
 
 def frozen_values(scenario, seed):
+    """根据 scenario (str)、seed (int) 返回初态、噪声尺度、脉冲值的元组。"""
     pair = (seed - 1001) // 2
     sign = 1 if seed % 2 else -1
     x = 0.0
@@ -53,14 +59,17 @@ def frozen_values(scenario, seed):
 
 
 def check_design(manifest):
+    """按 manifest (清单字典) 核对冻结参数，返回工况索引和可匹配的高斯算法集合。"""
     require(manifest["purpose"] == "comparison", "expected a formal comparison")
     proto = manifest["protocol"]
     require(
-        (proto["id"], proto["revision"]) == ("cartpole-upright-comparison", "benchmark-v1"),
+        (proto["id"], proto["revision"])
+        == ("cartpole-upright-comparison", "benchmark-v1"),
         "incorrect formal protocol identity",
     )
     require(
-        proto.get("report_recovery_events") is True, "missing required recovery-event breakdown"
+        proto.get("report_recovery_events") is True,
+        "missing required recovery-event breakdown",
     )
     controls = {
         c["id"]: (c["family"], c["method"], c["training_seed"], c["revision"])
@@ -73,22 +82,25 @@ def check_design(manifest):
     dev = [(c["scenario"], c["seed"]) for c in manifest["development_cases"]]
     require(
         len(dev) == 16
-        and set(dev) == {("dev-" + name, seed) for name in CLASSES for seed in range(201, 205)},
+        and set(dev)
+        == {("dev-" + name, seed) for name in CLASSES for seed in range(201, 205)},
         "incorrect registered development cases",
     )
     cases = {(c["scenario"], c["seed"]): c for c in manifest["cases"]}
     require(
-        len(manifest["cases"]) == 24 and set(cases) == {(s, n) for s in CLASSES for n in SEEDS},
+        len(manifest["cases"]) == 24
+        and set(cases) == {(s, n) for s in CLASSES for n in SEEDS},
         "wrong or duplicate evaluation cases",
     )
 
-    # The frozen specification names Gaussian samples from Python random.Random(seed)
-    # without specifying which of its two standard Gaussian algorithms is used.
+    # 协议指定使用 Python random.Random(seed) 的高斯采样，
+    # 两种标准高斯算法均允许，但全程应使用同一种。
     algorithms = {"gauss", "normalvariate"}
     for (s, n), c in cases.items():
         initial, scale, pulse = frozen_values(s, n)
         require(
-            numbers_match(c["initial_state"], initial), f"incorrect initial state for {s}/{n}"
+            numbers_match(c["initial_state"], initial),
+            f"incorrect initial state for {s}/{n}",
         )
         require(len(c["inputs"]) == 90, f"wrong schedule length for {s}/{n}")
         rng = {name: getattr(random.Random(n), name) for name in algorithms}
@@ -108,7 +120,8 @@ def check_design(manifest):
                 }
                 require(
                     algorithms,
-                    f"noise stream fails both specified-language Gaussian algorithms at {s}/{n}/{i}",
+                    "noise stream fails both specified-language "
+                    f"Gaussian algorithms at {s}/{n}/{i}",
                 )
             else:
                 require(
@@ -119,6 +132,9 @@ def check_design(manifest):
 
 
 def check_episodes(root, manifest, cases):
+    """传入 root (实验目录 Path)、manifest (字典)、cases (工况索引字典)，
+    检查配对组合、逐拍输入和恢复分类，返回控制拍总数 int。
+    """
     seen = set()
     exposures = {}
     ticks = 0
@@ -133,7 +149,9 @@ def check_episodes(root, manifest, cases):
             seen.add((s, n, c))
             case = cases[s, n]
             require(
-                numbers_match([e["initial_state"][k] for k in FIELDS], case["initial_state"]),
+                numbers_match(
+                    [e["initial_state"][k] for k in FIELDS], case["initial_state"]
+                ),
                 f"episode omitted registered initial state {s}/{n}/{c}",
             )
             require(len(e["trace"]) <= 90, "episode exceeds scheduled horizon")
@@ -146,20 +164,26 @@ def check_episodes(root, manifest, cases):
                     and r["noise"] == expected["noise"],
                     f"paired controller schedule mismatch {s}/{n}/{c}/{i}",
                 )
-                had_pulse |= bool(any(expected["disturbance"])) and r["state_after"] is not None
+                had_pulse |= (
+                    bool(any(expected["disturbance"])) and r["state_after"] is not None
+                )
                 ticks += 1
             event = exposures.setdefault(
-                (s, c), dict(no_event=0, disturbed_episodes=0, recovered=0, unrecovered=0)
+                (s, c),
+                dict(no_event=0, disturbed_episodes=0, recovered=0, unrecovered=0),
             )
             key = "disturbed_episodes" if had_pulse else "no_event"
             event[key] += 1
             if had_pulse:
                 event[
-                    "unrecovered" if e["metrics"]["recovery_time"] is None else "recovered"
+                    "unrecovered"
+                    if e["metrics"]["recovery_time"] is None
+                    else "recovered"
                 ] += 1
             else:
                 require(
-                    e["metrics"]["recovery_time"] is None, "no-event episode with a recovery"
+                    e["metrics"]["recovery_time"] is None,
+                    "no-event episode with a recovery",
                 )
     require(
         seen == {(s, n, c) for s, n in cases for c in EXPECTED_CONTROLLERS},
@@ -177,12 +201,14 @@ def check_episodes(root, manifest, cases):
         require(
             all(observed[k] == v for k, v in event.items())
             and (observed["unrecovered_rate"] == rate),
-            f"incorrect recovery event counts for {row['scenario']}/{row['controller_id']}",
+            "incorrect recovery event counts for "
+            f"{row['scenario']}/{row['controller_id']}",
         )
     return ticks
 
 
 def main():
+    """从命令行读取正式实验目录并写入设计审计结果，返回 None。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("--out", type=Path, required=True)

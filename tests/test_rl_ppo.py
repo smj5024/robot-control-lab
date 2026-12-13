@@ -1,4 +1,4 @@
-"""Unit tests for the pure-Python PPO-Clip RL policy, gradients, training, and loading."""
+"""核对纯 Python PPO 的策略梯度、奖励、训练和冻结权重读取。"""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ from harness.benchmarks.cartpole import FORCE_LIMIT
 
 
 def test_scalar_mlp_analytical_gradients_match_central_finite_differences() -> None:
+    """用中心差分检查网络解析梯度，返回 None。"""
     rng = random.Random(42)
     net = ScalarMLP.random_init(rng, h1=6, h2=5, output_bound=0.3)
     x = (0.35, -0.72, 0.41, -0.18)
@@ -35,7 +36,7 @@ def test_scalar_mlp_analytical_gradients_match_central_finite_differences() -> N
 
     out, a1, a2 = net.forward_cache(x)
     grads = net.zero_grads()
-    # Loss L = 0.5 * (out - target)^2 -> dL/dout = out - target
+    # 平方误差 L = 0.5 * (out - target)^2，因此 dL/dout = out - target。
     net.backward_accumulate(x, a1, a2, out - target, grads)
 
     base = net.flat_params()
@@ -54,6 +55,7 @@ def test_scalar_mlp_analytical_gradients_match_central_finite_differences() -> N
 
 
 def test_reward_is_symmetric_and_penalizes_failure_and_error() -> None:
+    """核对位置与角度翻转时奖励对称且误差和越界受罚，返回 None。"""
     upright = compute_reward(
         (0.0, 0.0, 0.0, 0.0), requested_action=0.0, applied_action=0.0, failed=False
     )
@@ -61,7 +63,10 @@ def test_reward_is_symmetric_and_penalizes_failure_and_error() -> None:
         (0.1, 0.2, 0.2, 0.3), requested_action=4.0, applied_action=4.0, failed=False
     )
     tilted_neg = compute_reward(
-        (-0.1, -0.2, -0.2, -0.3), requested_action=-4.0, applied_action=-4.0, failed=False
+        (-0.1, -0.2, -0.2, -0.3),
+        requested_action=-4.0,
+        applied_action=-4.0,
+        failed=False,
     )
     failed = compute_reward(
         (2.41, 1.0, 0.5, 1.0), requested_action=10.0, applied_action=10.0, failed=True
@@ -74,7 +79,8 @@ def test_reward_is_symmetric_and_penalizes_failure_and_error() -> None:
 def test_ppo_training_respects_exact_step_budget_and_excludes_update_zero(
     tmp_path: Path,
 ) -> None:
-    # Choose steps_per_update not divisible by 90 so the final rollout segment must truncate.
+    """在 tmp_path (Path) 检查步数预算精确匹配且第零轮不参选，返回 None。"""
+    # 选用不能被 90 整除的采样预算，确保最后一段必须截断。
     cfg = PPOConfig(
         total_updates=4,
         steps_per_update=50,
@@ -84,7 +90,9 @@ def test_ppo_training_respects_exact_step_budget_and_excludes_update_zero(
     )
     payload = train_ppo_seed(11, config=cfg, output_path=tmp_path / "budget.json")
     training = payload["training"]
-    assert training["total_env_steps"] == cfg.total_updates * cfg.steps_per_update == 200
+    assert (
+        training["total_env_steps"] == cfg.total_updates * cfg.steps_per_update == 200
+    )
     assert [row["env_steps"] for row in training["history"]] == [100, 200]
     assert [row["update"] for row in training["history"]] == [2, 4]
     assert training["selected_update"] in (2, 4)
@@ -96,8 +104,13 @@ def test_ppo_training_respects_exact_step_budget_and_excludes_update_zero(
 def test_ppo_training_is_deterministic_per_seed_and_frozen_loader_verifies_sha256(
     tmp_path: Path,
 ) -> None:
+    """在 tmp_path (Path) 验证相同种子训练一致性与冻结摘要检查，返回 None。"""
     tiny = PPOConfig(
-        total_updates=2, steps_per_update=64, ppo_epochs=2, minibatch_size=32, eval_every=2
+        total_updates=2,
+        steps_per_update=64,
+        ppo_epochs=2,
+        minibatch_size=32,
+        eval_every=2,
     )
     path_a = tmp_path / "seed11_a.json"
     path_b = tmp_path / "seed11_b.json"
@@ -121,13 +134,22 @@ def test_ppo_training_is_deterministic_per_seed_and_frozen_loader_verifies_sha25
     act2 = policy.act(obs)
     assert act1 == act2 and math.isfinite(act1)
 
-    # Tampering with frozen weights or any inference-binding config must be rejected.
+    # 冻结权重或任何推理参数被修改时都应拒绝加载。
     base_payload = json.loads(path_a.read_text(encoding="utf-8"))
     mutations = [
-        ("actor_bias", lambda d: d["actor"].__setitem__("b3", d["actor"]["b3"] + 0.123)),
+        (
+            "actor_bias",
+            lambda d: d["actor"].__setitem__("b3", d["actor"]["b3"] + 0.123),
+        ),
         ("action_scale_n", lambda d: d.__setitem__("action_scale_n", 20.0)),
-        ("obs_scale", lambda d: d["observation_normalization"]["scale"].__setitem__(0, 2.0)),
-        ("obs_clip", lambda d: d["observation_normalization"].__setitem__("clip", 10.0)),
+        (
+            "obs_scale",
+            lambda d: d["observation_normalization"]["scale"].__setitem__(0, 2.0),
+        ),
+        (
+            "obs_clip",
+            lambda d: d["observation_normalization"].__setitem__("clip", 10.0),
+        ),
         (
             "obs_fields_order",
             lambda d: d["observation_normalization"].__setitem__(
@@ -148,8 +170,8 @@ def test_ppo_training_is_deterministic_per_seed_and_frozen_loader_verifies_sha25
         with pytest.raises(ValueError):
             load_frozen_policy(tampered_path)
 
-    # Verify training normalization/scaling matches frozen MLPPolicy inference bit-for-bit,
-    # and VerifiedPolicySnapshot builds fresh isolated instances without re-reading disk.
+    # 训练时的归一化及缩放应与冻结推理逐位一致。
+    # 从内存构造策略实例，相互独立且无需重复读取磁盘。
     snapshot = load_verified_policy_snapshot(path_a)
     actor_copy = ScalarMLP.from_dict(base_payload["actor"])
     expected_force = FORCE_LIMIT * actor_copy.forward(_norm_obs_dict(obs))
@@ -162,10 +184,14 @@ def test_ppo_training_is_deterministic_per_seed_and_frozen_loader_verifies_sha25
 
 
 def test_rl_cli_rejects_out_without_single_seed() -> None:
+    """检查输出单个文件时命令行要求唯一训练种子，返回 None。"""
     assert rl_cli_main(["train", "--seeds", "11", "22", "--out", "bad.json"]) == 1
 
 
-def test_frozen_repository_weights_exist_are_distinct_and_independent_of_pid_lqr() -> None:
+def test_frozen_repository_weights_exist_are_distinct_and_independent_of_pid_lqr() -> (
+    None
+):
+    """核对已发布策略互相独立，且未利用 PID 或 LQR 参数，返回 None。"""
     paths = [default_weight_path(seed) for seed in DEFAULT_TRAINING_SEEDS]
     if not all(path.is_file() for path in paths):
         pytest.skip("Frozen seed weights not yet generated.")
@@ -199,7 +225,11 @@ def test_frozen_repository_weights_exist_are_distinct_and_independent_of_pid_lqr
         digests.add(snapshot.inference_sha256)
         rl_actions = [policy.act(o) for o in probe_obs]
         assert all(math.isfinite(a) for a in rl_actions)
-        assert any(abs(a - b) > 1e-3 for a, b in zip(rl_actions, lqr_actions, strict=True))
-        assert any(abs(a - b) > 1e-3 for a, b in zip(rl_actions, pid_actions, strict=True))
+        assert any(
+            abs(a - b) > 1e-3 for a, b in zip(rl_actions, lqr_actions, strict=True)
+        )
+        assert any(
+            abs(a - b) > 1e-3 for a, b in zip(rl_actions, pid_actions, strict=True)
+        )
 
     assert len(digests) == len(DEFAULT_TRAINING_SEEDS)

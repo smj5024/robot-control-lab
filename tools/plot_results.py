@@ -1,7 +1,7 @@
-"""Plot the registered formal outcomes and the separate PPO development selections.
+"""绘制预登记的正式对照结果和独立开发集选模过程。
 
-Usage: python plot_results.py RUN_DIRECTORY WEIGHTS_DIRECTORY --out results.png
-Requires Matplotlib and one installed CJK font, or pass --font PATH_TO_TTF_OR_TTC.
+用法为 python plot_results.py RUN_DIRECTORY WEIGHTS_DIRECTORY --out results.png。
+需安装 Matplotlib 和中文字体，也可用 --font 指定 TTF 或 TTC 文件。
 """
 
 from __future__ import annotations
@@ -28,19 +28,34 @@ SCENARIOS = {
 }
 BASELINES = (("pid", "PID"), ("lqr", "LQR"))
 METHOD_COLORS = ("#126e9a", "#a44c18", "#25714d")
-CELL_COLORS = ("#edf3f6", "#d7e8ed", "#bedce3", "#94c5d2", "#68a4b8", "#2d7b95", "#16546c")
+CELL_COLORS = (
+    "#edf3f6",
+    "#d7e8ed",
+    "#bedce3",
+    "#94c5d2",
+    "#68a4b8",
+    "#2d7b95",
+    "#16546c",
+)
 
 
 def read_json(path: Path) -> dict:
+    """读取 path (Path) 中的 UTF-8 JSON，返回字典。"""
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def configure_font(font: Path | None) -> None:
+    """根据 font (Path 或 None) 选用给定字体或已安装的中文字体，返回 None。"""
     if font:
         font_manager.fontManager.addfont(font)
         name = font_manager.FontProperties(fname=font).get_name()
     else:
-        for name in ("Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", "SimHei"):
+        for name in (
+            "Microsoft YaHei",
+            "Noto Sans CJK SC",
+            "Source Han Sans SC",
+            "SimHei",
+        ):
             try:
                 font_manager.findfont(name, fallback_to_default=False)
             except ValueError:
@@ -63,6 +78,7 @@ def configure_font(font: Path | None) -> None:
 
 
 def load_inputs(run: Path, weights: Path) -> tuple[list, list, list]:
+    """读取 run 和 weights (Path，实验和模型目录)，返回标签、成绩矩阵和曲线列表元组。"""
     manifest = read_json(run / "manifest.json")
     digests = read_json(run / "checksums.json")
     for file in ("manifest.json", "episodes.jsonl", "summary.json"):
@@ -71,7 +87,8 @@ def load_inputs(run: Path, weights: Path) -> tuple[list, list, list]:
     summary = read_json(run / "summary.json")
     by_id = {c["id"]: c for c in manifest["controllers"]}
     rl = sorted(
-        (c for c in by_id.values() if c["family"] == "rl"), key=lambda c: c["training_seed"]
+        (c for c in by_id.values() if c["family"] == "rl"),
+        key=lambda c: c["training_seed"],
     )
     if [c["training_seed"] for c in rl] != [11, 22, 33]:
         raise ValueError("Expected the three registered PPO seeds 11, 22 and 33.")
@@ -108,6 +125,9 @@ def load_inputs(run: Path, weights: Path) -> tuple[list, list, list]:
 
 
 def graph(run: Path, weights: Path, output: Path, font: Path | None) -> None:
+    """读取 run 与 weights (Path)，按 font (可选字体路径) 绘图。
+    保存到 output (Path)，返回 None。
+    """
     configure_font(font)
     labels, matrix, curves = load_inputs(run, weights)
     fig = plt.figure(figsize=(13.8, 7.8), facecolor="white")
@@ -115,7 +135,13 @@ def graph(run: Path, weights: Path, output: Path, font: Path | None) -> None:
     fig.text(0.055, 0.939, "倒立摆直立平衡实验", size=25, weight="bold", va="top")
     fig.text(0.055, 0.860, "正式工况表现与独立开发集选模", size=13, color="#45606a")
     fig.add_artist(
-        Line2D([0.055, 0.949], [0.820, 0.820], transform=fig.transFigure, color="#c3d1d7", lw=1)
+        Line2D(
+            [0.055, 0.949],
+            [0.820, 0.820],
+            transform=fig.transFigure,
+            color="#c3d1d7",
+            lw=1,
+        )
     )
 
     fig.text(0.055, 0.759, "A    正式评测成功数", size=16, weight="bold")
@@ -135,7 +161,9 @@ def graph(run: Path, weights: Path, output: Path, font: Path | None) -> None:
         spine.set_visible(False)
     for row, scores in enumerate(matrix):
         for col, score in enumerate(scores):
-            heat.add_patch(Rectangle((col - 0.5, row - 0.5), 1, 1, fc="none", ec="white", lw=2))
+            heat.add_patch(
+                Rectangle((col - 0.5, row - 0.5), 1, 1, fc="none", ec="white", lw=2)
+            )
             heat.text(
                 col,
                 row,
@@ -150,7 +178,11 @@ def graph(run: Path, weights: Path, output: Path, font: Path | None) -> None:
     fig.text(0.151, 0.198, "成功数", size=9.5, va="center")
     legend = fig.add_axes([0.209, 0.190, 0.196, 0.020])
     legend.imshow(
-        [list(range(7))], aspect="auto", cmap=palette, norm=norm, interpolation="nearest"
+        [list(range(7))],
+        aspect="auto",
+        cmap=palette,
+        norm=norm,
+        interpolation="nearest",
     )
     legend.set_xticks([0, 6], ["0", "6"])
     legend.tick_params(axis="x", length=0, pad=2, labelsize=8)
@@ -176,7 +208,9 @@ def graph(run: Path, weights: Path, output: Path, font: Path | None) -> None:
             markeredgecolor="white",
         )
         pick = values[updates.index(selected)]
-        ax.scatter(selected, pick, marker="*", s=137, zorder=4, fc=color, ec="#17313c", lw=0.9)
+        ax.scatter(
+            selected, pick, marker="*", s=137, zorder=4, fc=color, ec="#17313c", lw=0.9
+        )
         ax.set_yticks([0, 8, 16], ["0", "8", "16"])
         ax.set_xticks([10, 30, 50, 70, 90, 110, 120])
         ax.tick_params(axis="both", length=0, pad=3, labelsize=8.5)
@@ -205,7 +239,13 @@ def graph(run: Path, weights: Path, output: Path, font: Path | None) -> None:
         )
 
     fig.add_artist(
-        Line2D([0.055, 0.949], [0.122, 0.122], transform=fig.transFigure, color="#c3d1d7", lw=1)
+        Line2D(
+            [0.055, 0.949],
+            [0.122, 0.122],
+            transform=fig.transFigure,
+            color="#c3d1d7",
+            lw=1,
+        )
     )
     fig.text(
         0.055,
@@ -216,7 +256,8 @@ def graph(run: Path, weights: Path, output: Path, font: Path | None) -> None:
     fig.text(
         0.055,
         0.041,
-        "正式评测仅在选模完成后运行。四类工况共 24 个配对条件，五个控制器快照共 120 回合。",
+        "正式评测仅在选模完成后运行。"
+        "四类工况共 24 个配对条件，五个控制器快照共 120 回合。",
         size=9.4,
         color="#526974",
     )
@@ -225,6 +266,7 @@ def graph(run: Path, weights: Path, output: Path, font: Path | None) -> None:
 
 
 def main() -> None:
+    """从命令行读取目录、文件和字体选项，绘制结果图并返回 None。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run", type=Path)
     parser.add_argument("weights", type=Path)

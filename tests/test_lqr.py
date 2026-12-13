@@ -1,3 +1,5 @@
+"""离散 LQR 设计和推力接口测试。"""
+
 from math import inf, nan, radians
 from unittest import TestCase
 
@@ -5,8 +7,11 @@ from controllers.traditional.lqr import LQR
 
 
 class LqrTests(TestCase):
+    """LQR 回归测试，沿用 unittest.TestCase 的执行方式。"""
+
     def test_gain_matches_animation_for_default_and_custom_weights(self):
-        # Values from designLqr() in cartpole-lqr.html, using Euler A_d, B_d at 15 Hz.
+        """对比默认及自定义权重下计算的反馈增益和动画数值，返回 None。"""
+        # 取自动画的 designLqr()，用 15 Hz 欧拉离散矩阵 A_d、B_d。
         for controller, expected in (
             (LQR(), (-2.1240806618, -4.2008120075, -39.7088458047, -10.4076570302)),
             (
@@ -19,10 +24,13 @@ class LqrTests(TestCase):
                 self.assertAlmostEqual(actual, reference, delta=1e-8)
 
     def test_feedback_uses_named_state_fields_and_returns_unclipped_force(self):
+        """检查按字段读取状态、保持原始请求推力，返回 None。"""
         controller = LQR()
         observation = {"omega": 0.0, "theta": radians(5), "v": 0.0, "x": 0.0}
         self.assertAlmostEqual(controller.act(observation), 3.4652505073, delta=1e-8)
-        for key, gain in zip(("x", "v", "theta", "omega"), controller.gain, strict=True):
+        for key, gain in zip(
+            ("x", "v", "theta", "omega"), controller.gain, strict=True
+        ):
             unit_state = dict.fromkeys(observation, 0.0)
             unit_state[key] = 1.0
             self.assertAlmostEqual(controller.act(unit_state), -gain)
@@ -31,6 +39,7 @@ class LqrTests(TestCase):
         self.assertEqual(controller.act(dict.fromkeys(observation, 0.0)), 0.0)
 
     def test_cost_weights(self):
+        """检查代价权重的类型、取值和合法边界，返回 None。"""
         self.assertTrue(all(value < 0 for value in LQR(q_angle=0).gain))
         for cost in (
             {"q_angle": -1.0},

@@ -1,4 +1,4 @@
-"""Command-line entry point for per-seed RL training and frozen comparison evaluation."""
+"""从命令行按随机种子训练策略，或用冻结模型做对照。"""
 
 from __future__ import annotations
 
@@ -16,15 +16,21 @@ from .ppo import (
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """构建训练和评测命令，返回 argparse.ArgumentParser。"""
     parser = argparse.ArgumentParser(
         prog="python -m controllers.rl",
-        description="Train independent reward-driven PPO cart-pole seeds or run formal evaluation.",
+        description="Train independent reward-driven PPO "
+        "cart-pole seeds or run formal evaluation.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    train = sub.add_parser("train", help="train one or more independent RL seeds on CPU")
+    train = sub.add_parser(
+        "train", help="train one or more independent RL seeds on CPU"
+    )
     seed_group = train.add_mutually_exclusive_group()
-    seed_group.add_argument("--seed", type=int, help="train a single training seed (e.g. 11)")
+    seed_group.add_argument(
+        "--seed", type=int, help="train a single training seed (e.g. 11)"
+    )
     seed_group.add_argument(
         "--seeds",
         type=int,
@@ -50,13 +56,18 @@ def build_parser() -> argparse.ArgumentParser:
         default=1,
         help="number of parallel CPU worker processes across seeds (default: 1)",
     )
-    train.add_argument("--quiet", action="store_true", help="suppress periodic training logs")
+    train.add_argument(
+        "--quiet", action="store_true", help="suppress periodic training logs"
+    )
 
     evaluate = sub.add_parser(
         "evaluate",
-        help="run the frozen 24-case formal comparison via harness.study.run_study and verify it",
+        help="run the frozen 24-case formal comparison "
+        "via harness.study.run_study and verify it",
     )
-    evaluate.add_argument("--out", type=Path, required=True, help="a new run output directory")
+    evaluate.add_argument(
+        "--out", type=Path, required=True, help="a new run output directory"
+    )
     evaluate.add_argument(
         "--weights-dir",
         type=Path,
@@ -74,12 +85,16 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """解析 argv (字符串列表或 None)，执行选定任务并返回整数退出码。"""
     parser = build_parser()
     args = parser.parse_args(argv)
 
     if args.command == "train":
         if args.out is not None and args.seed is None:
-            print("RL CLI error: --out can only be used together with --seed", file=sys.stderr)
+            print(
+                "RL CLI error: --out can only be used together with --seed",
+                file=sys.stderr,
+            )
             return 1
         seeds = (
             [args.seed]
@@ -91,7 +106,9 @@ def main(argv: list[str] | None = None) -> int:
                 int(seed),
                 args.out.resolve()
                 if args.out is not None
-                else default_weight_path(int(seed), weights_dir=args.weights_dir).resolve(),
+                else default_weight_path(
+                    int(seed), weights_dir=args.weights_dir
+                ).resolve(),
                 not args.quiet,
             )
             for seed in seeds

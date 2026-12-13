@@ -1,8 +1,7 @@
-"""Pure-Python reward-driven PPO-Clip trainer for upright cart-pole balance.
+"""纯 Python 的 CPU 版倒立摆 PPO-Clip 训练器。
 
-Training runs entirely on CPU from random seed-controlled initialization with zero
-imitation, cloning, or initialization from PID or LQR. Checkpoints are selected solely
-on the isolated development validation set (`development_cases`).
+每次仅按种子随机初始化，训练中不使用 PID、LQR 示范、克隆或参数。
+仅用独立开发工况选择检查点。
 """
 
 from __future__ import annotations
@@ -51,14 +50,14 @@ _HALF_LOG_2PI = 0.5 * log(2.0 * pi)
 
 
 def default_weight_path(seed: int, *, weights_dir: Path | None = None) -> Path:
-    """Return the versioned weight file path for a given training seed."""
+    """根据 seed (int) 和 weights_dir (Path 或 None) 返回带版本的权重文件 Path。"""
     directory = DEFAULT_WEIGHTS_DIR if weights_dir is None else weights_dir
     return directory / f"ppo_cartpole_v1_seed{int(seed)}.json"
 
 
 @dataclass(frozen=True)
 class PPOConfig:
-    """Frozen PPO hyperparameters documented in docs/experiment-protocol.md."""
+    """冻结的训练参数。属性包括更新轮次、采样预算、折扣、裁剪、学习率和探索尺度。"""
 
     total_updates: int = 120
     steps_per_update: int = 1024
@@ -78,6 +77,7 @@ class PPOConfig:
 
 
 def _gaussian_log_prob(u: float, mu: float, sigma: float) -> float:
+    """给定动作 u、均值 mu、标准差 sigma (均为 float)，返回正态对数密度 float。"""
     diff = (u - mu) / sigma
     return -0.5 * diff * diff - log(sigma) - _HALF_LOG_2PI
 
@@ -85,13 +85,13 @@ def _gaussian_log_prob(u: float, mu: float, sigma: float) -> float:
 def _sample_training_episode_spec(
     rng: random.Random,
 ) -> tuple[tuple[float, float, float, float], float, int, int, float]:
-    """Sample an online training initial condition, noise scale, and optional pulse.
+    """用 rng (Random) 抽取一次训练条件。
 
-    Returns ``(initial_state, noise_scale, pulse_start, pulse_end, pulse_force_n)``.
+    返回初始状态元组、噪声倍率、脉冲起止拍和水平力（N）组成的元组。
     """
     draw = rng.random()
     if draw < 0.30:
-        # Small/moderate tilt
+        # 中小倾角。
         state = (
             rng.uniform(-0.25, 0.25),
             rng.uniform(-0.25, 0.25),
@@ -100,7 +100,7 @@ def _sample_training_episode_spec(
         )
         return state, 0.0, -1, -1, 0.0
     if draw < 0.55:
-        # Larger tilt (left-right symmetric)
+        # 较大倾角，左右对称。
         sign = 1.0 if rng.random() < 0.5 else -1.0
         state = (
             rng.uniform(-0.15, 0.15),
@@ -110,7 +110,7 @@ def _sample_training_episode_spec(
         )
         return state, 0.0, -1, -1, 0.0
     if draw < 0.80:
-        # Near-upright with additive observation noise
+        # 近直立工况，叠加观测噪声。
         state = (
             rng.uniform(-0.15, 0.15),
             rng.uniform(-0.10, 0.10),
@@ -118,7 +118,7 @@ def _sample_training_episode_spec(
             radians(rng.uniform(-15.0, 15.0)),
         )
         return state, rng.uniform(0.5, 1.5), -1, -1, 0.0
-    # Upright / near-upright with random external horizontal impulse
+    # 直立或近直立时，加入随机水平脉冲。
     sign = 1.0 if rng.random() < 0.5 else -1.0
     start = rng.randint(15, 45)
     duration = rng.randint(2, 4)
@@ -133,13 +133,17 @@ def _sample_training_episode_spec(
 
 
 def _build_isolated_dev_cases() -> tuple[Case, ...]:
-    """Construct the 16 isolated development validation cases (never touching 1001..1006)."""
+    """返回 16 个独立开发工况的 Case 元组，避开正式种子 1001 到 1006。"""
     quiet = (StepInput(),) * _TOTAL_CONTROL_STEPS
     cases: list[Case] = []
     for seed, angle in ((201, 5.5), (202, -5.5), (203, 8.5), (204, -8.5)):
-        cases.append(Case("dev-small-tilt", seed, (0.0, 0.0, radians(angle), 0.0), quiet))
+        cases.append(
+            Case("dev-small-tilt", seed, (0.0, 0.0, radians(angle), 0.0), quiet)
+        )
     for seed, angle in ((201, 14.0), (202, -14.0), (203, 19.0), (204, -19.0)):
-        cases.append(Case("dev-large-tilt", seed, (0.0, 0.0, radians(angle), 0.0), quiet))
+        cases.append(
+            Case("dev-large-tilt", seed, (0.0, 0.0, radians(angle), 0.0), quiet)
+        )
     for seed, x_m, angle, scale in (
         (201, 0.05, 2.5, 0.85),
         (202, -0.05, -2.5, 0.85),
@@ -148,16 +152,22 @@ def _build_isolated_dev_cases() -> tuple[Case, ...]:
     ):
         rng = random.Random(seed)
         inputs = tuple(
-            StepInput(noise=tuple(rng.gauss(0.0, s * scale) for s in _BASE_NOISE_STD_SI))
+            StepInput(
+                noise=tuple(rng.gauss(0.0, s * scale) for s in _BASE_NOISE_STD_SI)
+            )
             for _ in range(_TOTAL_CONTROL_STEPS)
         )
-        cases.append(Case("dev-noisy-upright", seed, (x_m, 0.0, radians(angle), 0.0), inputs))
+        cases.append(
+            Case("dev-noisy-upright", seed, (x_m, 0.0, radians(angle), 0.0), inputs)
+        )
     for seed, force_n in ((201, 3.5), (202, -3.5), (203, 5.25), (204, -5.25)):
         inputs = tuple(
             StepInput(disturbance=(force_n,) if 30 <= step < 33 else ())
             for step in range(_TOTAL_CONTROL_STEPS)
         )
-        cases.append(Case("dev-impulse-disturbance", seed, (0.0, 0.0, 0.0, 0.0), inputs))
+        cases.append(
+            Case("dev-impulse-disturbance", seed, (0.0, 0.0, 0.0, 0.0), inputs)
+        )
     return tuple(cases)
 
 
@@ -165,7 +175,7 @@ def evaluate_actor_on_cases(
     actor: ScalarMLP,
     cases: Sequence[Case],
 ) -> dict[str, float | int]:
-    """Run deterministic evaluation of an actor MLP on a set of Cases."""
+    """在 cases (Case 序列) 上测量 actor (ScalarMLP) 的确定性表现，返回统计字典。"""
     policy = MLPPolicy(actor, training_seed=0, revision="eval-snapshot")
     env = DisturbedCartPole()
     successes = 0
@@ -209,6 +219,7 @@ def evaluate_actor_on_cases(
 
 
 def _norm_obs_dict(obs: dict[str, float]) -> tuple[float, float, float, float]:
+    """输入 obs (四项物理量字典)，按固定尺度归一化和截断，返回四元组。"""
     x = obs["x"] / OBS_SCALE[0]
     v = obs["v"] / OBS_SCALE[1]
     theta = obs["theta"] / OBS_SCALE[2]
@@ -228,10 +239,9 @@ def train_ppo_seed(
     output_path: Path | None = None,
     verbose: bool = False,
 ) -> dict[str, Any]:
-    """Train one independent PPO-Clip MLP policy from scratch on CPU and optionally freeze it.
-
-    Returns a JSON-serializable payload containing the frozen actor weights, SHA-256
-    digest, training configuration, and isolated development evaluation history.
+    """用 seed (int) 从头训练独立策略。config 为可选 PPOConfig，
+    output_path 为可选保存路径 Path，verbose (bool) 控制日志。
+    返回可序列化字典，含冻结权重、摘要、训练配置和独立开发集历史。
     """
     cfg = PPOConfig() if config is None else config
     rng = random.Random(int(seed))
@@ -257,7 +267,9 @@ def train_ppo_seed(
         frac = (update - 1) / max(cfg.total_updates - 1, 1)
         sigma = cfg.sigma_start + frac * (cfg.sigma_end - cfg.sigma_start)
         lr_actor = cfg.lr_actor_start + frac * (cfg.lr_actor_end - cfg.lr_actor_start)
-        lr_critic = cfg.lr_critic_start + frac * (cfg.lr_critic_end - cfg.lr_critic_start)
+        lr_critic = cfg.lr_critic_start + frac * (
+            cfg.lr_critic_end - cfg.lr_critic_start
+        )
 
         batch_obs: list[tuple[float, float, float, float]] = []
         batch_u: list[float] = []
@@ -269,8 +281,8 @@ def train_ppo_seed(
         while len(batch_obs) < cfg.steps_per_update:
             remaining = cfg.steps_per_update - len(batch_obs)
             max_steps = min(_TOTAL_CONTROL_STEPS, remaining)
-            init_state, noise_scale, p_start, p_end, p_force = _sample_training_episode_spec(
-                rng
+            init_state, noise_scale, p_start, p_end, p_force = (
+                _sample_training_episode_spec(rng)
             )
             env.reset(init_state)
 
@@ -319,8 +331,8 @@ def train_ppo_seed(
                 if outcome is not None:
                     break
 
-            # Quota truncation or horizon limit bootstraps from final observed V(s);
-            # true out-of-bounds failure terminates with zero bootstrap value.
+            # 采样预算或时间上限造成截断时，用最终观测的 V(s) 估计后续收益。
+            # 真正越界时回合终止，后续收益为零。
             if failed:
                 next_value = 0.0
             else:
@@ -397,7 +409,10 @@ def train_ppo_seed(
             dev_stats = evaluate_actor_on_cases(actor, dev_cases)
             if update == cfg.total_updates:
                 final_dev = dev_stats
-            candidate_key = (int(dev_stats["successes"]), float(dev_stats["mean_return"]))
+            candidate_key = (
+                int(dev_stats["successes"]),
+                float(dev_stats["mean_return"]),
+            )
             if best_key is None or candidate_key > best_key:
                 best_key = candidate_key
                 best_actor = actor.copy()
@@ -421,7 +436,8 @@ def train_ppo_seed(
                     f"steps={total_env_steps:6d} train_ret={train_mean_ret:7.2f} "
                     f"dev={dev_stats['successes']:2d}/{dev_stats['episodes']} "
                     f"dev_ret={dev_stats['mean_return']:7.2f} "
-                    f"(best@{best_update}: {best_dev['successes']}/{best_dev['episodes']})"
+                    f"(best@{best_update}: "
+                    f"{best_dev['successes']}/{best_dev['episodes']})"
                 )
 
     assert best_actor is not None and best_dev is not None and final_dev is not None
@@ -473,7 +489,9 @@ def train_ppo_seed(
 
 
 def train_seed_job(args: tuple[int, Path, bool]) -> tuple[int, str, int, int, float]:
-    """Top-level picklable worker entry for parallel multi-seed CPU training."""
+    """多进程训练入口。args 为种子、保存路径、输出日志开关 (int, Path, bool)。
+    返回种子、权重摘要、开发成功数、开发回合数和平均回报的元组。
+    """
     seed, output_path, verbose = args
     payload = train_ppo_seed(seed, output_path=output_path, verbose=verbose)
     dev = payload["training"]["selected_dev_summary"]

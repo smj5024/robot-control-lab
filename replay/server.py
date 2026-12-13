@@ -28,7 +28,7 @@ _STATIC_FILES: dict[str, tuple[str, str]] = {
 
 @dataclass(frozen=True)
 class ReplayServerHandle:
-    """Running background replay server handle."""
+    """回放服务句柄，保存服务器、工作线程、地址与可选轨迹路径。"""
 
     server: ThreadingHTTPServer
     thread: threading.Thread
@@ -36,15 +36,20 @@ class ReplayServerHandle:
     episodes_path: Path | None
 
     def close(self) -> None:
-        """Stop the HTTP server and release its listening socket."""
+        """停止服务并等待工作线程退出。"""
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=5.0)
 
 
 def _make_handler(episodes_path: Path | None) -> type[BaseHTTPRequestHandler]:
+    """使用可选轨迹路径创建 HTTP 处理类，供本地回放服务使用。"""
+
     class ReplayRequestHandler(BaseHTTPRequestHandler):
+        """为单次请求提供静态资源、实验信息或原始数据。"""
+
         def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            """忽略默认 HTTP 格式字符串和日志参数。"""
             return
 
         def _send_bytes(
@@ -55,6 +60,7 @@ def _make_handler(episodes_path: Path | None) -> type[BaseHTTPRequestHandler]:
             status: HTTPStatus = HTTPStatus.OK,
             extra_headers: dict[str, str] | None = None,
         ) -> None:
+            """向客户端写出字节、内容类型、状态码及可选附加响应头。"""
             self.send_response(int(status))
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(payload)))
@@ -71,6 +77,7 @@ def _make_handler(episodes_path: Path | None) -> type[BaseHTTPRequestHandler]:
             *,
             status: HTTPStatus = HTTPStatus.OK,
         ) -> None:
+            """将输入对象编码成 JSON 并按指定 HTTP 状态码发送。"""
             encoded = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self._send_bytes(
                 encoded,
@@ -79,6 +86,7 @@ def _make_handler(episodes_path: Path | None) -> type[BaseHTTPRequestHandler]:
             )
 
         def do_GET(self) -> None:  # noqa: N802
+            """按请求路径返回本地网页或轨迹，未知路径返回 404。"""
             parsed = urlparse(self.path)
             route = parsed.path
 
@@ -92,7 +100,9 @@ def _make_handler(episodes_path: Path | None) -> type[BaseHTTPRequestHandler]:
                     )
                     return
                 guessed_type, _ = mimetypes.guess_type(str(file_path))
-                content_type = default_mime or guessed_type or "application/octet-stream"
+                content_type = (
+                    default_mime or guessed_type or "application/octet-stream"
+                )
                 self._send_bytes(file_path.read_bytes(), content_type=content_type)
                 return
 
@@ -170,7 +180,7 @@ def create_replay_server(
     port: int = 8765,
     episodes_path: Path | None = None,
 ) -> ThreadingHTTPServer:
-    """Create a configured ThreadingHTTPServer without starting its serve loop."""
+    """按指定地址、端口和可选轨迹路径创建服务并返回服务器对象。"""
     resolved = episodes_path.resolve() if episodes_path is not None else None
     if resolved is not None:
         load_episodes_text(resolved)
@@ -184,7 +194,7 @@ def start_replay_server(
     port: int = 0,
     episodes_path: Path | None = None,
 ) -> ReplayServerHandle:
-    """Start the replay server on a background daemon thread and return its handle."""
+    """按指定地址、端口和可选轨迹路径启动回放，返回供关闭使用的句柄。"""
     server = create_replay_server(host=host, port=port, episodes_path=episodes_path)
     bound_host, bound_port = server.server_address[:2]
     thread = threading.Thread(

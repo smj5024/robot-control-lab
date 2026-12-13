@@ -1,4 +1,4 @@
-"""Independent audit of a frozen cart-pole study, using only the Python standard library."""
+"""只用 Python 标准库独立复算倒立摆动力学、状态和成绩。"""
 
 from __future__ import annotations
 
@@ -19,29 +19,35 @@ ABS_TOL, REL_TOL = 2e-10, 2e-10
 
 
 def require(ok, message):
+    """检查 ok (bool)，失败时用 message (str) 报错，通过则返回 None。"""
     if not ok:
         raise ValueError(message)
 
 
 def finite(value):
+    """检查 value (任意对象) 是有限的 int 或 float，返回 bool。"""
     return type(value) in (float, int) and math.isfinite(value)
 
 
 def approx(actual, expected, label):
+    """对照 actual、expected (数值) 与容差，label (str) 标记误差位置，返回 None。"""
     if expected is None:
         require(actual is None, f"{label}: expected null, got {actual}")
     else:
         require(
-            finite(actual) and math.isclose(actual, expected, rel_tol=REL_TOL, abs_tol=ABS_TOL),
+            finite(actual)
+            and math.isclose(actual, expected, rel_tol=REL_TOL, abs_tol=ABS_TOL),
             f"{label}: expected {expected!r}, got {actual!r}",
         )
 
 
 def read(path):
+    """从 path (Path) 读取 UTF-8 编码的 JSON，返回解析后的对象。"""
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def digest(path):
+    """读取 path (Path) 所指文件，返回其 SHA-256 十六进制字符串。"""
     h = hashlib.sha256()
     with path.open("rb") as source:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
@@ -50,7 +56,8 @@ def digest(path):
 
 
 def rhs(state, total_force):
-    # Eliminate the cart acceleration from the coupled mass matrix before solving for it.
+    """输入 state (四维元组) 与 total_force (float，N)，独立计算并返回状态导数元组。"""
+    # 对耦合质量矩阵先消去小车加速度，解出角加速度后回代。
     _, speed, angle, spin = state
     s, c = math.sin(angle), math.cos(angle)
     cart_and_rod, mass_arm = 1.1, 0.05
@@ -65,10 +72,12 @@ def rhs(state, total_force):
 
 
 def increment(state, derivative, dt):
+    """用 derivative (导数元组) 将 state (状态元组) 外推 dt (float，秒)，返回新元组。"""
     return tuple(s + dt * d for s, d in zip(state, derivative, strict=True))
 
 
 def rk_step(state, force):
+    """输入 state (四维元组)、force (float，N)，返回独立积分一物理步后的状态元组。"""
     dt = 1.0 / RATE
     a = rhs(state, force)
     b = rhs(increment(state, a, dt / 2), force)
@@ -81,6 +90,7 @@ def rk_step(state, force):
 
 
 def bounds(state):
+    """对 state (四维元组) 检查轨道与倾角边界，返回原因 str 或 None。"""
     if abs(state[0]) > 2.4:
         return "cart_out_of_bounds"
     if abs(state[2]) > math.pi / 2:
@@ -89,6 +99,7 @@ def bounds(state):
 
 
 def external(row):
+    """读取 row (单拍记录字典) 中的外力，返回 float（N），无外扰时取零。"""
     offsets = row["disturbance"]
     require(
         isinstance(offsets, list) and len(offsets) <= 1 and all(map(finite, offsets)),
@@ -98,6 +109,9 @@ def external(row):
 
 
 def snapshot(snap, state, steps, dwell, angle_sum, effort, tag):
+    """对照 snap (字典)、state (元组)、steps 与 dwell (整数步数)，
+    核验 angle_sum、effort (浮点累计量)，tag (str) 标识位置。返回 None。
+    """
     for field, value in zip(FIELDS, state, strict=True):
         approx(snap[field], value, f"{tag}.{field}")
     for field, value in (
@@ -111,6 +125,9 @@ def snapshot(snap, state, steps, dwell, angle_sum, effort, tag):
 
 
 def check_episode(ep, case, label):
+    """比较 ep (回合字典) 与 case (工况字典)，label (str) 区分样本。
+    返回独立重算的状态、步数和指标字典。
+    """
     dt = 1 / 15
     approx(ep["dt"], dt, f"{label} dt")
     require(
@@ -122,21 +139,28 @@ def check_episode(ep, case, label):
     forced = [i for i, step in enumerate(schedule) if external(step) != 0]
     if forced:
         require(
-            forced == list(range(forced[0], forced[-1] + 1)), f"{label} multiple pulse windows"
+            forced == list(range(forced[0], forced[-1] + 1)),
+            f"{label} multiple pulse windows",
         )
     pulse_end = (forced[-1] + 1) * SUBSTEPS if forced else None
     state = tuple(map(float, case["initial_state"]))
     require(
-        len(state) == 4 and all(map(math.isfinite, state)), f"{label} invalid initial state"
+        len(state) == 4 and all(map(math.isfinite, state)),
+        f"{label} invalid initial state",
     )
     steps, dwell, recovery_dwell = 0, 0, 0
     recovery, terminal_reason = None, bounds(state)
     angle_sum, effort = 0.0, 0.0
-    snapshot(ep["initial_state"], state, steps, dwell, angle_sum, effort, f"{label} initial")
+    snapshot(
+        ep["initial_state"], state, steps, dwell, angle_sum, effort, f"{label} initial"
+    )
     require(len(trace) <= len(schedule), f"{label} overlong trace")
     for i, row in enumerate(trace):
         tag = f"{label} step {i}"
-        require(terminal_reason is None and steps < HORIZON, f"{tag} logged after termination")
+        require(
+            terminal_reason is None and steps < HORIZON,
+            f"{tag} logged after termination",
+        )
         require(
             i == row["step"]
             and row["noise"] == schedule[i]["noise"]
@@ -171,18 +195,21 @@ def check_episode(ep, case, label):
                 break
         after = row["state_after"]
         snapshot(after, state, steps, dwell, angle_sum, effort, tag)
-        # Reset only after a verified endpoint. This conditions local truncation on the logged
-        # state and avoids exponential open-loop growth of rounding error over a 6 s rollout.
+        # 只有确认本拍终点无误才以记录状态开始下一步，
+        # 避免舍入误差在 6 秒开环复算中指数放大。
         state = tuple(after[f] for f in FIELDS)
     if terminal_reason:
         status, reason = "failure", terminal_reason
     else:
         require(steps == HORIZON, f"{label} premature stop")
         status, reason = (
-            ("success", "stable_at_horizon") if dwell >= DWELL else ("timeout", "step_limit")
+            ("success", "stable_at_horizon")
+            if dwell >= DWELL
+            else ("timeout", "step_limit")
         )
     require(
-        (status, reason) == (ep["status"], ep["reason"]), f"{label} outcome {status}/{reason}"
+        (status, reason) == (ep["status"], ep["reason"]),
+        f"{label} outcome {status}/{reason}",
     )
     metrics = dict(
         tracking_error=math.sqrt(angle_sum / steps) if steps else None,
@@ -210,6 +237,7 @@ def check_episode(ep, case, label):
 
 
 def metric_samples(values):
+    """汇总 values (可能含 None 的数值列表)，返回均值和样本覆盖数字典。"""
     xs = [x for x in values if x is not None]
     return {
         "mean": mean(xs) if xs else None,
@@ -219,6 +247,7 @@ def metric_samples(values):
 
 
 def compare_summary(got, expected, path):
+    """比较 got (记录值) 和 expected (期望值)，按 path (str) 定位字段，返回 None。"""
     if isinstance(expected, dict):
         for key in expected:
             require(key in got, f"{path}: missing {key}")
@@ -230,8 +259,10 @@ def compare_summary(got, expected, path):
 
 
 def validate(run):
+    """逐项复核 run (Path，实验目录)，返回物理过程和汇总检查的审计字典。"""
     files = {
-        name: digest(run / name) for name in ("episodes.jsonl", "summary.json", "manifest.json")
+        name: digest(run / name)
+        for name in ("episodes.jsonl", "summary.json", "manifest.json")
     }
     require(read(run / "checksums.json") == files, "checksum mismatch")
     manifest, summary = read(run / "manifest.json"), read(run / "summary.json")
@@ -239,7 +270,8 @@ def validate(run):
     require(len(cases) == len(manifest["cases"]), "duplicate case in manifest")
     controllers = {c["id"]: c for c in manifest["controllers"]}
     require(
-        len(controllers) == len(manifest["controllers"]), "duplicate controller in manifest"
+        len(controllers) == len(manifest["controllers"]),
+        "duplicate controller in manifest",
     )
     data = {}
     with (run / "episodes.jsonl").open(encoding="utf-8") as source:
@@ -256,7 +288,9 @@ def validate(run):
         "missing registered episode",
     )
     by_scenario, paired = [], []
-    summary_rows = {(r["scenario"], r["controller_id"]): r for r in summary["by_controller"]}
+    summary_rows = {
+        (r["scenario"], r["controller_id"]): r for r in summary["by_controller"]
+    }
     require(len(summary_rows) == len(summary["by_controller"]), "duplicate summary row")
     expected_rows = {(s, c) for s, _ in cases for c in controllers}
     require(set(summary_rows) == expected_rows, "missing or unexpected summary rows")
@@ -291,12 +325,21 @@ def validate(run):
             }
             for m in METRICS:
                 row[m] = metric_samples(
-                    [r[m] for r in results if m == "recovery_time" or r["status"] == "success"]
+                    [
+                        r[m]
+                        for r in results
+                        if m == "recovery_time" or r["status"] == "success"
+                    ]
                 )
             compare_summary(summary_rows[scenario, c], row, str((scenario, c)))
             row["recovery_counts"] = {
                 s: sum(r["recovery_status"] == s for r in results)
-                for s in ("not_planned", "ended_before_pulse", "recovered", "unrecovered")
+                for s in (
+                    "not_planned",
+                    "ended_before_pulse",
+                    "recovered",
+                    "unrecovered",
+                )
             }
             by_scenario.append(row)
         for base, cand, b, a in pairs:
@@ -304,7 +347,12 @@ def validate(run):
             expected_pairs.add(k)
             require(k in raw_pairs, f"missing paired comparison {k}")
             direction = f"{a}_minus_{b}"
-            joint = {"both_success": 0, f"{b}_only": 0, f"{a}_only": 0, "neither_success": 0}
+            joint = {
+                "both_success": 0,
+                f"{b}_only": 0,
+                f"{a}_only": 0,
+                "neither_success": 0,
+            }
             diffs = {m: [] for m in METRICS}
             for n in seeds:
                 left, right = data[scenario, n, base], data[scenario, n, cand]
@@ -314,7 +362,11 @@ def validate(run):
                     if both
                     else f"{b}_only"
                     if left["status"] == "success"
-                    else (f"{a}_only" if right["status"] == "success" else "neither_success")
+                    else (
+                        f"{a}_only"
+                        if right["status"] == "success"
+                        else "neither_success"
+                    )
                 )
                 joint[outcome] += 1
                 for m in METRICS:
@@ -362,6 +414,7 @@ def validate(run):
 
 
 def main():
+    """从命令行读取实验目录与输出路径，写入独立复算结果，返回 None。"""
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("run", type=Path)
     p.add_argument("--out", type=Path, required=True)
@@ -371,7 +424,8 @@ def main():
         json.dump(verdict, f, indent=2, ensure_ascii=False, allow_nan=False)
         f.write("\n")
     print(
-        f"Verified {verdict['episodes']} episodes; {verdict['control_steps']} control steps; "
+        f"Verified {verdict['episodes']} episodes; "
+        f"{verdict['control_steps']} control steps; "
         f"{verdict['physics_steps']} independent RK4 steps. {args.out}"
     )
 

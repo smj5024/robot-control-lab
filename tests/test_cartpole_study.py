@@ -1,4 +1,4 @@
-"""End-to-end anchors from the teaching animation, with its fixed weights and clock."""
+"""使用教学动画的固定权重与时钟，检查端到端数值结果。"""
 
 import json
 import math
@@ -10,6 +10,7 @@ from harness.study import verify
 
 
 def test_cartpole_animation_regression(tmp_path):
+    """在 tmp_path (Path) 复跑教学工况并比对动画关键数值，返回 None。"""
     output = tmp_path / "lqr"
     summary = run_cartpole_lqr(output)
     assert verify(output) == summary
@@ -22,7 +23,7 @@ def test_cartpole_animation_regression(tmp_path):
         json.loads(line)
         for line in (output / "episodes.jsonl").read_text(encoding="utf-8").splitlines()
     ]
-    # Initial request, number of clipped control updates, physical endpoint and final dwell.
+    # 首拍请求、发生限幅的拍数、实际结束时刻和最终稳定时间。
     expected = {
         "tilt-05deg": (
             "success",
@@ -74,7 +75,9 @@ def test_cartpole_animation_regression(tmp_path):
         assert (episode["status"], episode["reason"]) == (status, reason)
         trace = episode["trace"]
         assert trace[0]["requested_action"] == pytest.approx(first_n, abs=1e-7, rel=0)
-        assert sum(s["requested_action"] != s["applied_action"] for s in trace) == clipped
+        assert (
+            sum(s["requested_action"] != s["applied_action"] for s in trace) == clipped
+        )
         last = trace[-1]["state_after"]
         assert last["time_s"] == pytest.approx(steps / 750, abs=1e-12, rel=0)
         assert last["stable_dwell_s"] == pytest.approx(dwell / 750, abs=1e-12, rel=0)

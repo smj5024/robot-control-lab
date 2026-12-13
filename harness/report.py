@@ -1,4 +1,4 @@
-"""Descriptive results for complete, paired evaluation runs."""
+"""对完整配对试验进行描述性统计。"""
 
 import math
 from statistics import mean
@@ -8,25 +8,33 @@ METRICS = ("tracking_error", "control_effort", "recovery_time")
 
 
 def _label(value: object, field: str) -> str:
+    """验证 value (object) 为非空 str 后返回，field (str) 指明报错字段。"""
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{field} must be a non-empty string")
     return value
 
 
 def _seed(value: object, field: str) -> int:
+    """验证 value (object) 为整数种子后返回 int，field (str) 指明报错字段。"""
     if type(value) is not int:
         raise ValueError(f"{field} must be an integer")
     return value
 
 
 def _manifest_rows(manifest: dict, field: str) -> list[dict]:
+    """读取 manifest (字典) 的 field (str) 字段，返回非空记录字典列表。"""
     rows = manifest.get(field)
-    if not isinstance(rows, list) or not rows or not all(isinstance(row, dict) for row in rows):
+    if (
+        not isinstance(rows, list)
+        or not rows
+        or not all(isinstance(row, dict) for row in rows)
+    ):
         raise ValueError(f"manifest.{field} must be a non-empty list of records")
     return rows
 
 
 def _validate_metrics(metrics: object) -> None:
+    """检查 metrics (object) 的必需指标，各值应非负有限或为空，返回 None。"""
     if not isinstance(metrics, dict):
         raise ValueError("episode.metrics must be a record")
     for metric in METRICS:
@@ -46,6 +54,7 @@ def _validate_metrics(metrics: object) -> None:
 
 
 def _observations(episodes: list[dict], metric: str) -> dict:
+    """对 episodes (回合字典列表) 的 metric (str) 求均值，返回附有效与缺失数的字典。"""
     values = [
         episode["metrics"][metric]
         for episode in episodes
@@ -59,6 +68,7 @@ def _observations(episodes: list[dict], metric: str) -> dict:
 
 
 def _case_has_disturbance(case_row: dict | None, episode: dict) -> bool:
+    """检查 case_row (工况字典或 None) 或 episode (回合字典)，返回是否有外扰的 bool。"""
     if case_row is not None and isinstance(case_row.get("inputs"), list):
         return any(
             any(value != 0 for value in step.get("disturbance", ()))
@@ -76,6 +86,7 @@ def _recovery_events(
     episodes: list[dict],
     cases_by_key: dict[tuple[str, int], dict],
 ) -> dict:
+    """根据 episodes (回合列表) 和 cases_by_key (工况索引) 返回恢复事件统计字典。"""
     disturbed = 0
     recovered = 0
     unrecovered = 0
@@ -109,6 +120,9 @@ def _controller_row(
     report_recovery_events: bool = False,
     cases_by_key: dict[tuple[str, int], dict] | None = None,
 ) -> dict:
+    """按 scenario (str)、controller (字典)、episodes (回合列表) 计算汇总字典。
+    report_recovery_events (bool) 开启恢复明细，cases_by_key 是可选工况索引。
+    """
     counts = {status: 0 for status in STATUSES}
     for episode in episodes:
         counts[episode["status"]] += 1
@@ -140,7 +154,10 @@ def _paired_row(
     by_id: dict[str, list[dict]],
     roles: tuple[str, str],
 ) -> dict:
-    # Both lists are assembled in the same manifest evaluation-seed order.
+    """在 scenario (str) 内按种子比较 baseline_id、candidate_id (str)，返回差值字典。
+    by_id 按控制器组织回合列表，roles 是两个角色名称的元组。
+    """
+    # 两组记录都按实验清单中登记的评测种子顺序排列。
     baseline_role, candidate_role = roles
     baseline_only, candidate_only = f"{baseline_role}_only", f"{candidate_role}_only"
     names = {
@@ -151,7 +168,9 @@ def _paired_row(
     }
     counts = dict.fromkeys(names.values(), 0)
     differences: dict[str, list[float]] = {metric: [] for metric in METRICS}
-    for baseline, candidate in zip(by_id[baseline_id], by_id[candidate_id], strict=True):
+    for baseline, candidate in zip(
+        by_id[baseline_id], by_id[candidate_id], strict=True
+    ):
         outcomes = baseline["status"] == "success", candidate["status"] == "success"
         counts[names[outcomes]] += 1
         for metric in METRICS:
@@ -185,7 +204,7 @@ def _paired_row(
 
 
 def index_manifest(manifest: dict) -> tuple[dict[str, list[int]], dict[str, dict]]:
-    """Validate the evaluation cases and controller records, preserving manifest order."""
+    """校验 manifest (字典)，按原序返回按工况分组的种子和控制器索引两个字典。"""
     if not isinstance(manifest, dict):
         raise ValueError("expected a manifest record")
     cases = set()
@@ -218,7 +237,9 @@ def index_manifest(manifest: dict) -> tuple[dict[str, list[int]], dict[str, dict
     if "controller_pair" in protocol:
         pair = protocol["controller_pair"]
         if not isinstance(pair, dict) or set(pair) != {"baseline", "candidate"}:
-            raise ValueError("controller_pair must specify exactly baseline and candidate")
+            raise ValueError(
+                "controller_pair must specify exactly baseline and candidate"
+            )
         for role, value in pair.items():
             controller_id = _label(value, f"controller_pair.{role}")
             if (
@@ -226,7 +247,8 @@ def index_manifest(manifest: dict) -> tuple[dict[str, list[int]], dict[str, dict
                 or controllers[controller_id]["family"] != "traditional"
             ):
                 raise ValueError(
-                    f"controller_pair.{role} must name a registered traditional controller"
+                    f"controller_pair.{role} must name "
+                    "a registered traditional controller"
                 )
         if pair["baseline"] == pair["candidate"]:
             raise ValueError("controller_pair requires two different controllers")
@@ -234,11 +256,15 @@ def index_manifest(manifest: dict) -> tuple[dict[str, list[int]], dict[str, dict
 
 
 def summarize(manifest: dict, episodes: list[dict]) -> dict:
-    """Require one result per registered controller and case, then compare within each scenario."""
+    """根据 manifest (字典) 与 episodes (回合字典列表) 返回按工况配对的统计字典。
+    每个登记的控制器和工况组合必须且只能有一条记录。
+    """
     scenario_seeds, controllers = index_manifest(manifest)
     if not isinstance(episodes, list):
         raise ValueError("expected a list of episodes")
-    cases = {(scenario, seed) for scenario, seeds in scenario_seeds.items() for seed in seeds}
+    cases = {
+        (scenario, seed) for scenario, seeds in scenario_seeds.items() for seed in seeds
+    }
 
     indexed = {}
     for episode in episodes:
@@ -306,14 +332,27 @@ def summarize(manifest: dict, episodes: list[dict]) -> dict:
             )
 
     metric_scope = {
-        "stability_rate": "Successes divided by all registered episodes, including failures and timeouts.",
-        "tracking_error": "Mean of observed episode values among successful episodes only.",
-        "control_effort": "Mean of observed episode values among successful episodes only.",
-        "recovery_time": "Mean among observed recoveries across all statuses. Unobserved times are counted separately.",
+        "stability_rate": (
+            "Successes divided by all registered episodes, "
+            "including failures and timeouts."
+        ),
+        "tracking_error": (
+            "Mean of observed episode values among successful episodes only."
+        ),
+        "control_effort": (
+            "Mean of observed episode values among successful episodes only."
+        ),
+        "recovery_time": (
+            "Mean among observed recoveries across all statuses. "
+            "Unobserved times are counted separately."
+        ),
         "paired_metric_differences_rl_minus_traditional": (
-            "Mean of within-case differences for matching scenario and evaluation seed. "
-            "Tracking error and control effort require two successful episodes with observed values. "
-            "Recovery time requires two observed recoveries, regardless of final status."
+            "Mean of within-case differences for "
+            "matching scenario and evaluation seed. "
+            "Tracking error and control effort require "
+            "two successful episodes with observed values. "
+            "Recovery time requires two observed recoveries, "
+            "regardless of final status."
         ),
     }
     if report_events:

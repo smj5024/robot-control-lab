@@ -1,26 +1,33 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "robot-control-lab"
-version = "0.1.0.dev0"
+version = "0.2.0.dev0"
 description = "Paired evaluation harness for robot control experiments"
 requires-python = ">=3.10"
+license = "MIT"
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest==8.4.2", "ruff==0.17.6"]
-
-[tool.setuptools]
-packages = [
-    "harness",
-    "harness.benchmarks",
-    "controllers",
-    "controllers.traditional",
-    "controllers.rl",
-    "replay",
+dev = ["pytest==8.4.2", "ruff==0.17.6", "mypy>=1.18,<2"]
+linear = ["numpy>=1.24", "scipy>=1.10"]
+train = [
+    "numpy>=1.24", "scipy>=1.10", "gymnasium>=1,<1.3",
+    "stable-baselines3==2.7.1", "torch>=2.3,<3", "filelock>=3.12",
 ]
+simulation = ["mujoco>=3.2,<4", "numpy>=1.24"]
+
+[tool.setuptools.packages.find]
+include = ["robot_control_lab*", "harness*", "controllers*", "replay*"]
+namespaces = false
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+follow_imports = "silent"
+check_untyped_defs = true
 
 [tool.setuptools.package-data]
 "controllers.rl" = ["weights/*.json"]
@@ -28,7 +35,7 @@ replay = ["static/*"]
 
 [tool.ruff]
 target-version = "py310"
-line-length = 96
+line-length = 88
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I", "UP", "B"]

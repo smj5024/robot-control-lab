@@ -12,6 +12,7 @@ from .server import create_replay_server
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """构建回放命令行的参数解析器。"""
     parser = argparse.ArgumentParser(
         prog="python -m replay",
         description="Launch the local PID vs LQR cart-pole trajectory replay viewer.",
@@ -45,6 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """解析可选字符串列表 argv 并启动服务，返回整数退出码。"""
     parser = build_parser()
     args = parser.parse_args(argv)
 
@@ -52,7 +54,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.episodes is not None:
         episodes_path = args.episodes.expanduser().resolve()
         if not episodes_path.is_file():
-            print(f"Replay error: episodes file not found: {episodes_path}", file=sys.stderr)
+            print(
+                f"Replay error: episodes file not found: {episodes_path}",
+                file=sys.stderr,
+            )
             return 1
     else:
         episodes_path = resolve_default_episodes_path()
@@ -73,7 +78,9 @@ def main(argv: list[str] | None = None) -> int:
     if episodes_path is not None:
         print(f"Preloaded episodes:  {episodes_path}")
     else:
-        print("Preloaded episodes:  none (select a local episodes.jsonl in the browser)")
+        print(
+            "Preloaded episodes:  none (select a local episodes.jsonl in the browser)"
+        )
     print("Press Ctrl+C to stop.")
     sys.stdout.flush()
 

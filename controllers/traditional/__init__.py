@@ -1,1 +1,1 @@
-"""Classical feedback controllers."""
+"""经典反馈控制器。"""

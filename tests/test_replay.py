@@ -32,6 +32,7 @@ def _make_episode(
     status: str,
     reason: str,
 ) -> dict[str, object]:
+    """把工况名、种子、控制器、初始角度、轨迹和结局组成测试回合字典。"""
     return {
         "scenario": scenario,
         "seed": seed,
@@ -49,11 +50,16 @@ def _make_episode(
         "trace": trace,
         "status": status,
         "reason": reason,
-        "metrics": {"tracking_error": 0.1, "control_effort": 1.0, "recovery_time": None},
+        "metrics": {
+            "tracking_error": 0.1,
+            "control_effort": 1.0,
+            "recovery_time": None,
+        },
     }
 
 
 def _sample_jsonl() -> str:
+    """构造包含多个种子和控制器的 JSONL 测试文本。"""
     records = [
         _make_episode(
             scenario="tilt-45deg",
@@ -157,6 +163,7 @@ def _sample_jsonl() -> str:
 
 
 def test_parse_and_pair_episodes_orders_scenarios_and_separates_seeds() -> None:
+    """验证回合按工况排序，并按种子正确分组。"""
     episodes = parse_episodes_jsonl(_sample_jsonl())
     pairs = pair_episodes(episodes)
     assert [(p["scenario"], p["seed"]) for p in pairs] == [
@@ -169,7 +176,9 @@ def test_parse_and_pair_episodes_orders_scenarios_and_separates_seeds() -> None:
     assert set(tilt5["controllers"]) == {"lqr", "pid"}
     assert tilt5["controllers"]["lqr"]["status"] == "success"
     assert tilt5["controllers"]["pid"]["saturated_steps"] == 0
-    assert math.isclose(tilt5["controllers"]["lqr"]["initial_theta_deg"], 5.0, rel_tol=1e-9)
+    assert math.isclose(
+        tilt5["controllers"]["lqr"]["initial_theta_deg"], 5.0, rel_tol=1e-9
+    )
 
     tilt45 = pairs[2]
     assert math.isclose(tilt45["duration_s"], 0.7293333333333333, rel_tol=1e-12)
@@ -228,11 +237,13 @@ def test_parse_and_pair_episodes_orders_scenarios_and_separates_seeds() -> None:
     ],
 )
 def test_parse_episodes_rejects_malformed_inputs(bad_text: str, match: str) -> None:
+    """用输入文本 bad_text 和预期提示 match 验证损坏轨迹被拒绝。"""
     with pytest.raises(ValueError, match=match):
         parse_episodes_jsonl(bad_text)
 
 
 def test_pair_episodes_rejects_duplicate_controller_in_same_pair() -> None:
+    """检查同一组内出现重复控制器时能否报错。"""
     row = _make_episode(
         scenario="tilt-05deg",
         seed=0,
@@ -249,6 +260,7 @@ def test_pair_episodes_rejects_duplicate_controller_in_same_pair() -> None:
 def test_resolve_default_episodes_path_finds_main_repo_from_linked_worktree(
     tmp_path: Path,
 ) -> None:
+    """在临时目录模拟关联工作树，验证能够找到主目录轨迹。"""
     main_repo = tmp_path / "main_repo"
     worktree_dir = tmp_path / "linked_worktree"
     git_common = main_repo / ".git"
@@ -268,6 +280,7 @@ def test_resolve_default_episodes_path_finds_main_repo_from_linked_worktree(
 
 
 def test_replay_server_serves_static_assets_meta_and_raw_jsonl(tmp_path: Path) -> None:
+    """在临时目录启动服务，检查资源、信息和原始轨迹。"""
     episodes_file = tmp_path / "episodes.jsonl"
     raw_text = _sample_jsonl()
     episodes_file.write_text(raw_text, encoding="utf-8")
@@ -296,7 +309,10 @@ def test_replay_server_serves_static_assets_meta_and_raw_jsonl(tmp_path: Path) -
         with urlopen(f"{handle.url}api/default-episodes") as resp:
             assert resp.read().decode("utf-8") == raw_text
             assert resp.headers["X-Episodes-Source-Encoding"] == "utf-8-percent"
-            assert Path(unquote(resp.headers["X-Episodes-Source"])) == episodes_file.resolve()
+            assert (
+                Path(unquote(resp.headers["X-Episodes-Source"]))
+                == episodes_file.resolve()
+            )
 
         with pytest.raises(HTTPError) as exc_info:
             urlopen(f"{handle.url}../loader.py")
@@ -306,6 +322,7 @@ def test_replay_server_serves_static_assets_meta_and_raw_jsonl(tmp_path: Path) -
 
 
 def test_replay_server_handles_non_ascii_chinese_path_header(tmp_path: Path) -> None:
+    """使用临时目录检查响应头中中文路径的编码。"""
     chinese_dir = tmp_path / "中文实验目录"
     chinese_dir.mkdir(parents=True)
     episodes_file = chinese_dir / "倒立摆轨迹.jsonl"
@@ -332,6 +349,7 @@ def test_replay_server_handles_non_ascii_chinese_path_header(tmp_path: Path) -> 
 def test_replay_frontend_avoids_innerhtml_injection_and_supports_multi_controller_pairs() -> (
     None
 ):
+    """检查网页使用纯文本呈现输入，并能选择不同算法。"""
     app_js = (
         Path(__file__).resolve().parent.parent / "replay" / "static" / "app.js"
     ).read_text(encoding="utf-8")
@@ -350,7 +368,9 @@ def test_replay_frontend_avoids_innerhtml_injection_and_supports_multi_controlle
         )
         for cid in ("lqr", "pid", "ppo-seed11", "ppo-seed22", "ppo-seed33")
     ]
-    pairs = pair_episodes(parse_episodes_jsonl("\n".join(json.dumps(r) for r in multi) + "\n"))
+    pairs = pair_episodes(
+        parse_episodes_jsonl("\n".join(json.dumps(r) for r in multi) + "\n")
+    )
     assert len(pairs) == 1
     assert set(pairs[0]["controllers"]) == {
         "lqr",
@@ -362,6 +382,7 @@ def test_replay_frontend_avoids_innerhtml_injection_and_supports_multi_controlle
 
 
 def test_replay_server_without_default_episodes_allows_local_file_selection() -> None:
+    """检查没有默认轨迹时仍可选择本地文件。"""
     handle = start_replay_server(port=0, episodes_path=None)
     try:
         with urlopen(f"{handle.url}api/meta") as resp:
@@ -377,11 +398,15 @@ def test_replay_server_without_default_episodes_allows_local_file_selection() ->
 
 
 def test_cli_returns_error_for_missing_episodes_file(tmp_path: Path) -> None:
+    """用临时路径检查文件缺失时的命令行退出码。"""
     missing = tmp_path / "does-not-exist.jsonl"
     assert replay_cli_main(["--episodes", str(missing), "--no-browser"]) == 1
 
 
-def test_replay_overlap_diagnostics_aligns_unequal_fractional_last_step_and_freezes() -> None:
+def test_replay_overlap_diagnostics_aligns_unequal_fractional_last_step_and_freezes() -> (
+    None
+):
+    """检查不同结束时间、末帧保持和公共区间的误差。"""
     from replay.loader import compute_overlap_diagnostics, sample_episode_at_time
 
     # Episode A runs two full 15 Hz intervals (0 -> 0.066667 -> 0.133333 s) linearly in x, theta.
@@ -475,6 +500,7 @@ def test_replay_overlap_diagnostics_aligns_unequal_fractional_last_step_and_free
 
 
 def test_archived_comparison_large_tilt_seed1005_swap_symmetry_if_present() -> None:
+    """有归档时检查交换左右控制器后诊断结果的一致性。"""
     from replay.loader import compute_overlap_diagnostics, sample_episode_at_time
 
     comp_path = (
@@ -520,7 +546,7 @@ def test_archived_comparison_large_tilt_seed1005_swap_symmetry_if_present() -> N
 
 
 def test_js_debug_api_resolves_lqr_and_pid_samples_by_controller_identity() -> None:
-    """Execute actual app.js + parser.js ES modules and verify window.__cartpoleReplay.getState()."""
+    """通过浏览器脚本接口复核 PID 和 LQR 的身份与读数。"""
     import shutil
     import subprocess
 
@@ -823,9 +849,12 @@ console.log(JSON.stringify({{
 
 
 def test_real_recorded_pid_lqr_episodes_match_acceptance_criteria() -> None:
+    """使用已存轨迹检查 PID 和 LQR 的教学验收条件。"""
     episodes_path = resolve_default_episodes_path()
     if episodes_path is None:
-        pytest.skip("Recorded runs/cartpole-pid-lqr-20261129/episodes.jsonl not present.")
+        pytest.skip(
+            "Recorded runs/cartpole-pid-lqr-20261129/episodes.jsonl not present."
+        )
 
     raw = load_episodes_text(episodes_path)
     episodes = parse_episodes_jsonl(raw)

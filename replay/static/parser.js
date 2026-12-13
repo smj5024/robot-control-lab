@@ -204,7 +204,10 @@ function normalizeEpisode(raw, lineNo) {
       throw new Error(`第 ${lineNo} 行 trace[${i}] 必须为对象。`);
     }
     if (item.requested_action === null && item.applied_action === null && item.state_after === null) {
-      // Unexecuted terminal failure step (e.g. policy exception)
+      if (raw.status !== "failure" || i !== raw.trace.length - 1) {
+        throw new Error(`第 ${lineNo} 行仅允许失败回合的最后一拍没有动作。`);
+      }
+      // 控制器异常结束时没有产生新状态，使用上一个有效帧。
       continue;
     }
     const requested = assertFiniteNumber(item.requested_action, `trace[${i}].requested_action`, lineNo);

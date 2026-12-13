@@ -1,4 +1,4 @@
-"""Frozen 24-case formal comparison suite (PID, LQR, and multi-seed RL) on CartPole."""
+"""冻结的 24 组倒立摆对照工况，比较 PID、LQR 和多个训练种子的强化学习策略。"""
 
 from __future__ import annotations
 
@@ -31,11 +31,11 @@ EVAL_SEEDS: tuple[int, ...] = (1001, 1002, 1003, 1004, 1005, 1006)
 DEV_SEEDS: tuple[int, ...] = (201, 202, 203, 204)
 TOTAL_CONTROL_STEPS = CONTROL_HZ * DURATION_S
 
-# Pulse starts at t = 2.0 s (step 30 at 15 Hz) and lasts 3 control steps (2.0..2.2 s).
+# 脉冲在第 30 拍开始，15 Hz 下持续 3 拍，时间为 2.0 到 2.2 秒。
 PULSE_START_STEP = 2 * CONTROL_HZ
 PULSE_DURATION_STEPS = 3
 
-# Base 4D additive observation noise standard deviations (m, m/s, rad, rad/s).
+# 四维观测噪声的基础标准差，单位依次为 m、m/s、rad、rad/s。
 BASE_NOISE_STD_SI: tuple[float, float, float, float] = (
     0.004,
     0.015,
@@ -110,10 +110,12 @@ _DEV_IMPULSE_FORCE_N: dict[int, float] = {
 
 
 def _quiet_inputs() -> tuple[StepInput, ...]:
+    """返回整回合无噪声、无扰动的 StepInput 元组。"""
     return (StepInput(),) * TOTAL_CONTROL_STEPS
 
 
 def _noise_inputs(seed: int, scale: float) -> tuple[StepInput, ...]:
+    """用 seed (int) 和 scale (float) 预生成逐拍噪声，返回 StepInput 元组。"""
     rng = random.Random(seed)
     return tuple(
         StepInput(
@@ -124,25 +126,38 @@ def _noise_inputs(seed: int, scale: float) -> tuple[StepInput, ...]:
 
 
 def _pulse_inputs(force_n: float) -> tuple[StepInput, ...]:
+    """用 force_n (float，N) 生成固定时间窗的外力脉冲，返回 StepInput 元组。"""
     pulse_end = PULSE_START_STEP + PULSE_DURATION_STEPS
     return tuple(
-        StepInput(disturbance=(force_n,) if PULSE_START_STEP <= step < pulse_end else ())
+        StepInput(
+            disturbance=(force_n,) if PULSE_START_STEP <= step < pulse_end else ()
+        )
         for step in range(TOTAL_CONTROL_STEPS)
     )
 
 
 def build_comparison_cases() -> tuple[Case, ...]:
-    """Build the 24 frozen formal evaluation cases across 4 balanced scenario classes."""
+    """返回四类左右平衡的正式 Case 元组，共 24 个。"""
     quiet = _quiet_inputs()
     cases: list[Case] = []
 
     for seed in EVAL_SEEDS:
         cases.append(
-            Case("small-tilt", seed, (0.0, 0.0, radians(_SMALL_TILT_DEG[seed]), 0.0), quiet)
+            Case(
+                "small-tilt",
+                seed,
+                (0.0, 0.0, radians(_SMALL_TILT_DEG[seed]), 0.0),
+                quiet,
+            )
         )
     for seed in EVAL_SEEDS:
         cases.append(
-            Case("large-tilt", seed, (0.0, 0.0, radians(_LARGE_TILT_DEG[seed]), 0.0), quiet)
+            Case(
+                "large-tilt",
+                seed,
+                (0.0, 0.0, radians(_LARGE_TILT_DEG[seed]), 0.0),
+                quiet,
+            )
         )
     for seed in EVAL_SEEDS:
         x_m, theta_deg, scale = _NOISY_UPRIGHT_SPECS[seed]
@@ -168,7 +183,7 @@ def build_comparison_cases() -> tuple[Case, ...]:
 
 
 def build_development_cases() -> tuple[Case, ...]:
-    """Build the 16 isolated development validation cases used for RL checkpoint selection."""
+    """返回独立开发集的 16 个 Case，供选择强化学习检查点使用。"""
     quiet = _quiet_inputs()
     cases: list[Case] = []
 
@@ -214,7 +229,7 @@ def build_development_cases() -> tuple[Case, ...]:
 
 
 def development_case_keys() -> tuple[tuple[str, int], ...]:
-    """Return the `(scenario, seed)` pairs reserved for development and checkpoint selection."""
+    """返回开发集保留的 (工况名, 整数种子) 对组成的元组。"""
     return tuple((case.scenario, case.seed) for case in build_development_cases())
 
 
@@ -224,12 +239,17 @@ def run_cartpole_comparison(
     rl_seeds: Sequence[int] = DEFAULT_TRAINING_SEEDS,
     weights_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Run the frozen formal comparison study across LQR, PID, and independent RL seeds."""
+    """将冻结的 LQR、PID 和各独立训练种子在同批工况上对照，返回汇总字典。
+    output 为新目录 Path，rl_seeds 为整数序列，weights_dir 为可选权重目录 Path。
+    """
     seed_list = tuple(int(seed) for seed in rl_seeds)
     if len(seed_list) < 2 or len(set(seed_list)) != len(seed_list):
-        raise ValueError("rl_seeds must contain at least two distinct integer training seeds")
+        raise ValueError(
+            "rl_seeds must contain at least two distinct integer training seeds"
+        )
 
     def build_lqr() -> LQR:
+        """返回使用教学版固定代价权重的独立 LQR 实例。"""
         return LQR(q_angle=1.0, r_force=0.1)
 
     rl_controllers: list[Controller] = []
@@ -244,7 +264,8 @@ def run_cartpole_comparison(
         snapshot = load_verified_policy_snapshot(weight_path)
         if snapshot.training_seed != seed:
             raise ValueError(
-                f"Weight file {weight_path} declares training_seed={snapshot.training_seed}, "
+                f"Weight file {weight_path} declares "
+                f"training_seed={snapshot.training_seed}, "
                 f"expected {seed}"
             )
         controller_id = f"ppo-seed{seed}"
@@ -280,21 +301,36 @@ def run_cartpole_comparison(
     protocol: dict[str, Any] = {
         "id": COMPARISON_PROTOCOL_ID,
         "revision": COMPARISON_PROTOCOL_REVISION,
-        "task": "Balance the nonlinear cart-pole upright at x = 0 m across four frozen scenario classes.",
-        "observation": "4D SI state (x [m], v [m/s], theta [rad], omega [rad/s]) with optional additive noise.",
-        "action": "Scalar horizontal motor force in N, clipped by runner to [-10, +10] N; external pulses add after clipping.",
+        "task": (
+            "Balance the nonlinear cart-pole upright "
+            "at x = 0 m across four frozen scenario classes."
+        ),
+        "observation": (
+            "4D SI state (x [m], v [m/s], theta [rad], omega [rad/s]) "
+            "with optional additive noise."
+        ),
+        "action": (
+            "Scalar horizontal motor force in N, clipped by runner "
+            "to [-10, +10] N; external pulses add after clipping."
+        ),
         "termination": (
-            "Failure on |x| > 2.4 m or |theta| > pi/2 rad; success requires completing 6.0 s "
+            "Failure on |x| > 2.4 m or |theta| > pi/2 rad; "
+            "success requires completing 6.0 s "
             "with final 375 physics steps (0.5 s) inside |x|<=0.02 m, |v|<=0.05 m/s, "
             "|theta|<=1 deg, |omega|<=5 deg/s; otherwise timeout."
         ),
         "metrics": (
             "stability_rate over all episodes; tracking_error (angle RMSE, rad) and "
-            "control_effort (motor force^2 integral, N^2 s, excluding external disturbance) "
-            "over successful episodes; recovery_time from pulse end to first 375-step band "
+            "control_effort (motor force^2 integral, N^2 s, "
+            "excluding external disturbance) "
+            "over successful episodes; recovery_time "
+            "from pulse end to first 375-step band "
             "confirmation with no-event and unrecovered counts reported separately."
         ),
-        "review": "Frozen in docs/experiment-protocol.md before RL training and formal evaluation.",
+        "review": (
+            "Frozen in docs/experiment-protocol.md "
+            "before RL training and formal evaluation."
+        ),
         "report_recovery_events": True,
         "controller_pair": {"baseline": "lqr", "candidate": "pid"},
         "evaluation_seeds": list(EVAL_SEEDS),

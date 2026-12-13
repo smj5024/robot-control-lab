@@ -1,4 +1,4 @@
-"""Discrete LQR for the upright cart-pole at the origin."""
+"""控制小车回到原点、摆杆回到直立点的离散 LQR。"""
 
 from collections.abc import Mapping, Sequence
 from functools import lru_cache
@@ -9,6 +9,7 @@ from harness.benchmarks.cartpole import CONTROL_HZ, linear_model
 
 
 def _finite(value: Real, name: str) -> float:
+    """将 value (Real) 校验为有限 float，name (str) 用于说明错误字段。"""
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a finite real number")
     try:
@@ -21,15 +22,18 @@ def _finite(value: Real, name: str) -> float:
 
 
 def _dot(left: Sequence[float], right: Sequence[float]) -> float:
+    """对等长浮点序列 left 和 right 求内积，返回 float。"""
     return sum(x * y for x, y in zip(left, right, strict=True))
 
 
 @lru_cache(maxsize=32)
 def _design_gain(q_angle: float, r_force: float) -> tuple[float, ...]:
-    """Iterate the scalar-input discrete Riccati equation for the nominal linear plant."""
+    """用杆角代价 q_angle 和用力代价 r_force (float) 迭代离散 Riccati 方程。
+    返回标称模型的单输入反馈增益元组。
+    """
     a, b = linear_model()
     indices = range(4)
-    # Forward Euler is the discretization used to design the animation's controller.
+    # 采用与教学动画相同的前向欧拉法进行控制器设计。
     ad = [[float(i == j) + a[i][j] / CONTROL_HZ for j in indices] for i in indices]
     bd = [entry / CONTROL_HZ for entry in b]
     columns = tuple(zip(*ad, strict=True))
@@ -62,23 +66,30 @@ def _design_gain(q_angle: float, r_force: float) -> tuple[float, ...]:
         if delta < 1e-9:
             return gain
         p = next_p
-    raise ArithmeticError("discrete Riccati iteration did not converge for these weights")
+    raise ArithmeticError(
+        "discrete Riccati iteration did not converge for these weights"
+    )
 
 
 class LQR:
-    """Upright regulation with Q=diag(1,1,q_angle,1) and scalar R=r_force."""
+    """直立 LQR。属性 gain 为四维反馈增益，Q 的对角线为 (1, 1, q_angle, 1)。"""
 
     def __init__(self, q_angle: float = 1.0, r_force: float = 0.1) -> None:
+        """用非负 q_angle 和正 r_force (float) 求反馈增益，返回 None。"""
         q_angle = _finite(q_angle, "q_angle")
         r_force = _finite(r_force, "r_force")
         if q_angle < 0 or r_force <= 0:
-            raise ValueError("q_angle must be non-negative and r_force must be positive")
+            raise ValueError(
+                "q_angle must be non-negative and r_force must be positive"
+            )
         self.gain = _design_gain(q_angle, r_force)
 
     def reset(self) -> None:
-        """This fixed state-feedback controller carries no history between samples."""
+        """固定反馈增益无历史状态，重置时返回 None。"""
 
     def act(self, observation: Mapping[str, float]) -> float:
-        """Request force in N from x (m), v (m/s), theta (rad) and omega (rad/s)."""
+        """读取 observation 映射中的 x、v、θ、ω（m、m/s、rad、rad/s）。
+        返回水平推力请求 float，单位 N。
+        """
         state = [_finite(observation[key], key) for key in ("x", "v", "theta", "omega")]
         return -_dot(self.gain, state)

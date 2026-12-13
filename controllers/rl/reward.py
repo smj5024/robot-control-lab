@@ -1,8 +1,4 @@
-"""Pure physical dense reward for reward-driven RL cart-pole balance training.
-
-This reward depends exclusively on the true physical state, stability band membership,
-motor force, and out-of-bounds termination. It uses no PID or LQR signal.
-"""
+"""倒立摆逐拍奖励只依赖真实状态、稳定带、电机推力及越界结果，独立于 PID 和 LQR。"""
 
 from __future__ import annotations
 
@@ -18,7 +14,9 @@ def compute_reward(
     applied_action: float,
     failed: bool,
 ) -> float:
-    """Compute the frozen per-step physical reward documented in docs/experiment-protocol.md."""
+    """按冻结协议计算本拍回报 float。输入 state (四维真值元组)、
+    requested_action 与 applied_action (float，请求与实际力，N)、failed (bool)。
+    """
     x, v, theta, omega = state
     coarse_penalty = (
         0.35 * (x / 1.0) ** 2
@@ -36,4 +34,11 @@ def compute_reward(
         + 0.005 * (requested_action / FORCE_LIMIT) ** 2
     )
     terminal_penalty = 15.0 if failed else 0.0
-    return 1.0 + precise_bonus + band_bonus - coarse_penalty - action_penalty - terminal_penalty
+    return (
+        1.0
+        + precise_bonus
+        + band_bonus
+        - coarse_penalty
+        - action_penalty
+        - terminal_penalty
+    )

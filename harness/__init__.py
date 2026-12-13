@@ -1,1 +1,1 @@
-"""Shared evaluation tools for Robot Control Lab."""
+"""共用的控制器评测工具。"""

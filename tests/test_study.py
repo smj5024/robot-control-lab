@@ -1,3 +1,5 @@
+"""实验归档、完整性和正式评测准入条件测试。"""
+
 import hashlib
 import json
 import subprocess
@@ -11,10 +13,13 @@ from harness.study import Controller, run_study, verify
 
 
 def test_cli_round_trip_and_detect_edit(tmp_path):
+    """在 tmp_path (Path) 启动命令行复跑，核对摘要和改写检测，返回 None。"""
     run = tmp_path / "demo"
     for args in (["demo", "--out", str(run)], ["verify", str(run)]):
         subprocess.run([sys.executable, "-m", "harness", *args], check=True)
-    episodes = [json.loads(row) for row in (run / "episodes.jsonl").read_text().splitlines()]
+    episodes = [
+        json.loads(row) for row in (run / "episodes.jsonl").read_text().splitlines()
+    ]
     assert len(episodes) == 6
     assert {e["status"] for e in episodes} == {"success", "failure", "timeout"}
     assert verify(run) == demo(tmp_path / "repeat")
@@ -34,6 +39,7 @@ def test_cli_round_trip_and_detect_edit(tmp_path):
 
 
 def _design():
+    """返回一套包含两枚训练种子及传统基线的合成试验配置字典。"""
     return {
         "purpose": "comparison",
         "protocol": {
@@ -58,6 +64,7 @@ def _design():
 
 
 def test_comparison_gate(tmp_path):
+    """在 tmp_path (Path) 测试工况重叠、单种子和缺审查信息的拒绝路径，返回 None。"""
     settings = _design()
     summary = run_study(tmp_path / "ok", **settings)
     assert verify(tmp_path / "ok") == summary
@@ -75,7 +82,10 @@ def test_comparison_gate(tmp_path):
 
 
 def test_interrupted_run_is_incomplete(tmp_path):
+    """在 tmp_path (Path) 模拟中断，检查缺少完成记录时校验失败，返回 None。"""
+
     def broken_benchmark():
+        """模拟物理模型创建中断，直接抛出 RuntimeError。"""
         raise RuntimeError("fixture crash")
 
     settings = _design()
@@ -88,6 +98,7 @@ def test_interrupted_run_is_incomplete(tmp_path):
 
 
 def test_recorded_limit_is_rechecked_independently_of_hashes(tmp_path):
+    """在 tmp_path (Path) 核验即使重算摘要也能检测动作越界，返回 None。"""
     run = tmp_path / "run"
     demo(run)
     records = run / "episodes.jsonl"

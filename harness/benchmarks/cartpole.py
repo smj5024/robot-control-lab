@@ -1,4 +1,4 @@
-"""Nonlinear teaching cart-pole. Positive pole angle leans toward positive x."""
+"""非线性小车倒立摆。杆角从直立点量起，向右为正。"""
 
 from __future__ import annotations
 
@@ -29,9 +29,10 @@ State = tuple[float, float, float, float]
 
 
 def protocol_parameters(*, allow_disturbance: bool = False) -> dict[str, Any]:
-    """Return the physical constants and thresholds used by the cart-pole benchmark."""
+    """给定外扰开关 allow_disturbance (bool)，返回物理常量与验收阈值字典。"""
     disturbance_desc = (
-        "optional scalar horizontal cart force (N) superposed after ±10 N motor saturation"
+        "optional scalar horizontal cart force (N) "
+        "superposed after ±10 N motor saturation"
         if allow_disturbance
         else "none"
     )
@@ -57,7 +58,7 @@ def protocol_parameters(*, allow_disturbance: bool = False) -> dict[str, Any]:
 
 
 def linear_model() -> tuple[tuple[State, ...], State]:
-    """Continuous-time Jacobians A, B at upright rest, with force in newtons."""
+    """返回直立静止点连续模型的雅可比矩阵 A 与输入列 B 的元组，输入力单位为 N。"""
     determinant = TOTAL_MASS * PIVOT_INERTIA - FIRST_MOMENT**2
     cart_angle = -(FIRST_MOMENT**2) * GRAVITY / determinant
     pole_angle = TOTAL_MASS * FIRST_MOMENT * GRAVITY / determinant
@@ -72,6 +73,7 @@ def linear_model() -> tuple[tuple[State, ...], State]:
 
 
 def _motion(state: State, force: float) -> State:
+    """输入 state (四维状态元组) 和 force (float，N)，返回连续状态导数元组。"""
     _, velocity, angle, spin = state
     sine, cosine = sin(angle), cos(angle)
     coupling = FIRST_MOMENT * cosine
@@ -87,6 +89,7 @@ def _motion(state: State, force: float) -> State:
 
 
 def _offset(s: State, derivative: State, dt: float) -> State:
+    """将 s (状态元组) 沿 derivative (导数元组) 外推 dt (float，秒)，返回中间状态。"""
     return (
         s[0] + dt * derivative[0],
         s[1] + dt * derivative[1],
@@ -96,6 +99,7 @@ def _offset(s: State, derivative: State, dt: float) -> State:
 
 
 def _rk4(s: State, force: float) -> State:
+    """固定 force (float，N)，从 s (四维元组) 积分一个物理步，返回新状态元组。"""
     dt = PHYSICS_DT
     a = _motion(s, force)
     b = _motion(_offset(s, a, dt / 2), force)
@@ -105,18 +109,16 @@ def _rk4(s: State, force: float) -> State:
 
 
 def is_in_stable_band(state: State) -> bool:
-    """Return whether a 4D SI state lies inside the upright stability band."""
-    return all(abs(value) <= limit for value, limit in zip(state, STABLE_LIMITS, strict=True))
+    """输入 state (SI 制四维元组)，返回各项是否同时在直立稳定带内的 bool。"""
+    return all(
+        abs(value) <= limit for value, limit in zip(state, STABLE_LIMITS, strict=True)
+    )
 
 
 class CartPole:
-    """Four SI observations; angle zero is upright. Evaluation starts with reset().
-
-    When ``allow_disturbance`` is False (the default), external disturbance inputs are
-    rejected so the legacy teaching baseline remains strictly unchanged. When True,
-    ``advance()`` accepts either ``()`` or a 1-tuple ``(disturbance_force_n,)`` in
-    newtons (positive right), superposed after motor saturation while ``control_effort``
-    integrates motor force only.
+    """小车倒立摆。dt 为控制周期，action_limits 为推力范围，observation_fields
+    指定位置、车速、杆角和角速度的顺序。首次运行需先 reset。
+    默认教学模式拒绝外扰。启用外扰时在电机限幅后叠加外力，用力指标只计算电机力。
     """
 
     dt = 1 / CONTROL_HZ
@@ -124,9 +126,11 @@ class CartPole:
     observation_fields = FIELDS
 
     def __init__(self, *, allow_disturbance: bool = False) -> None:
+        """用 allow_disturbance (bool) 选定是否允许额外水平力，返回 None。"""
         self._allow_disturbance = bool(allow_disturbance)
 
     def reset(self, initial_state: tuple[float, ...]) -> None:
+        """从 initial_state (四维元组) 重置状态与计分，返回 None。"""
         if len(initial_state) != 4 or not all(map(isfinite, initial_state)):
             raise ValueError(
                 "initial_state requires four finite SI values (x, v, theta, omega)"
@@ -143,6 +147,7 @@ class CartPole:
         self._recovery_time: float | None = None
 
     def observe(self, noise: tuple[float, ...]) -> dict[str, float]:
+        """给真值叠加 noise (空元组或四维 SI 误差元组)，返回观测字典。"""
         if not noise:
             return dict(zip(FIELDS, self._state, strict=True))
         if len(noise) != 4 or not all(map(isfinite, noise)):
@@ -150,6 +155,7 @@ class CartPole:
         return {field: self._state[i] + noise[i] for i, field in enumerate(FIELDS)}
 
     def snapshot(self) -> dict[str, float]:
+        """返回状态真值、物理步数、时刻、稳定时长、角度平方和与用力积分字典。"""
         return {
             **self.observe(()),
             "physics_steps": self._steps,
@@ -160,9 +166,14 @@ class CartPole:
         }
 
     def advance(self, applied_action: float, disturbance: tuple[float, ...]) -> None:
+        """用 applied_action (float，限幅后电机力) 和 disturbance (空元组或单个外力)
+        推进到下一控制拍或首个终止物理步。两种力单位均为 N，向右为正，返回 None。
+        """
         if not self._allow_disturbance:
             if disturbance:
-                raise ValueError("this development benchmark has no external disturbance")
+                raise ValueError(
+                    "this development benchmark has no external disturbance"
+                )
             disturbance_force = 0.0
         else:
             if not disturbance:
@@ -211,6 +222,7 @@ class CartPole:
                 break
 
     def outcome(self) -> tuple[Literal["success", "failure"], str] | None:
+        """返回成功或越界状态与原因的元组，尚未判定则返回 None，由运行器处理超时。"""
         if abs(self._state[0]) > TRACK_LIMIT:
             return "failure", "cart_out_of_bounds"
         if abs(self._state[2]) > ANGLE_LIMIT:
@@ -226,16 +238,21 @@ class CartPole:
         initial: Mapping[str, float],
         trace: Sequence[Mapping[str, Any]],
     ) -> dict[str, float | None]:
-        """Use all completed physics samples, including the first sample outside a limit."""
+        """接收 status、reason (str)、initial (初态映射)、trace (逐拍记录序列)。
+        返回按全部执行物理步计算的指标字典，包含首次越界步。
+        """
         return {
-            "tracking_error": sqrt(self._angle_sq_sum / self._steps) if self._steps else None,
+            "tracking_error": sqrt(self._angle_sq_sum / self._steps)
+            if self._steps
+            else None,
             "control_effort": self._force_sq_integral,
             "recovery_time": self._recovery_time,
         }
 
 
 class DisturbedCartPole(CartPole):
-    """Cart-pole benchmark configured to accept external horizontal cart impulses."""
+    """允许外部水平脉冲的倒立摆，沿用父类的时钟、限幅与观测顺序。"""
 
     def __init__(self) -> None:
+        """打开额外水平力通道，返回 None。"""
         super().__init__(allow_disturbance=True)

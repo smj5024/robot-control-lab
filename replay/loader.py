@@ -18,7 +18,9 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-DEFAULT_RELATIVE_EPISODES = Path("runs") / "cartpole-pid-lqr-20261129" / "episodes.jsonl"
+DEFAULT_RELATIVE_EPISODES = (
+    Path("runs") / "cartpole-pid-lqr-20261129" / "episodes.jsonl"
+)
 
 _REQUIRED_EPISODE_FIELDS = (
     "scenario",
@@ -34,6 +36,7 @@ _ANGLE_PATTERN = re.compile(r"tilt-(\d+(?:\.\d+)?)deg", re.IGNORECASE)
 
 
 def _as_finite_float(value: Any, *, field_name: str, line_no: int) -> float:
+    """按行号和字段名检查实数输入，返回有限 float。"""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ValueError(f"Line {line_no}: '{field_name}' must be a number.")
     result = float(value)
@@ -49,6 +52,7 @@ def _validate_state_mapping(
     line_no: int,
     require_time: bool,
 ) -> dict[str, float]:
+    """按字段名和行号核验状态映射，返回含物理时刻的状态字典。"""
     if not isinstance(state, Mapping):
         raise ValueError(f"Line {line_no}: '{field_name}' must be a JSON object.")
     parsed: dict[str, float] = {}
@@ -70,12 +74,7 @@ def _validate_state_mapping(
 
 
 def parse_episodes_jsonl(text: str) -> list[dict[str, Any]]:
-    """Parse and validate JSONL episode records without altering recorded trajectories.
-
-    Raises:
-        ValueError: If the text contains no records, invalid JSON, or missing
-            required trajectory fields.
-    """
+    """解析 JSONL 字符串并校验每一拍，返回保留原始行的回合字典列表。"""
     episodes: list[dict[str, Any]] = []
     for line_no, raw_line in enumerate(text.splitlines(), start=1):
         stripped = raw_line.strip()
@@ -94,9 +93,16 @@ def parse_episodes_jsonl(text: str) -> list[dict[str, Any]]:
             raise ValueError(f"Line {line_no}: 'scenario' must be a non-empty string.")
         if isinstance(record["seed"], bool) or not isinstance(record["seed"], int):
             raise ValueError(f"Line {line_no}: 'seed' must be an integer.")
-        if not isinstance(record["controller_id"], str) or not record["controller_id"].strip():
-            raise ValueError(f"Line {line_no}: 'controller_id' must be a non-empty string.")
-        if not isinstance(record["status"], str) or not isinstance(record["reason"], str):
+        if (
+            not isinstance(record["controller_id"], str)
+            or not record["controller_id"].strip()
+        ):
+            raise ValueError(
+                f"Line {line_no}: 'controller_id' must be a non-empty string."
+            )
+        if not isinstance(record["status"], str) or not isinstance(
+            record["reason"], str
+        ):
             raise ValueError(f"Line {line_no}: 'status' and 'reason' must be strings.")
 
         initial = _validate_state_mapping(
@@ -117,6 +123,16 @@ def parse_episodes_jsonl(text: str) -> list[dict[str, Any]]:
                 raise ValueError(
                     f"Line {line_no}: 'trace[{idx}]' requires requested_action and applied_action."
                 )
+            if (
+                record["status"] == "failure"
+                and idx == len(trace) - 1
+                and step["requested_action"] is None
+                and step["applied_action"] is None
+                and "state_after" in step
+                and step["state_after"] is None
+            ):
+                # 策略报错的最后一拍没有执行，原始记录仍保留该行。
+                continue
             _as_finite_float(
                 step["requested_action"],
                 field_name=f"trace[{idx}].requested_action",
@@ -148,6 +164,7 @@ def parse_episodes_jsonl(text: str) -> list[dict[str, Any]]:
 
 
 def _scenario_sort_key(scenario: str, seed: int) -> tuple[int, float, str, int]:
+    """给定工况名和整数种子，返回按倾角、名称和种子排序的元组。"""
     match = _ANGLE_PATTERN.search(scenario)
     if match:
         return (0, float(match.group(1)), scenario, seed)
@@ -155,11 +172,14 @@ def _scenario_sort_key(scenario: str, seed: int) -> tuple[int, float, str, int]:
 
 
 def _summarize_episode(episode: Mapping[str, Any]) -> dict[str, Any]:
+    """输入回合映射，返回实际执行时长、限幅次数和有效末帧摘要。"""
     initial = episode["initial_state"]
-    trace = episode["trace"]
+    trace = [step for step in episode["trace"] if step["state_after"] is not None]
     last_state = trace[-1]["state_after"] if trace else initial
     saturated_steps = sum(
-        1 for step in trace if abs(step["requested_action"] - step["applied_action"]) > 1e-12
+        1
+        for step in trace
+        if abs(step["requested_action"] - step["applied_action"]) > 1e-12
     )
     return {
         "controller_id": str(episode["controller_id"]),
@@ -176,11 +196,7 @@ def _summarize_episode(episode: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def pair_episodes(episodes: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """Group validated episodes by ``(scenario, seed)`` and index by ``controller_id``.
-
-    Raises:
-        ValueError: If duplicate ``(scenario, seed, controller_id)`` records exist.
-    """
+    """按工况和种子整理回合序列，返回每组可比较的控制器及统计信息。"""
     grouped: dict[tuple[str, int], dict[str, Mapping[str, Any]]] = {}
     for episode in episodes:
         key = (str(episode["scenario"]), int(episode["seed"]))
@@ -197,8 +213,12 @@ def pair_episodes(episodes: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]
         grouped, key=lambda item: _scenario_sort_key(item[0], item[1])
     ):
         controllers = grouped[(scenario, seed)]
-        summaries = {cid: _summarize_episode(ep) for cid, ep in sorted(controllers.items())}
-        duration_s = max((item["end_time_s"] for item in summaries.values()), default=0.0)
+        summaries = {
+            cid: _summarize_episode(ep) for cid, ep in sorted(controllers.items())
+        }
+        duration_s = max(
+            (item["end_time_s"] for item in summaries.values()), default=0.0
+        )
         pairs.append(
             {
                 "scenario": scenario,
@@ -211,7 +231,7 @@ def pair_episodes(episodes: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]
 
 
 def _find_git_main_repo_root(start: Path) -> Path | None:
-    """Resolve the main repository root when ``start`` is inside a linked git worktree."""
+    """从起点路径查找主工作树，返回所在目录或 None。"""
     for candidate in (start, *start.parents):
         dot_git = candidate / ".git"
         if dot_git.is_dir():
@@ -242,7 +262,7 @@ def _find_git_main_repo_root(start: Path) -> Path | None:
 
 
 def resolve_default_episodes_path(search_root: Path | None = None) -> Path | None:
-    """Locate the default PID/LQR episodes JSONL in the current tree or main git worktree."""
+    """从可选目录定位默认轨迹，找不到时返回 None。"""
     roots: list[Path] = []
     if search_root is not None:
         roots.append(search_root.resolve())
@@ -265,13 +285,7 @@ def resolve_default_episodes_path(search_root: Path | None = None) -> Path | Non
 
 
 def sample_episode_at_time(episode: Mapping[str, Any], t: float) -> dict[str, Any]:
-    """Sample a validated episode at time ``t`` using the same contract as ``parser.js``.
-
-    - ``t <= t_0`` returns exact ``initial_state`` without an active interval.
-    - ``t >= t_end`` freezes on the exact final recorded frame without extrapolation.
-    - Inside ``(t_{k-1}, t_k]``, state blends linearly between recorded frames without
-      recomputing dynamics while action holds the interval's recorded value.
-    """
+    """按物理时刻 t（秒）采样回合，返回状态插值和该区间保持的推力。"""
     init = episode["initial_state"]
     frames: list[dict[str, Any]] = [
         {
@@ -321,9 +335,12 @@ def sample_episode_at_time(episode: Mapping[str, Any], t: float) -> dict[str, An
     if abs(t - curr_f["time_s"]) <= eps or curr_f["time_s"] <= prev_f["time_s"]:
         return {**curr_f, "ended": lo == len(frames) - 1, "interpolated": False}
 
-    alpha = max(0.0, min(1.0, (t - prev_f["time_s"]) / (curr_f["time_s"] - prev_f["time_s"])))
+    alpha = max(
+        0.0, min(1.0, (t - prev_f["time_s"]) / (curr_f["time_s"] - prev_f["time_s"]))
+    )
 
     def _lerp(a: float, b: float) -> float:
+        """对相邻帧的浮点量 a、b 作线性插值，返回当前值。"""
         return a if a == b else a + (b - a) * alpha
 
     return {
@@ -343,7 +360,7 @@ def sample_episode_at_time(episode: Mapping[str, Any], t: float) -> dict[str, An
 def compute_overlap_diagnostics(
     ep_a: Mapping[str, Any], ep_b: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """Compute timestamp-aligned max pose deltas over the shared observed window."""
+    """输入两个回合映射，仅在共同时间段计算差值，返回诊断字典。"""
     eps = 1e-9
     times_a = [float(ep_a["initial_state"].get("time_s", 0.0))] + [
         float(s["state_after"]["time_s"])
@@ -368,7 +385,9 @@ def compute_overlap_diagnostics(
         sa = sample_episode_at_time(ep_a, t)
         sb = sample_episode_at_time(ep_b, t)
         max_dx = max(max_dx, abs(sa["x"] - sb["x"]))
-        max_dtheta_deg = max(max_dtheta_deg, abs(math.degrees(sa["theta"] - sb["theta"])))
+        max_dtheta_deg = max(
+            max_dtheta_deg, abs(math.degrees(sa["theta"] - sb["theta"]))
+        )
 
     return {
         "overlap_end_s": overlap_end_s,
@@ -380,7 +399,7 @@ def compute_overlap_diagnostics(
 
 
 def load_episodes_text(path: Path) -> str:
-    """Read and validate a local JSONL episodes file and return its raw UTF-8 text."""
+    """读取并校验 path 指向的轨迹文件，返回原始 UTF-8 文本。"""
     text = path.read_text(encoding="utf-8")
     parse_episodes_jsonl(text)
     return text

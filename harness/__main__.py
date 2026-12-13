@@ -1,4 +1,4 @@
-"""Local command-line entry point for exercising and checking the harness."""
+"""在本地运行、复核和汇总评测。"""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from .study import verify
 
 
 def main() -> int:
+    """读取命令行参数，运行相应实验或检查记录，返回整数退出码。"""
     parser = argparse.ArgumentParser(description="Robot Control Lab evaluation harness")
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("demo", help="run the deterministic smoke fixture")
@@ -29,7 +30,9 @@ def main() -> int:
         "cartpole-comparison",
         help="run the frozen 24-case formal comparison across LQR, PID, and RL seeds",
     )
-    comparison.add_argument("--out", type=Path, required=True, help="a new run directory")
+    comparison.add_argument(
+        "--out", type=Path, required=True, help="a new run directory"
+    )
     comparison.add_argument(
         "--weights-dir",
         type=Path,
@@ -41,7 +44,8 @@ def main() -> int:
         type=int,
         nargs="+",
         default=[11, 22, 33],
-        help="RL training seeds to include in the formal comparison (default: 11 22 33)",
+        help="RL training seeds to include in the "
+        "formal comparison (default: 11 22 33)",
     )
     check = commands.add_parser(
         "verify", help="verify a completed run and recompute its summary"
@@ -56,7 +60,9 @@ def main() -> int:
             compare_pid = args.command == "cartpole-pid-lqr"
             summary = run_cartpole_lqr(args.out, compare_pid=compare_pid)
             for row in summary["by_controller"]:
-                outcome = next(name for name, count in row["status_counts"].items() if count)
+                outcome = next(
+                    name for name, count in row["status_counts"].items() if count
+                )
                 label = (
                     f"{row['scenario']} {row['controller_id']}"
                     if compare_pid
@@ -75,7 +81,8 @@ def main() -> int:
                 counts = row["status_counts"]
                 print(
                     f"{row['scenario']} {row['controller_id']}: "
-                    f"stability={rate:.3f} (S={counts['success']} T={counts['timeout']} F={counts['failure']})"
+                    f"stability={rate:.3f} (S={counts['success']} "
+                    f"T={counts['timeout']} F={counts['failure']})"
                 )
             print(f"Cart-pole formal comparison run: {args.out}")
         else:

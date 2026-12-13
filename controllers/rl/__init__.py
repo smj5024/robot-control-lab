@@ -1,7 +1,4 @@
-"""Reward-driven RL controllers (PPO-Clip MLP) for upright cart-pole balance.
-
-Importing this package starts no training and writes no files.
-"""
+"""直立倒立摆的奖励驱动 PPO 控制器。导入时不启动训练或写入文件。"""
 
 from __future__ import annotations
 
