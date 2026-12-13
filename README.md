@@ -63,6 +63,20 @@ python -m robot_control_lab.tuning --restore runs/tune.json --out runs/original.
 [中文调参实例](docs/tuning.md)包含平稳和精度的取舍。
 复训时另装 train 扩展，按[训练与断点说明](docs/training-v2.md)操作。
 
+## 多形态仿真原型
+
+安装 simulation 扩展后，自建差速车可直接运行。下面的命令收集 MuJoCo
+轨迹，训练轮式预测模型，选择反馈增益，再回到物理仿真验证四条留出路线。
+
+```shell
+python -m pip install ".[simulation]"
+python -m robot_control_lab.world_model --out runs/my-world.json
+```
+
+[多形态试验](docs/mujoco-lab.md)覆盖轮式跟拍、四旋翼、四足和双足，
+包含开源模型版本、许可证与下载步骤。[轮式预测试验](docs/world-model.md)
+给出多步误差、用过的样本和物理复验结果。全部属于仿真原型。
+
 ## 倒立摆旧版与教学演示
 
 以下入口保留旧版四组教学工况、120 个历史回合和回放脚本。

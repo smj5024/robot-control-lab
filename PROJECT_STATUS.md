@@ -27,3 +27,21 @@
 小 Z 指 ChatGPT 私聊中的 Dot。已验证桌面会话收发，手机送达未确认。
 额度阈值按账号、重置窗口和百分比去重，需要手动启动的会话提供最新读数。
 不在仓库保存私人会话，不启用登录自启动，不开启按量补充额度。
+
+## 第二阶段原型
+
+在第一阶段候选提交 565835d 上增加两个独立模块。物理验证为 62f7bec，
+轮式预测实验与该模块共用自建底盘。控制器版本由 Git 追踪，保留集见
+docs/world-model.md。正式验收前仍须扩充地形、时长与随机种子。
+本机的外部模型资源位于 runs/mujoco-sources-v1，供复验使用。
+在 PowerShell 设置下列环境变量，避免跳过依赖真实模型的测试。
+
+```powershell
+$env:RCL_MUJOCO_MODELS = (Resolve-Path runs/mujoco-sources-v1).Path
+python -m pytest -q
+python -m harness.governance check
+python -m robot_control_lab.world_model --out runs/next-world.json
+```
+
+Windows 上已完成轮式预测、选参和独立物理复验。DreamerRover 只验证了接口。
+使用上游 DreamerV3 需要另行准备隔离环境，未启用 WSL 或云端计费。
