@@ -1,0 +1,402 @@
+{
+  "version": "tune-v1",
+  "status": "complete",
+  "task": "rover",
+  "method": "pose",
+  "request": "跟拍时平稳一些，不要突然加速",
+  "intent": {
+    "goal": "smooth",
+    "parameter": "",
+    "value": 1.0,
+    "relative": true
+  },
+  "split": "dev",
+  "hypothesis": "减弱反馈或加长前视距离，检验加速度变化和转向是否更平顺。",
+  "highest_rmse_group": "parameters",
+  "criteria": {
+    "rmse_limit": 1.05,
+    "require_success": 24,
+    "max_failures": 0
+  },
+  "cases_sha256": "a40fe1bc64c05a98051f84a0f8f685b96846b26d9cf8b1c0b1a88e7cfbf256bc",
+  "seeds": [
+    21000,
+    21001,
+    21002,
+    21003,
+    21004,
+    21005,
+    21100,
+    21101,
+    21102,
+    21103,
+    21104,
+    21105,
+    21200,
+    21201,
+    21202,
+    21203,
+    21204,
+    21205,
+    21300,
+    21301,
+    21302,
+    21303,
+    21304,
+    21305
+  ],
+  "budget": {
+    "rounds": 3,
+    "per_round": 3
+  },
+  "baseline": {
+    "params": {
+      "k_position": 2.0,
+      "k_lateral": 15.0,
+      "k_heading": 3.0
+    },
+    "metrics": {
+      "rmse_by_group": {
+        "disturbance": 0.03693802289488295,
+        "noise": 0.036958636575467364,
+        "nominal": 0.03687583258230242,
+        "parameters": 0.0440793894881758
+      },
+      "success": 24,
+      "out_of_bounds": [],
+      "timeout": [],
+      "rmse": 0.038836767241844004,
+      "jerk_rms": 8.342078453040696,
+      "turn_rms": 1.3855712093872607,
+      "effort": 948.2864833849407,
+      "overshoot": 0.020223666715042415,
+      "settle_s": 0.46666666666666673,
+      "pulse_rmse": 0.03693802289488295
+    }
+  },
+  "selected": {
+    "params": {
+      "k_position": 2.0,
+      "k_lateral": 13.248,
+      "k_heading": 2.55
+    },
+    "metrics": {
+      "rmse_by_group": {
+        "disturbance": 0.03798702889478401,
+        "noise": 0.03815368888301713,
+        "nominal": 0.038136608226662184,
+        "parameters": 0.045083147793480674
+      },
+      "success": 24,
+      "out_of_bounds": [],
+      "timeout": [],
+      "rmse": 0.03995500419734041,
+      "jerk_rms": 8.339938909977597,
+      "turn_rms": 1.236156643997852,
+      "effort": 948.5570244976061,
+      "overshoot": 0.020228268194201576,
+      "settle_s": 0.4729166666666667,
+      "pulse_rmse": 0.03798702889478401
+    }
+  },
+  "attempts": [
+    {
+      "round": 1,
+      "params": {
+        "k_position": 1.7,
+        "k_lateral": 15.0,
+        "k_heading": 3.0
+      },
+      "changes": {
+        "k_position": [
+          2.0,
+          1.7
+        ]
+      },
+      "metrics": {
+        "rmse_by_group": {
+          "disturbance": 0.03736763891285758,
+          "noise": 0.037370252211173134,
+          "nominal": 0.03732267501490155,
+          "parameters": 0.046734725544392446
+        },
+        "success": 24,
+        "out_of_bounds": [],
+        "timeout": [],
+        "rmse": 0.03990611742022156,
+        "jerk_rms": 8.064966488979486,
+        "turn_rms": 1.386242419356429,
+        "effort": 949.2185876119808,
+        "overshoot": 0.021211867338042017,
+        "settle_s": 0.46666666666666673,
+        "pulse_rmse": 0.03736763891285758
+      },
+      "reason": "加速度变化率或转向角加速度上升"
+    },
+    {
+      "round": 1,
+      "params": {
+        "k_position": 2.0,
+        "k_lateral": 12.75,
+        "k_heading": 3.0
+      },
+      "changes": {
+        "k_lateral": [
+          15.0,
+          12.75
+        ]
+      },
+      "metrics": {
+        "rmse_by_group": {
+          "disturbance": 0.03913969326680303,
+          "noise": 0.038934579300852847,
+          "nominal": 0.03887454497954978,
+          "parameters": 0.04586049617638477
+        },
+        "success": 24,
+        "out_of_bounds": [],
+        "timeout": [],
+        "rmse": 0.040811249709072454,
+        "jerk_rms": 8.344160492046308,
+        "turn_rms": 1.3121256641307093,
+        "effort": 946.4256590744517,
+        "overshoot": 0.021156564704648915,
+        "settle_s": 0.46666666666666673,
+        "pulse_rmse": 0.03913969326680303
+      },
+      "reason": "跟踪误差相对原配置增加超过 5%"
+    },
+    {
+      "round": 1,
+      "params": {
+        "k_position": 2.0,
+        "k_lateral": 15.0,
+        "k_heading": 2.55
+      },
+      "changes": {
+        "k_heading": [
+          3.0,
+          2.55
+        ]
+      },
+      "metrics": {
+        "rmse_by_group": {
+          "disturbance": 0.036535299833463285,
+          "noise": 0.03678390321562833,
+          "nominal": 0.03672967166733292,
+          "parameters": 0.04381556898541532
+        },
+        "success": 24,
+        "out_of_bounds": [],
+        "timeout": [],
+        "rmse": 0.03859001339726232,
+        "jerk_rms": 8.338414610673519,
+        "turn_rms": 1.2995665209906007,
+        "effort": 950.148949502034,
+        "overshoot": 0.019556833905448937,
+        "settle_s": 0.4729166666666667,
+        "pulse_rmse": 0.036535299833463285
+      },
+      "picked": true
+    },
+    {
+      "round": 2,
+      "params": {
+        "k_position": 1.84,
+        "k_lateral": 15.0,
+        "k_heading": 2.55
+      },
+      "changes": {
+        "k_position": [
+          2.0,
+          1.84
+        ]
+      },
+      "metrics": {
+        "rmse_by_group": {
+          "disturbance": 0.036746363215491545,
+          "noise": 0.0369871395018814,
+          "nominal": 0.036950513140038485,
+          "parameters": 0.045100623264045125
+        },
+        "success": 24,
+        "out_of_bounds": [],
+        "timeout": [],
+        "rmse": 0.03910802455447587,
+        "jerk_rms": 8.185148258835646,
+        "turn_rms": 1.2999510920493442,
+        "effort": 950.5737751960709,
+        "overshoot": 0.02003611166571082,
+        "settle_s": 0.4729166666666667,
+        "pulse_rmse": 0.036746363215491545
+      },
+      "reason": "同轮有更好的候选"
+    },
+    {
+      "round": 2,
+      "params": {
+        "k_position": 2.0,
+        "k_lateral": 13.8,
+        "k_heading": 2.55
+      },
+      "changes": {
+        "k_lateral": [
+          15.0,
+          13.8
+        ]
+      },
+      "metrics": {
+        "rmse_by_group": {
+          "disturbance": 0.03748988312876421,
+          "noise": 0.03769037643003073,
+          "nominal": 0.03766272360505054,
+          "parameters": 0.04465645128439206
+        },
+        "success": 24,
+        "out_of_bounds": [],
+        "timeout": [],
+        "rmse": 0.039492832270905595,
+        "jerk_rms": 8.339378270290963,
+        "turn_rms": 1.2552679153736161,
+        "effort": 949.0413625942762,
+        "overshoot": 0.019978410931423784,
+        "settle_s": 0.4729166666666667,
+        "pulse_rmse": 0.03748988312876421
+      },
+      "picked": true
+    },
+    {
+      "round": 2,
+      "params": {
+        "k_position": 2.0,
+        "k_lateral": 15.0,
+        "k_heading": 2.346
+      },
+      "changes": {
+        "k_heading": [
+          2.55,
+          2.346
+        ]
+      },
+      "metrics": {
+        "rmse_by_group": {
+          "disturbance": 0.03654885410861701,
+          "noise": 0.03688676188073556,
+          "nominal": 0.03684246249553564,
+          "parameters": 0.04383377631681532
+        },
+        "success": 24,
+        "out_of_bounds": [],
+        "timeout": [],
+        "rmse": 0.03864977014041159,
+        "jerk_rms": 8.336194264423925,
+        "turn_rms": 1.2651479891293498,
+        "effort": 951.2745194557245,
+        "overshoot": 0.01927098271075039,
+        "settle_s": 0.4729166666666667,
+        "pulse_rmse": 0.03654885410861701
+      },
+      "reason": "目标指标没有改善"
+    },
+    {
+      "round": 3,
+      "params": {
+        "k_position": 1.92,
+        "k_lateral": 13.8,
+        "k_heading": 2.55
+      },
+      "changes": {
+        "k_position": [
+          2.0,
+          1.92
+        ]
+      },
+      "metrics": {
+        "rmse_by_group": {
+          "disturbance": 0.03759013674405842,
+          "noise": 0.03778663074496558,
+          "nominal": 0.03776747570821602,
+          "parameters": 0.04526436378697573
+        },
+        "success": 24,
+        "out_of_bounds": [],
+        "timeout": [],
+        "rmse": 0.03973692455985917,
+        "jerk_rms": 8.2613653082837,
+        "turn_rms": 1.2554505796013888,
+        "effort": 949.2533113550875,
+        "overshoot": 0.020192561905995273,
+        "settle_s": 0.4729166666666667,
+        "pulse_rmse": 0.03759013674405842
+      },
+      "reason": "同轮有更好的候选"
+    },
+    {
+      "round": 3,
+      "params": {
+        "k_position": 2.0,
+        "k_lateral": 13.248,
+        "k_heading": 2.55
+      },
+      "changes": {
+        "k_lateral": [
+          13.8,
+          13.248
+        ]
+      },
+      "metrics": {
+        "rmse_by_group": {
+          "disturbance": 0.03798702889478401,
+          "noise": 0.03815368888301713,
+          "nominal": 0.038136608226662184,
+          "parameters": 0.045083147793480674
+        },
+        "success": 24,
+        "out_of_bounds": [],
+        "timeout": [],
+        "rmse": 0.03995500419734041,
+        "jerk_rms": 8.339938909977597,
+        "turn_rms": 1.236156643997852,
+        "effort": 948.5570244976061,
+        "overshoot": 0.020228268194201576,
+        "settle_s": 0.4729166666666667,
+        "pulse_rmse": 0.03798702889478401
+      },
+      "picked": true
+    },
+    {
+      "round": 3,
+      "params": {
+        "k_position": 2.0,
+        "k_lateral": 13.8,
+        "k_heading": 2.448
+      },
+      "changes": {
+        "k_heading": [
+          2.55,
+          2.448
+        ]
+      },
+      "metrics": {
+        "rmse_by_group": {
+          "disturbance": 0.03744160276907982,
+          "noise": 0.037707637967719344,
+          "nominal": 0.03768816115529602,
+          "parameters": 0.04464254467062888
+        },
+        "success": 24,
+        "out_of_bounds": [],
+        "timeout": [],
+        "rmse": 0.03948763687839149,
+        "jerk_rms": 8.338302738210983,
+        "turn_rms": 1.2367474263794638,
+        "effort": 949.5415795467267,
+        "overshoot": 0.01982428112090462,
+        "settle_s": 0.4729166666666667,
+        "pulse_rmse": 0.03744160276907982
+      },
+      "reason": "目标指标没有改善"
+    }
+  ],
+  "sha256": "b6ec37004fbd6d0c9388abd4b6214852556db02831c4ab93bc3ae013a281ebfd"
+}
