@@ -8,6 +8,7 @@ import json
 import re
 import sqlite3
 import subprocess
+from hashlib import sha256
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -109,6 +110,35 @@ def git(*args: str) -> str:
     ).strip()
 
 
+def check_frozen(root: Path) -> None:
+    """核对 root 仓库的实验代码和权重，统一换行后检查每份 SHA-256。"""
+    ledger = root / "docs/decisions/weights-v2.2.json"
+    files = json.loads(ledger.read_text(encoding="utf8"))["sha256_utf8_lf"]
+    expected = {
+        f"robot_control_lab/weights/{task}-{method}-{seed}.json"
+        for task in ("motor", "rover", "rotor", "cartpole")
+        for method in ("ppo", "sac")
+        for seed in (11, 22, 33)
+    }
+    expected.update(
+        {
+            "robot_control_lab/cases.py",
+            "robot_control_lab/study.py",
+            "robot_control_lab/metrics.py",
+            "docs/decisions/lab-v2.2.json",
+        }
+    )
+    if not expected.issubset(files):
+        raise ValueError("正式评测文件登记不完整")
+    for name, expected_hash in files.items():
+        path = (root / name).resolve()
+        if not path.is_relative_to(root.resolve()):
+            raise ValueError("只核对本仓库文件")
+        payload = path.read_text(encoding="utf8").encode("utf8")
+        if sha256(payload).hexdigest() != expected_hash:
+            raise ValueError(f"冻结文件有变化，需复核并更新实验登记：{name}")
+
+
 def main() -> None:
     """检查登记信息或显示实际分支与接手步骤，异常时以非零状态退出。"""
     cli = argparse.ArgumentParser()
@@ -138,6 +168,7 @@ def main() -> None:
                 git("rev-parse", "--verify", task[key] + "^{commit}")
             print(json.dumps(task, ensure_ascii=False, indent=2))
     if args.mode == "check":
+        check_frozen(ROOT)
         issues = []
         for name in git("ls-files", "*.py").splitlines():
             issues.extend(check_docs(ROOT / name))

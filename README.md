@@ -1,8 +1,74 @@
-# Robot Control Lab
+# 灵伴运动控制实验室
 
-**同一台仿真小车、同一批初态和外部输入，PID、LQR 与独立训练的强化学习策略分别能做到什么？** 首个基准是小车倒立摆的直立平衡。运行器统一限幅、推进动力学、判断终止并计算指标。所有失败与超时都保留。
+这里比较四种机器人的运动控制方法。想验证一个控制思路，可以先用经典控制建立
+基线，再在相同的初态和外界输入下比较学习策略。每个回合都保存真实状态、
+观测、目标和执行器动作，包含失败和超时。当前成果来自数学模型和物理仿真。
 
-## 从哪里开始
+## 先跑一个实验
+
+Python 3.10 起可用。核心包不需要第三方库。矩阵算法和完整对照用 linear 扩展。
+在本仓库根目录安装，命令的输出目录要使用新名字。
+
+```shell
+python -m pip install ".[linear]"
+python -m robot_control_lab demo --task rover --out runs/my-rover
+python -m robot_control_lab verify runs/my-rover
+```
+
+用浏览器打开[双策略回放](docs/trace-v2.html)，选择输出目录中的
+`episodes.jsonl`。暂停后拖动时间滑块，查看同一时刻两条轨迹的位置和动作。
+提前终止的一侧保持在自己的末帧。网页只读取本地文件。
+
+| 任务名 | 控制目标和动作 | 经典基线 |
+| --- | --- | --- |
+| motor | 转速跟踪，电枢电压 | PI、LQI |
+| rover | 移动目标跟拍，左右轮角速度 | 纯追踪、位姿反馈 |
+| rotor | 平面悬停和移动，左右旋翼推力 | 串级 PID、LQR |
+| cartpole | 摆杆直立、小车回中，水平推力 | 串级 PID、LQR |
+
+每个任务另有 PPO、SAC 各三个训练种子。统一按四组工况进行比较。
+阅读[模型和物理量](docs/model-design.md)可核对坐标正方向、稳定范围和偏差。
+[倒立摆噪声复盘](docs/results/noise-study.md)解释了杆竖直时小车为何还会超时。
+
+## 从其他项目调用
+
+安装 wheel 后，在自己的程序里创建控制器。每个回合开始先重置。
+下面的控制器每 10 毫秒接收一次电机转速和电流，返回电压请求。
+执行器按实际量程限幅，控制器内部同时防止积分继续累积。
+
+```python
+from robot_control_lab.models import make_controller
+
+controller = make_controller("motor", "pi", {"kp": 0.36, "ki": 3.0})
+controller.reset()
+(voltage,) = controller.act((25.0, 0.8), (30.0,))
+```
+
+也可直接导入 PID、LQR、LQI、卡尔曼滤波等组件。所有向量以元组传递，
+按模型声明的 states、targets、actions 依次排列，量纲与限幅见每个 Channel。
+同一对象各通道使用该模型的 dt，单位为秒。模拟器先测量，再估计、控制、限幅和
+延迟，最后叠加外扰并推进。卡尔曼预测使用上一次实际施加的动作。
+
+## 训练和试验
+
+```shell
+python -m robot_control_lab compare --out runs/my-benchmark
+python -m robot_control_lab verify runs/my-benchmark
+python -m robot_control_lab.tuning --task rover --method pose --request "跟拍平稳一些" --out runs/tune.json
+python -m robot_control_lab.tuning --restore runs/tune.json --out runs/original.json
+```
+
+正式对照使用冻结策略，验收时核对 768 条记录。调参只在开发集尝试，
+最多三轮、每轮三个候选。默认参数需要单独审核才能更改。
+[中文调参实例](docs/tuning.md)包含平稳和精度的取舍。
+复训时另装 train 扩展，按[训练与断点说明](docs/training-v2.md)操作。
+
+## 倒立摆旧版与教学演示
+
+以下入口保留旧版四组教学工况、120 个历史回合和回放脚本。
+历史教学 PPO 与新版使用不同的奖励、观测和预算，结果分开报告。
+
+### 常用入口
 
 | 想做什么 | 入口 |
 | --- | --- |
@@ -17,11 +83,11 @@
 | 重跑评测、审计和训练 | [复现步骤](docs/reproduce.md) |
 | 看 Codex 和 Antigravity 如何对齐、返工与验收 | [协作记录](docs/collaboration/README.md) |
 
-## 教学基准
+### 教学基准
 
 从静止的 5°、15°、30°、45° 右倾出发，PID 与 LQR 都在前两组成功，30° 超时，45° 在 0.729333 秒同时越界。45° 时两者的请求力不同，连续 11 拍施加的力都被限在 +10 N，于是产生了同一条实际轨迹。这套基准用于检查历史实现和动画的兼容性。
 
-## 正式对照
+### 历史正式对照
 
 四类工况分别考察小角度、较大倾角、近直立观测噪声与外力脉冲。每类 6 个配对样本，两个传统控制器与 3 个 PPO 冻结快照各自独立运行；完整批次共 120 个回合。发布前还会独立复算记录并核对模型来源，详见[正式对照结果](docs/results/benchmark-v1.md)。
 

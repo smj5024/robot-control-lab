@@ -26,6 +26,22 @@ jobs:
       - run: python -m mypy --python-version ${{ matrix.python-version }} robot_control_lab harness controllers --exclude '(training|mujoco_lab|world_model)'
       - run: python -m pytest
 
+  sdk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - run: python -m pip wheel --no-deps . -w dist
+      - run: |
+          python -m venv "$RUNNER_TEMP/core"
+          "$RUNNER_TEMP/core/bin/python" -m pip install --no-deps dist/*.whl
+          cd "$RUNNER_TEMP"
+          core/bin/python -I "$GITHUB_WORKSPACE/tools/check_install.py"
+
   training:
     runs-on: ubuntu-latest
     steps:

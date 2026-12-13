@@ -60,3 +60,15 @@ def test_missing_role_and_invalid_percent(tmp_path: Path) -> None:
     for value in (True, float("nan"), 101.0):
         with pytest.raises(ValueError):
             quota_events(tmp_path / "state.db", "weekly", 100, value)
+
+
+def test_frozen_files(tmp_path: Path) -> None:
+    """检查实际版本，并在临时目录 tmp_path 拒绝删空的策略清单。"""
+    from harness.governance import check_frozen
+
+    check_frozen(ROOT)
+    ledger = tmp_path / "docs/decisions/weights-v2.2.json"
+    ledger.parent.mkdir(parents=True)
+    ledger.write_text('{"sha256_utf8_lf":{}}', encoding="utf8")
+    with pytest.raises(ValueError, match="不完整"):
+        check_frozen(tmp_path)
