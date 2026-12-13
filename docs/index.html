@@ -104,9 +104,11 @@
       </div>
       <div class="study" id="motor" hidden>
         <article>
-          <span class="state">开发中 · 电机调速</span>
+          <span class="state">仿真结果 · lab-v2.2</span>
           <h3>突然上坡，怎样稳住转速？</h3>
           <p>给电机增加阻力，观察它从掉速到恢复用了多久。比较 PI 和 LQI 对负载变化的响应，检查电压达到上限时是否出现明显超调。</p>
+          <p class="note">PI、LQI 和三个 SAC 策略各通过 24/24。三个 PPO 种子分别通过 12、24、12 个工况。</p>
+          <a class="text-link" href="https://github.com/smj5024/robot-control-lab/blob/565835d2dd4cda3134913c9f422b35cfcb6e52a8/docs/results/benchmark-v2.md">查看四模型对照报告 ↗</a>
         </article>
         <dl>
           <dt>控制量</dt><dd>电机电压</dd>
@@ -116,21 +118,25 @@
       </div>
       <div class="study" id="rover" hidden>
         <article>
-          <span class="state">开发中 · 轮式跟随</span>
+          <span class="state">仿真结果 · lab-v2.2</span>
           <h3>人一拐弯，镜头能跟上吗？</h3>
           <p>通过左右轮速差改变朝向，让小车跟随一个移动目标。分别观察它能否守住跟拍距离，转弯时又会不会突然加速。</p>
+          <p class="note">纯追踪、位姿反馈各通过 24/24。PPO 和 SAC 共 144 次均超时。</p>
+          <a class="text-link" href="https://github.com/smj5024/robot-control-lab/blob/565835d2dd4cda3134913c9f422b35cfcb6e52a8/docs/results/benchmark-v2.md">查看四模型对照报告 ↗</a>
         </article>
         <dl>
           <dt>控制量</dt><dd>左右轮速</dd>
-          <dt>测试工况</dt><dd>弯道、突然转向、轮胎打滑</dd>
+          <dt>测试工况</dt><dd>弯道、突然转向、速度变化</dd>
           <dt>关注指标</dt><dd>距离误差、方位误差、加速度变化率</dd>
         </dl>
       </div>
       <div class="study" id="rotor" hidden>
         <article>
-          <span class="state">开发中 · 平面飞行</span>
+          <span class="state">仿真结果 · lab-v2.2</span>
           <h3>侧风吹来，怎么守住机位？</h3>
           <p>两个旋翼一起加力可以爬升，推力有差别时机身就会倾斜。尝试让双旋翼在抵抗侧风的同时保持高度。</p>
+          <p class="note">串级 PID 和 LQR 各通过 24/24。三个 PPO 种子分别通过 0、6、0 个工况，三个 SAC 均未通过。</p>
+          <a class="text-link" href="https://github.com/smj5024/robot-control-lab/blob/565835d2dd4cda3134913c9f422b35cfcb6e52a8/docs/results/benchmark-v2.md">查看四模型对照报告 ↗</a>
         </article>
         <dl>
           <dt>控制量</dt><dd>左右旋翼推力</dd>
@@ -148,12 +154,12 @@
 
     <section class="evolution">
       <div class="wrap block">
-        <p class="eyebrow">自主改进 · 研发构想</p>
+        <p class="eyebrow">自主改进 · 小车开发集</p>
         <h2>“跟拍时再平稳一点”</h2>
-        <p class="lead">先把平稳程度写进实验指标，再用仿真检验新参数能让镜头稳多少。</p>
+        <p class="lead">9 组候选经过仿真。选中方案的转向角加速度均方根降低 10.78%，位置误差增加 2.88%。画面稳定性还需要实拍检验。</p>
         <ol class="process">
           <li><h3>找出抖动的时刻</h3><p>对照小车的速度、转向和目标轨迹，定位突然加速或急转的路段。</p></li>
-          <li><h3>试跑候选参数</h3><p>限制加速度，或提高控制量快速变化的代价，再沿同一路径重跑。</p></li>
+          <li><h3>试跑候选参数</h3><p>调整位置、航向或横向增益，再沿同一路径重跑。每组参数都在相同的 24 个工况下测试。</p></li>
           <li><h3>衡量平稳的代价</h3><p>成功率和越界表现不能变差，跟踪误差相对增幅不超过 5%。达标后再提交人工确认。</p></li>
         </ol>
       </div>
@@ -166,7 +172,7 @@
       </div>
       <ol class="milestones">
         <li><span class="state">进行中</span><div><h3>通用运动控制</h3><p>用倒立摆、电机、小车和双旋翼比较传统控制与强化学习，统一实验记录和复验方法。</p></div></li>
-        <li><span>下一阶段</span><div><h3>三维机器人仿真</h3><p>在物理引擎中验证轮式、四旋翼、四足和双足机器人，再训练能预测运动的世界模型。</p></div></li>
+        <li><span>原型试验</span><div><h3>三维机器人仿真</h3><p>已在 MuJoCo 短时测试轮式、四旋翼、四足和双足机器人，并用轮式运动预测模型选择跟随参数。</p></div></li>
         <li><span>远期构想</span><div><h3>灵伴实体原型</h3><p>把算法接入传感器和电机，探索从地面跟拍到空中摄影的切换，以及多机拼接和协同运动。</p></div></li>
       </ol>
     </section>
@@ -179,7 +185,7 @@
       <div class="resources">
         <a href="lab.html">倒立摆交互教程 <span>13 页 →</span></a>
         <a href="https://github.com/smj5024/robot-control-lab/blob/main/docs/reproduce.md">实验复现指南 <span>↗</span></a>
-        <a href="https://github.com/smj5024/robot-control-lab">Python 接口与源码 <span>GitHub ↗</span></a>
+        <a href="https://github.com/smj5024/robot-control-lab/tree/565835d2dd4cda3134913c9f422b35cfcb6e52a8">Python 接口与源码 <span>GitHub ↗</span></a>
       </div>
     </section>
   </main>
