@@ -25,7 +25,7 @@ button:disabled{opacity:.55;cursor:default}
 label{display:grid;gap:5px;min-width:0;font-size:14px;font-weight:600}
 .a{color:var(--a)}
 .b{color:var(--b)}
-label small{font-weight:400}
+label small{font-weight:400;word-break:keep-all}
 select{font-weight:500;width:100%}
 section{background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden}
 .controls{padding:15px 18px;background:#e6edee}
@@ -47,6 +47,7 @@ footer{margin-top:12px}
  header .bar{width:100%}
  article,.controls{padding:12px}
  .controls #seek{order:5;flex-basis:100%}
+ label small{font-size:12px}
  #play{min-width:56px}
  #time{margin-left:auto;font-size:13px}
  .controls{gap:6px}
@@ -312,6 +313,12 @@ function draw(id, curves, dots, isAction) {
   });
 }
 
+// 只修正显示文本，曲线和轨迹仍使用导入的原值。
+function displayValue(value) {
+  const rounded = value.toFixed(3);
+  return rounded === "-0.000" ? "0.000" : rounded;
+}
+
 function seek(t) {
   time = Math.max(0,Math.min(t,duration));
   $("seek").value = time;
@@ -328,8 +335,8 @@ function seek(t) {
   selected.forEach((p,i)=>{
     const f=frame(p), tag=i?"B":"A";
     put("end"+tag,(time>=p.end?"末帧 · ":"")+f.t.toFixed(3)+" s / "+p.end.toFixed(3)+" s · "+outcomes.get(p.status));
-    put("s"+tag,tag+" "+f.s[si].toFixed(3));
-    put("u"+tag,tag+" "+(f.u ? f.u[ai].toFixed(3) : "—"));
+    put("s"+tag,tag+" "+displayValue(f.s[si]));
+    put("u"+tag,tag+" "+(f.u ? displayValue(f.u[ai]) : "—"));
     states.push(p.samples.map(x=>[x.t,x.s[si]]));
     actions.push(p.samples.slice(1).map(x=>[x.t,x.u[ai]]));
     sd.push([f.t,f.s[si]]);
@@ -337,7 +344,7 @@ function seek(t) {
   });
   if (ri>=0 && full.samples[0].r) {
     states.push(full.samples.map(x=>[x.t,x.r[ri]]));
-    put("target","目标 "+frame(full).r[ri].toFixed(3));
+    put("target","目标 "+displayValue(frame(full).r[ri]));
   } else put("target","");
   draw("states",states,sd,false);
   draw("actions",actions,ad,true);
