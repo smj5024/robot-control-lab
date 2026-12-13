@@ -19,7 +19,23 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-      - run: python -m pip install ".[dev]"
+      - run: python -m pip install ".[dev,linear]"
       - run: python -m ruff check .
       - run: python -m ruff format --check .
+      - run: python -m harness.governance check
+      - run: python -m mypy robot_control_lab --exclude '(training|mujoco_lab|world_model)'
       - run: python -m pytest
+
+  training:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m pip install ".[dev,train,simulation]"
+      - run: python -m mypy robot_control_lab
+      - run: python -m pytest tests/test_training_v2.py tests/test_study_v2.py
