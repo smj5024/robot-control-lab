@@ -23,7 +23,7 @@ jobs:
       - run: python -m ruff check .
       - run: python -m ruff format --check .
       - run: python -m harness.governance check
-      - run: python -m mypy robot_control_lab harness controllers --exclude '(training|mujoco_lab|world_model)'
+      - run: python -m mypy --python-version ${{ matrix.python-version }} robot_control_lab harness controllers --exclude '(training|mujoco_lab|world_model)'
       - run: python -m pytest
 
   training:

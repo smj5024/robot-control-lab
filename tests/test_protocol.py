@@ -22,7 +22,11 @@ def registration() -> dict:
         paths = [make_plant(task, i) for i in range(6)]
         references = []
         for obj in paths:
-            targets = [obj.reference(i * obj.dt) for i in range(n + 1)]
+            # 不同平台的三角函数实现尾数有差异，仅在登记摘要里规整。
+            targets = [
+                [round(v, 10) + 0.0 for v in obj.reference(i * obj.dt)]
+                for i in range(n + 1)
+            ]
             references.append(
                 {
                     "start": targets[0],
