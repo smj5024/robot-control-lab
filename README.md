@@ -6,7 +6,7 @@
 
 | 想做什么 | 入口 |
 | --- | --- |
-| 用交互幻灯片看倒立摆建模、LQR 调参到 RL 演进 | [控制原理与 RL 演进幻灯片](docs/index.html)（支持 GitHub Pages 静态发布） |
+| 看灵伴的设计构想，动手调试倒立摆 | [灵伴首页](docs/index.html) · [倒立摆交互实验室](docs/lab.html) |
 | 看懂一拍内从观测到推力，再到下一拍反馈的过程 | [控制闭环总图（可放大）](docs/control-loop.svg) · [项目架构与三种控制策略](docs/architecture.md) |
 | 理解 PPO 怎么学、学好后怎样给小车施力 | [PPO 的训练和控制](controllers/rl/README.md#ppo-如何学会施力) |
 | 看公式、增益和小车为何要先反向推动 | [串级 PID 设计](controllers/traditional/README.md) |

@@ -63,7 +63,7 @@
   <!-- Header & Cross-link to Slide 13 -->
   <text x="26" y="32" class="title">倒立摆闭环控制系统总览框图</text>
   <text x="26" y="57" class="sub">15 Hz 控制 · 750 Hz RK4 · 四状态反馈 · 双向互链交互演示</text>
-  <a href="index.html#slide-13" class="nav-btn">
+  <a href="lab.html#slide-13" class="nav-btn">
     <rect x="928" y="16" width="206" height="36" rx="8"/>
     <text x="1031" y="39">交互框图演示（第 13 页）↗</text>
   </a>
@@ -79,15 +79,15 @@
   <!-- Controller container (3 selectable links) -->
   <rect x="136" y="114" width="218" height="140" rx="9" class="box-ctrl"/>
   <text x="245" y="135" class="sec-label" text-anchor="middle">控制器（三选一）</text>
-  <a href="index.html?policy=pid#slide-13" class="link-card">
+  <a href="lab.html?policy=pid#slide-13" class="link-card">
     <rect x="150" y="145" width="190" height="29" rx="5" class="box-pid card-hover"/>
     <text x="245" y="164" class="mini-title" style="fill:#9a3f11;">串级 PID ↗</text>
   </a>
-  <a href="index.html?policy=lqr#slide-13" class="link-card">
+  <a href="lab.html?policy=lqr#slide-13" class="link-card">
     <rect x="150" y="180" width="190" height="29" rx="5" class="box-lqr card-hover"/>
     <text x="245" y="199" class="mini-title" style="fill:#0f5c82;">离散 LQR ↗</text>
   </a>
-  <a href="index.html?policy=ppo#slide-13" class="link-card">
+  <a href="lab.html?policy=ppo#slide-13" class="link-card">
     <rect x="150" y="215" width="190" height="29" rx="5" class="box-ppo card-hover"/>
     <text x="245" y="234" class="mini-title" style="fill:#186646;">冻结 PPO ↗</text>
   </a>
@@ -155,7 +155,7 @@
   <!-- Sub-panel (a): Cascaded PID with explicit Demux from 4D y -->
   <rect x="24" y="368" width="388" height="284" rx="10" class="panel"/>
   <text x="38" y="391" class="sec-label" style="fill:#9a3f11;">(a) 串级 PID</text>
-  <a href="index.html?policy=pid#slide-13"><text x="398" y="391" class="link-chip">交互详图 ↗</text></a>
+  <a href="lab.html?policy=pid#slide-13"><text x="398" y="391" class="link-chip">交互详图 ↗</text></a>
 
   <!-- PID outer / inner dashed groups -->
   <rect x="54" y="404" width="174" height="146" rx="6" fill="none" stroke="#d89b72" stroke-width="1.2" stroke-dasharray="4 3"/>
@@ -231,7 +231,7 @@
   <!-- Sub-panel (b): Discrete LQR with parallel (Ad,Bd) and (Q,R) -> DARE -->
   <rect x="424" y="368" width="346" height="284" rx="10" class="panel"/>
   <text x="438" y="391" class="sec-label" style="fill:#0f5c82;">(b) 离散 LQR</text>
-  <a href="index.html?policy=lqr#slide-13"><text x="756" y="391" class="link-chip">交互详图 ↗</text></a>
+  <a href="lab.html?policy=lqr#slide-13"><text x="756" y="391" class="link-chip">交互详图 ↗</text></a>
 
   <!-- Forward negative feedback junction -->
   <text x="448" y="445" class="sig-sm">0</text>
@@ -276,7 +276,7 @@
   <!-- Sub-panel (c): Frozen PPO (Online linear-mu Actor + Sim Training) -->
   <rect x="782" y="368" width="354" height="284" rx="10" class="panel"/>
   <text x="796" y="391" class="sec-label" style="fill:#186646;">(c) 冻结 PPO</text>
-  <a href="index.html?policy=ppo#slide-13"><text x="1122" y="391" class="link-chip">交互详图 ↗</text></a>
+  <a href="lab.html?policy=ppo#slide-13"><text x="1122" y="391" class="link-chip">交互详图 ↗</text></a>
 
   <!-- Online row -->
   <text x="796" y="418" font-size="11" font-weight="700" fill="#186646">在线控制</text>
