@@ -86,7 +86,7 @@ function showTask(button) {
   command.textContent = task === "cartpole" ? cartpoleCommand :
     `python -m robot_control_lab demo --task ${task} --out runs/${task}-01`;
   note.textContent = task === "cartpole" ? cartpoleNote :
-    "此命令适用于已包含新模型的开发版本。每次运行请指定新的输出目录。";
+    "需使用含 demo 命令的 v0.2.0 开发版。每次运行请指定新的输出目录。";
   copy.textContent = "复制命令";
   markSection();
 }

@@ -538,7 +538,7 @@ canvas.sim-canvas {
 }
 @media screen and (max-width: 600px) {
   .topbar, .bottombar { padding: 0 10px; gap: 8px; }
-  .brand { color: var(--ink); text-decoration: none; min-width: 0; gap: 6px; }
+  .brand { min-width: 0; gap: 6px; }
   .brand-dot, .topbar-actions { flex-shrink: 0; }
   .brand span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .topbar-actions { gap: 4px; }
@@ -2859,7 +2859,10 @@ canvas.sim-canvas {
   function syncSlideFromHash() {
     const m = window.location.hash.match(/^#slide-(\d+)$/);
     if (m) goToSlide(Number(m[1]) - 1);
-    else if (window.location.hash === "#control-loops") goToSlide(slides.length - 1);
+    else if (window.location.hash === "#control-loops" ||
+             (!window.location.hash && Object.prototype.hasOwnProperty.call(loopPolicies, initialPolicy))) {
+      goToSlide(slides.length - 1);
+    }
     else goToSlide(0);
   }
   window.addEventListener("hashchange", syncSlideFromHash);

@@ -9,9 +9,11 @@
   <script>
     // 兼容原实验室书签，包括从旧版矢量图打开的指定策略。
     function openLegacyLab() {
-      if (/^#(?:slide-\d+|control-loops)$/.test(location.hash) ||
-          new URLSearchParams(location.search).has("policy")) {
-        location.replace("lab.html" + location.search + location.hash);
+      const policy = new URLSearchParams(location.search).get("policy");
+      const diagram = ["pid", "lqr", "ppo"].includes(policy);
+      const legacySlide = /^#(?:slide-\d+|control-loops)$/.test(location.hash);
+      if (legacySlide || (diagram && !location.hash)) {
+        location.replace("lab.html" + location.search + (location.hash || "#slide-13"));
       }
     }
     window.addEventListener("hashchange", openLegacyLab);
