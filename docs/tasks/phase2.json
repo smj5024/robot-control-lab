@@ -6,9 +6,10 @@
     "developer": "Codex",
     "reviewer": "Antigravity"
   },
-  "status": "用户确认",
+  "status": "已合并",
   "base": "e6cc533",
   "verified": "9a4f0a4d0c8ebeaca29c803a0070e2ae5f44ad92",
+  "approved": "9a4f0a4d0c8ebeaca29c803a0070e2ae5f44ad92",
   "scope": [
     "MuJoCo 底盘与三款开源模型",
     "残差学习",
@@ -40,7 +41,7 @@
     "本机未启用 WSL，暂未运行上游 DreamerV3",
     "复杂地形和多随机种子验证仍需补充"
   ],
-  "next": "确认是否接受原型。开展新的地形和速度测试前另行登记条件，准备上游训练环境需另行确认。",
+  "next": "第二阶段原型已合入 main；开展新的地形、时长或多随机种子测试前另行登记条件。",
   "recovery": "python -m harness.governance resume",
   "review": {
     "by": "Antigravity",

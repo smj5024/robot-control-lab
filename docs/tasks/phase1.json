@@ -6,9 +6,10 @@
     "reviewer": "Antigravity",
     "owner": "项目负责人"
   },
-  "status": "用户确认",
+  "status": "已合并",
   "base": "ca8845c",
   "verified": "e6cc533d7f69d9b55512ddd833ef00f0ac659e7e",
+  "approved": "e6cc533d7f69d9b55512ddd833ef00f0ac659e7e",
   "scope": [
     "工程规范",
     "公共步进和算法",
@@ -86,7 +87,7 @@
   "blockers": [
     "手机系统推送未确认，当前已通过桌面 Dot 私聊收发"
   ],
-  "next": "确认是否接受 PR #1 至 #8，复查代码、自动检查和评审对应的分支提交。",
+  "next": "第一阶段与官网均已合入 main；后续改动按单分支约定推进。",
   "recovery": "python -m harness.governance resume",
   "review": {
     "by": "Antigravity",
