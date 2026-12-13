@@ -31,9 +31,10 @@ def main() -> None:
     for row in summary["by_controller"]:
         if row["group"] == "all":
             print(
-                "{task} {controller} 成功 {success}/{n} 超时 {timeout} 失败 {failure}".format(
-                    **row
-                )
+                (
+                    "{task} {controller} 成功 {success}/{n} "
+                    "超时 {timeout} 失败 {failure}"
+                ).format(**row)
             )
 
 

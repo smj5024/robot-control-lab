@@ -346,16 +346,14 @@ def test_replay_server_handles_non_ascii_chinese_path_header(tmp_path: Path) -> 
         handle.close()
 
 
-def test_replay_frontend_avoids_innerhtml_injection_and_supports_multi_controller_pairs() -> (
-    None
-):
+def test_safe_rendering_and_multiple_pairs() -> None:
     """检查网页使用纯文本呈现输入，并能选择不同算法。"""
     app_js = (
         Path(__file__).resolve().parent.parent / "replay" / "static" / "app.js"
     ).read_text(encoding="utf-8")
     assert ".innerHTML" not in app_js
 
-    # Also verify backend pairs arbitrary controller sets including multiple RL snapshots.
+    # 后端要允许同一工况存在多个控制器和不同的训练快照。
     multi = [
         _make_episode(
             scenario="<img src=x onerror=alert(1)>",
@@ -403,15 +401,13 @@ def test_cli_returns_error_for_missing_episodes_file(tmp_path: Path) -> None:
     assert replay_cli_main(["--episodes", str(missing), "--no-browser"]) == 1
 
 
-def test_replay_overlap_diagnostics_aligns_unequal_fractional_last_step_and_freezes() -> (
-    None
-):
+def test_overlap_and_freeze_with_partial_last_step() -> None:
     """检查不同结束时间、末帧保持和公共区间的误差。"""
     from replay.loader import compute_overlap_diagnostics, sample_episode_at_time
 
-    # Episode A runs two full 15 Hz intervals (0 -> 0.066667 -> 0.133333 s) linearly in x, theta.
-    # Episode B terminates mid-interval at t = 0.033333 s (half a control step) with the exact
-    # midpoint state of A. Index-based comparison would falsely compare t=0.066667 vs t=0.033333.
+    # A 在两拍内匀速变化，B 在半拍处结束。
+    # B 结束时刻的状态等于 A 第一拍的中点。
+    # 按索引会把 0.066667 秒与 0.033333 秒的数据配在一起。
     dt = 1.0 / 15.0
     ep_a = _make_episode(
         scenario="unequal-partial",
@@ -479,14 +475,14 @@ def test_replay_overlap_diagnostics_aligns_unequal_fractional_last_step_and_free
     assert diag["max_abs_dx"] == pytest.approx(0.0, abs=1e-12)
     assert diag["max_abs_dtheta_deg"] == pytest.approx(0.0, abs=1e-12)
 
-    # After ep_b terminates at 0.5 * dt, sampling at later times must stay frozen (no extrapolation).
+    # B 在半拍后结束，此后始终显示末帧，不外推。
     frozen = sample_episode_at_time(ep_b, 2 * dt)
     assert frozen["ended"] is True
     assert frozen["time_s"] == pytest.approx(0.5 * dt, abs=1e-12)
     assert frozen["x"] == pytest.approx(0.5, abs=1e-12)
     assert math.degrees(frozen["theta"]) == pytest.approx(10.0, abs=1e-12)
 
-    # Confirm frontend parser/renderer/app guard shared-window comparisons and frozen display.
+    # 检查前端比较的公共区间，以及结束后停在末帧的显示。
     static_dir = Path(__file__).resolve().parent.parent / "replay" / "static"
     parser_js = (static_dir / "parser.js").read_text(encoding="utf-8")
     renderer_js = (static_dir / "renderer.js").read_text(encoding="utf-8")
@@ -529,8 +525,8 @@ def test_archived_comparison_large_tilt_seed1005_swap_symmetry_if_present() -> N
     assert d_11_22["max_abs_dx"] == pytest.approx(1.6807436, abs=1e-6)
     assert d_11_22["max_abs_dtheta_deg"] == pytest.approx(89.847287, abs=1e-5)
 
-    # At t = 4.0 s and t = 6.0 s, ppo-seed22 remains strictly frozen on its 2.581333 s final frame
-    # while ppo-seed11 advances to 6.0 s.
+    # 第 4 秒和第 6 秒，ppo-seed22 仍须停在 2.581333 秒的末帧。
+    # 此时 ppo-seed11 继续运行到 6 秒。
     for query_t in (4.0, 6.0):
         s22 = sample_episode_at_time(p22, query_t)
         assert s22["ended"] is True
@@ -650,7 +646,10 @@ class FakeElement {{
     this.classList = {{
       add: (c) => classes.add(c),
       remove: (c) => classes.delete(c),
-      toggle: (c, force) => (force === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : (force ? classes.add(c) : classes.delete(c))),
+      toggle: (c, force) => {{
+        const add = force === undefined ? !classes.has(c) : force;
+        return add ? classes.add(c) : classes.delete(c);
+      }},
       contains: (c) => classes.has(c),
     }};
   }}
@@ -713,14 +712,17 @@ globalThis.document = {{
   querySelectorAll: () => [],
   createElement: (tag) => new FakeElement(tag),
   createTextNode: (text) => ({{ textContent: String(text) }}),
-  createDocumentFragment: () => ({{ _isFragment: true, children: [], appendChild(c) {{ this.children.push(c); }} }}),
+  createDocumentFragment: () => ({{
+    _isFragment: true, children: [], appendChild(c) {{ this.children.push(c); }}
+  }}),
 }};
 globalThis.requestAnimationFrame = () => 1;
 globalThis.cancelAnimationFrame = () => {{}};
 globalThis.fetch = async () => ({{
   ok: true,
   headers: {{
-    get: (name) => name === "X-Episodes-Source" ? encodeURIComponent("comparison/episodes.jsonl")
+    get: (name) => name === "X-Episodes-Source"
+    ? encodeURIComponent("comparison/episodes.jsonl")
       : name === "X-Episodes-Source-Encoding" ? "utf-8-percent" : null,
   }},
   text: async () => rawJsonl,
@@ -738,7 +740,8 @@ const tableBody = getOrCreate("frame-table-body");
 // Select large-tilt & seed=1005
 seedSel.value = "1005";
 seedSel.dispatch("change");
-const largeTiltBtn = scenarioBtns.children.find((b) => b.dataset.scenario === "large-tilt");
+const largeTiltBtn = scenarioBtns.children.find(
+    (b) => b.dataset.scenario === "large-tilt");
 assert.ok(largeTiltBtn, "large-tilt scenario button not found");
 largeTiltBtn.dispatch("click");
 
@@ -754,12 +757,13 @@ const selectPair = (a, b) => {{
 }};
 
 const jumpToTime = (targetS) => {{
-  const row = tableBody.children.find((r) => Math.abs(Number(r.dataset.time) - targetS) < 1e-5);
+  const row = tableBody.children.find(
+    (r) => Math.abs(Number(r.dataset.time) - targetS) < 1e-5);
   assert.ok(row, `keyframe row for ${{targetS}} not found`);
   row.dispatch("click");
 }};
 
-// 1. PPO-22 / PPO-11: both legacy fields must be null; sampleA/sampleB preserve left/right order
+// 同属 PPO 的两组策略应按左右顺序显示，旧字段应为空。
 selectPair("ppo-seed22", "ppo-seed11");
 jumpToTime(tCrit);
 const st22_11 = window.__cartpoleReplay.getState();
@@ -770,7 +774,7 @@ assert.equal(st22_11.pidSample, null);
 assert.ok(Math.abs(st22_11.sampleA.x - 1.463108299) < 1e-6);
 assert.ok(Math.abs(st22_11.sampleB.x - (-0.217635303)) < 1e-6);
 
-// 2. Swapped PPO-11 / PPO-22: both legacy fields still null; sampleA/sampleB swap cleanly
+// 交换左右顺序时，原有字段应继续为空。
 selectPair("ppo-seed11", "ppo-seed22");
 jumpToTime(tCrit);
 const st11_22 = window.__cartpoleReplay.getState();
@@ -828,9 +832,12 @@ assert.ok(Math.abs(stPidLeft.pidSample.x - pidRefX) < 5e-3);
 console.log(JSON.stringify({{
   ok: true,
   tCrit,
-  ppo22_11: {{ a: st22_11.sampleA.x, b: st22_11.sampleB.x, lqr: st22_11.lqrSample, pid: st22_11.pidSample }},
-  ppo11_22: {{ a: st11_22.sampleA.x, b: st11_22.sampleB.x, lqr: st11_22.lqrSample, pid: st11_22.pidSample }},
-  pid_lqr: {{ a: stPidLqr.sampleA.x, b: stPidLqr.sampleB.x, lqr: stPidLqr.lqrSample.x, pid: stPidLqr.pidSample.x }},
+  ppo22_11: {{ a: st22_11.sampleA.x, b: st22_11.sampleB.x,
+    lqr: st22_11.lqrSample, pid: st22_11.pidSample }},
+  ppo11_22: {{ a: st11_22.sampleA.x, b: st11_22.sampleB.x,
+    lqr: st11_22.lqrSample, pid: st11_22.pidSample }},
+  pid_lqr: {{ a: stPidLqr.sampleA.x, b: stPidLqr.sampleB.x,
+    lqr: stPidLqr.lqrSample.x, pid: stPidLqr.pidSample.x }},
   lqr_left: {{ lqr: stLqrLeft.lqrSample.x, pid: stLqrLeft.pidSample }},
   lqr_right: {{ lqr: stLqrRight.lqrSample.x, pid: stLqrRight.pidSample }},
   pid_left: {{ lqr: stPidLeft.lqrSample, pid: stPidLeft.pidSample.x }},

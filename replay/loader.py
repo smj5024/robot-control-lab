@@ -121,7 +121,8 @@ def parse_episodes_jsonl(text: str) -> list[dict[str, Any]]:
                 raise ValueError(f"Line {line_no}: 'trace[{idx}]' must be an object.")
             if "requested_action" not in step or "applied_action" not in step:
                 raise ValueError(
-                    f"Line {line_no}: 'trace[{idx}]' requires requested_action and applied_action."
+                    f"Line {line_no}: 'trace[{idx}]' requires "
+                    "requested_action and applied_action."
                 )
             if (
                 record["status"] == "failure"
@@ -204,7 +205,8 @@ def pair_episodes(episodes: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]
         bucket = grouped.setdefault(key, {})
         if controller_id in bucket:
             raise ValueError(
-                f"Duplicate controller '{controller_id}' for scenario='{key[0]}', seed={key[1]}."
+                f"Duplicate controller '{controller_id}' for "
+                f"scenario='{key[0]}', seed={key[1]}."
             )
         bucket[controller_id] = episode
 
