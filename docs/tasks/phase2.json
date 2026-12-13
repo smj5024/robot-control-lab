@@ -1,0 +1,31 @@
+{
+  "id": "phase2",
+  "title": "多种形态的物理仿真与轮式预测",
+  "roles": {
+    "owner": "项目负责人",
+    "developer": "Codex",
+    "reviewer": "Antigravity"
+  },
+  "status": "自测",
+  "base": "565835d",
+  "verified": "565835d",
+  "scope": [
+    "MuJoCo 底盘与三款开源模型",
+    "残差学习",
+    "轮式预测与物理复验"
+  ],
+  "checks": [
+    {
+      "commit": "565835d",
+      "command": "python -m robot_control_lab verify runs/benchmark-v22-1213",
+      "result": "使用已复验的六份轮式权重，作为跨模型检查输入"
+    }
+  ],
+  "blockers": [
+    "本机未启用 WSL，暂未运行上游 DreamerV3",
+    "复杂地形和多随机种子验证仍需补充"
+  ],
+  "next": "先复核本地仿真和失败样本。上游训练需确认运行环境，任何合并须经用户确认。",
+  "recovery": "python -m harness.governance resume",
+  "review": null
+}
