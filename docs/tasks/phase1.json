@@ -6,9 +6,9 @@
     "reviewer": "Antigravity",
     "owner": "项目负责人"
   },
-  "status": "复验",
+  "status": "用户确认",
   "base": "ca8845c",
-  "verified": "565835d",
+  "verified": "e6cc533d7f69d9b55512ddd833ef00f0ac659e7e",
   "scope": [
     "工程规范",
     "公共步进和算法",
@@ -71,13 +71,28 @@
       "commit": "565835d",
       "command": "python -m robot_control_lab verify runs/benchmark-v22-1213",
       "result": "原目录 768 回合复验通过。Windows 导出归档时权重行尾会变为 CRLF，增加 LF 规则后按原文件摘要复验。"
+    },
+    {
+      "commit": "e6cc533",
+      "command": "git -c core.autocrlf=true archive --format=zip e6cc533 -o runs/verify.zip",
+      "result": "独立归档后已核对 24 份权重的字节摘要和 768 回合复算。"
+    },
+    {
+      "commit": "0e175c3",
+      "command": "在 Chrome 和 Edge 打开 docs/index.html 并核对 4 个标签及旧链接",
+      "result": "原 13 页教学、控制框图、手机布局与三个模型的新版数据通过。"
     }
   ],
   "blockers": [
-    "待独立审核最新候选及用户确认",
-    "已收到电脑端回执，手机实际推送待验证"
+    "手机系统推送未确认，当前已通过桌面 Dot 私聊收发"
   ],
-  "next": "独立核对 768 回合、程序包和官网，再等待用户决定是否合并。",
+  "next": "确认是否接受 PR #1 至 #8，复查代码、自动检查和评审对应的分支提交。",
   "recovery": "python -m harness.governance resume",
-  "review": null
+  "review": {
+    "by": "Antigravity",
+    "commit": "e6cc533d7f69d9b55512ddd833ef00f0ac659e7e",
+    "passed": true,
+    "details": "docs/tasks/review-2026-12-13.md",
+    "website": "0e175c3bcb9fa4f50f2e5926a18432a4fddebbb3"
+  }
 }
