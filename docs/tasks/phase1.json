@@ -6,9 +6,9 @@
     "reviewer": "Antigravity",
     "owner": "项目负责人"
   },
-  "status": "开发",
+  "status": "复验",
   "base": "ca8845c",
-  "verified": "2ded6f2",
+  "verified": "7ab4af5",
   "scope": [
     "工程规范",
     "公共步进和算法",
@@ -41,13 +41,38 @@
       "commit": "4ccffe0",
       "command": "python -m mypy robot_control_lab harness controllers",
       "result": "独立审查发现旧包 8 处类型错误、滤波遗漏实加动作、工况混杂。申请审查修订版 v2.2"
+    },
+    {
+      "commit": "4a3dabc",
+      "command": "python -m pytest -q",
+      "result": "独立预审通过修订工况。报告提及的示例格式已在 2d8d83f 修复。"
+    },
+    {
+      "commit": "62f2faa",
+      "command": "python -m harness.governance check",
+      "result": "跨平台摘要修正后 GitHub 3.10、3.14 和训练环境检查全通过。"
+    },
+    {
+      "commit": "37aacab",
+      "command": "python -m pytest -q tests/test_tuning.py tests/test_explore.py",
+      "result": "13 项通过，小车保留候选，电机未提升，恢复原 PI。"
+    },
+    {
+      "commit": "7ab4af5",
+      "command": "python -m robot_control_lab verify runs/benchmark-v22-1213",
+      "result": "768 回合复算通过，294 成功，353 超时，121 越界。"
+    },
+    {
+      "commit": "7ab4af5",
+      "command": "python -I tools/check_install.py",
+      "result": "仓库外空环境安装 wheel，24 策略、经典控制和 48 次小车验证通过。"
     }
   ],
   "blockers": [
-    "等待独立复审预登记及手机收件",
-    "本机缺少运行 DreamerV3 的 Linux 环境"
+    "待独立审核最新候选及用户确认",
+    "已收到电脑端回执，手机实际推送待验证"
   ],
-  "next": "用 train-v22-1213 复训，复验通过后运行 768 回合，并核对调参和迁移。",
+  "next": "独立核对 768 回合、程序包和官网，再等待用户决定是否合并。",
   "recovery": "python -m harness.governance resume",
   "review": null
 }

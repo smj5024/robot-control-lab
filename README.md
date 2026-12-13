@@ -58,7 +58,7 @@ python -m robot_control_lab.tuning --task rover --method pose --request "跟拍�
 python -m robot_control_lab.tuning --restore runs/tune.json --out runs/original.json
 ```
 
-正式对照使用冻结策略，验收时核对 768 条记录。调参只在开发集尝试，
+[四模型对照结果](docs/results/benchmark-v2.md)已逐拍复算 768 条记录。调参只在开发集尝试，
 最多三轮、每轮三个候选。默认参数需要单独审核才能更改。
 [中文调参实例](docs/tuning.md)包含平稳和精度的取舍。
 复训时另装 train 扩展，按[训练与断点说明](docs/training-v2.md)操作。
