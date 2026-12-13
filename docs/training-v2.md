@@ -21,7 +21,7 @@ from robot_control_lab.inference import load_policy
 
 policy = load_policy(Path("runs/train-v2/motor-ppo-11.json"))
 policy.reset()
-voltage, = policy.act((0.0, 0.0), (30.0,))  # 转速、电流、目标转速 → 电压
+(voltage,) = policy.act((0.0, 0.0), (30.0,))  # 转速、电流、目标转速 → 电压
 ```
 
 ## 训练条件与选模
