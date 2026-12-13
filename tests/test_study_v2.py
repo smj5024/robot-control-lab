@@ -8,18 +8,20 @@ import pytest
 from robot_control_lab.cases import TASKS, Scenario
 from robot_control_lab.core import Vector
 from robot_control_lab.simulation import Simulator
-from robot_control_lab.study import WEIGHTS, _setup, episode, evaluate, verify
+from robot_control_lab.study import WEIGHTS, _load, episode, evaluate, verify
 
 
 def test_registry() -> None:
-    """加载全部冻结快照并验证每一组工况有八个独立策略。"""
-    manifest, policies = _setup(TASKS, True, WEIGHTS)
-    assert manifest["split"] == "test"
-    for task, spec in manifest["tasks"].items():
-        assert len(spec["cases"]) == 24
-        assert len(policies[task]) == 8
-        hashes = [row["sha256"] for row in spec["controllers"][2:]]
-        assert len(set(hashes)) == 6
+    """旧的 4096 步试跑可以推理，但禁止混入修订后的正式评测。"""
+    from robot_control_lab.inference import load_policy
+
+    for task in TASKS:
+        for method in ("ppo", "sac"):
+            for seed in (11, 22, 33):
+                item = WEIGHTS / f"{task}-{method}-{seed}.json"
+                assert load_policy(item).steps == 4096
+                with pytest.raises(ValueError, match="预算"):
+                    _load(task, method, seed, WEIGHTS)
 
 
 def test_repeat(tmp_path: Path) -> None:

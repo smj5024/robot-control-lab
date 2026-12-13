@@ -8,8 +8,8 @@ from numbers import Real
 from harness.benchmarks.cartpole import CONTROL_HZ, linear_model
 
 
-def _finite(value: Real, name: str) -> float:
-    """将 value (Real) 校验为有限 float，name (str) 用于说明错误字段。"""
+def _finite(value: object, name: str) -> float:
+    """检查 value (object) 是实数并返回有限 float，name (str) 用于说明错误字段。"""
     if isinstance(value, bool) or not isinstance(value, Real):
         raise ValueError(f"{name} must be a finite real number")
     try:

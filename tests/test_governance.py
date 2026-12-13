@@ -49,3 +49,14 @@ def test_missing_doc(tmp_path: Path) -> None:
     sample = tmp_path / "module.py"
     sample.write_text("class A:\n    def f(self): pass\n", encoding="utf-8")
     assert len(check_docs(sample)) == 2
+
+
+def test_missing_role_and_invalid_percent(tmp_path: Path) -> None:
+    """校验缺少负责人、布尔额度及无效数值，在临时目录内隔离数据库。"""
+    task = json.loads((ROOT / "docs/tasks/phase1.json").read_text(encoding="utf-8"))
+    del task["roles"]["owner"]
+    with pytest.raises(ValueError):
+        check_task(task)
+    for value in (True, float("nan"), 101.0):
+        with pytest.raises(ValueError):
+            quota_events(tmp_path / "state.db", "weekly", 100, value)

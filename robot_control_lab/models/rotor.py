@@ -31,6 +31,7 @@ class Rotor(Experiment):
     targets = states[:2]
     actions = (Channel("left", "N", 0, 10), Channel("right", "N", 0, 10))
     tolerance = 0.12
+    trim = (MASS * GRAVITY / 2,) * 2  # 延迟队列从标称悬停推力开始。
 
     @property
     def initial(self) -> Vector:

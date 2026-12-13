@@ -79,11 +79,15 @@ def make_controller(
     if params is not None:
         if params.keys() - gains.keys():
             raise ValueError(f"未知控制参数 {sorted(params.keys() - gains.keys())}")
+        positive = {"r_force", "r_control", "lookahead", "tilt_limit_rad", "q_integral"}
         if any(
-            type(v) not in (float, int) or not isfinite(v) or v <= 0
-            for v in params.values()
+            type(v) not in (float, int)
+            or not isfinite(v)
+            or v < 0
+            or (v == 0 and k in positive)
+            for k, v in params.items()
         ):
-            raise ValueError("增益和权重必须为有限正数")
+            raise ValueError("增益或权重不在允许范围内")
         gains.update(params)
     if name == "motor":
         return motor.controller(method, gains)

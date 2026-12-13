@@ -81,7 +81,11 @@ class Benchmark(Protocol):
 
     dt: float
     action_limits: tuple[float, float]
-    observation_fields: tuple[str, ...]
+
+    @property
+    def observation_fields(self) -> tuple[str, ...]:
+        """返回按观测顺序排列的只读字段名元组，长度随模型变化。"""
+        ...
 
     def reset(self, initial_state: tuple[float, ...]) -> None:
         """传入 initial_state (浮点元组)，重置物理和计分状态，返回 None。"""

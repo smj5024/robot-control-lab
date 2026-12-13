@@ -28,7 +28,26 @@ def check_task(data: dict) -> None:
     ):
         if not data.get(field):
             raise ValueError(f"请补齐 {field}")
-    roles = data["roles"]
+    if not isinstance(data.get("blockers"), list) or data.get("status") not in STAGES:
+        raise ValueError("请登记问题列表和任务阶段")
+    checks = data["checks"]
+    if not isinstance(checks, list) or not all(
+        isinstance(check, dict)
+        and all(
+            isinstance(check.get(key), str) and check[key].strip()
+            for key in ("command", "result", "commit")
+        )
+        for check in checks
+    ):
+        raise ValueError("每项验证都要记录命令、结果及提交")
+    for key in ("verified", "base"):
+        if not re.fullmatch(r"[0-9a-f]{7,40}", str(data[key])):
+            raise ValueError("请填写真实提交摘要")
+    roles = data.get("roles")
+    if not isinstance(roles, dict) or any(
+        not isinstance(roles.get(k), str) for k in ("developer", "reviewer", "owner")
+    ):
+        raise ValueError("缺少开发、复验或合并确认角色")
     people = [roles[k].strip() for k in ("developer", "reviewer", "owner")]
     if not all(people) or len(set(people)) != 3:
         raise ValueError("开发、独立复验、合并确认应分别指定")
@@ -57,7 +76,13 @@ def check_docs(path: Path) -> list[str]:
 
 def quota_events(db: Path, account: str, reset: int, remaining: float) -> list[int]:
     """按本地数据库路径、账号别名、重置秒数和剩余百分比，返回首次到达的阈值。"""
-    if not account.strip() or reset <= 0 or not 0 <= remaining <= 100:
+    if (
+        not account.strip()
+        or type(reset) is not int
+        or reset <= 0
+        or type(remaining) not in (int, float)
+        or not 0 <= remaining <= 100
+    ):
         raise ValueError("额度未获取，暂不判断阈值")
     events = []
     with sqlite3.connect(db) as conn:

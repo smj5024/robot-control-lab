@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from math import cos, isfinite, pi, radians, sin, sqrt
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 CONTROL_HZ = 15
 PHYSICS_HZ = 750
@@ -105,7 +105,10 @@ def _rk4(s: State, force: float) -> State:
     b = _motion(_offset(s, a, dt / 2), force)
     c = _motion(_offset(s, b, dt / 2), force)
     d = _motion(_offset(s, c, dt), force)
-    return tuple(s[i] + dt * (a[i] + 2 * b[i] + 2 * c[i] + d[i]) / 6 for i in range(4))
+    result = tuple(
+        s[i] + dt * (a[i] + 2 * b[i] + 2 * c[i] + d[i]) / 6 for i in range(4)
+    )
+    return cast(State, result)
 
 
 def is_in_stable_band(state: State) -> bool:

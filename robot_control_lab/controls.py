@@ -173,8 +173,8 @@ class LowPass:
         """清除上一回合的估计值，返回 None。"""
         self._value = None
 
-    def update(self, measurement: Vector) -> Vector:
-        """输入 measurement (浮点数 tuple)，返回同维度估计，首拍用原值。"""
+    def update(self, measurement: Vector, action: Vector | None = None) -> Vector:
+        """输入测量元组，忽略可选动作 action，返回同维度估计，首拍用原值。"""
         if not measurement or not all(map(isfinite, measurement)):
             raise ValueError("观测不能为空或包含非有限值")
         if self._value is None:

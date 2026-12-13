@@ -363,7 +363,7 @@ def main() -> None:
     parser.add_argument("--tasks", nargs="+", choices=TASKS, default=TASKS)
     parser.add_argument("--methods", nargs="+", choices=METHODS, default=METHODS)
     parser.add_argument("--seeds", nargs="+", type=int, default=[11, 22, 33])
-    parser.add_argument("--steps", type=int, default=4096)
+    parser.add_argument("--steps", type=int, default=32768)
     parser.add_argument("--resume", action="store_true", help="从本机可信断点继续")
     args = parser.parse_args()
     for task in args.tasks:

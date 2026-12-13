@@ -106,7 +106,9 @@ def _factory(task: str, method: str) -> Callable[[], Controller]:
     return build
 
 
-def _load(task: str, method: str, seed: int, folder: Path) -> tuple[Controller, dict]:
+def _load(
+    task: str, method: str, seed: int, folder: Path, budget: int = 32768
+) -> tuple[Controller, dict]:
     """核验单个训练种子、工况、选模和通道，返回冻结策略及其文件摘要。"""
     path = folder / f"{task}-{method}-{seed}.json"
     raw = path.read_bytes()
@@ -123,7 +125,7 @@ def _load(task: str, method: str, seed: int, folder: Path) -> tuple[Controller, 
         task,
         method,
         seed,
-        4096,
+        budget,
         Layout(plant.states, plant.targets, plant.actions),
     )
     if (
@@ -135,12 +137,11 @@ def _load(task: str, method: str, seed: int, folder: Path) -> tuple[Controller, 
     ) != expected:
         raise ValueError(f"{path.name} 的任务、种子、预算或量程与登记不符")
     history = data["history"]
-    if data["cases_sha256"] != cases_hash or [r["step"] for r in history] != [
-        1024,
-        2048,
-        3072,
-        4096,
-    ]:
+    checkpoints = [budget * i // 4 for i in (1, 2, 3, 4)]
+    if (
+        data["cases_sha256"] != cases_hash
+        or [r["step"] for r in history] != checkpoints
+    ):
         raise ValueError("开发工况或检查点与登记不符")
     best = max(history, key=lambda r: (r["successes"], -r["error"]))
     if policy.selected_step != best["step"]:
@@ -166,7 +167,7 @@ def _setup(tasks: Sequence[str], formal: bool, folder: Path) -> tuple[dict, dict
         raise ValueError("请选择非空、无重复的已登记任务")
     manifest: dict[str, Any] = {
         "schema_version": 2,
-        "protocol": "lab-v2.0",
+        "protocol": "lab-v2.2",
         "split": "test" if formal else "dev",
         "tasks": {},
     }

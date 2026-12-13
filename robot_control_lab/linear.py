@@ -125,10 +125,11 @@ class LQI:
         q: Matrix,
         qi: Matrix,
         r: Matrix,
+        limits: Matrix | None = None,
     ) -> None:
         """传入离散 system (StateSpace) 和输出矩阵 c (p×n)。
 
-        q、qi、r 分别是状态、积分和控制代价矩阵，返回 None。
+        q、qi、r 为代价矩阵。limits 可选，每个动作上下限各一列。返回 None。
         """
         import numpy as np
         from scipy.linalg import block_diag
@@ -150,6 +151,9 @@ class LQI:
         augmented = StateSpace(a_aug, b_aug, self.dt)
         cost = block_diag(_cost(q, n), _cost(qi, p))
         self.gain = LQR(augmented, cost, r).gain
+        self.limits = None if limits is None else _array(limits, (m, 2))
+        if self.limits is not None and np.any(self.limits[:, 0] >= self.limits[:, 1]):
+            raise ValueError("控制量下限应低于上限")
         self.integral = np.zeros(p)
 
     def reset(self) -> None:
@@ -164,7 +168,14 @@ class LQI:
         x = _array(observation, (n,))
         reference = _array(target, (p,))
         command = -self.gain @ np.concatenate((x, self.integral))
-        self.integral += self.dt * (self.C @ x - reference)
+        delta = self.dt * (self.C @ x - reference)
+        # 若积分增量会使已饱和的任一轴继续向外，暂停积分，允许反向恢复。
+        if self.limits is not None:
+            lo, hi = self.limits.T
+            du = -self.gain[:, n:] @ delta
+            if np.any(((command >= hi) & (du > 0)) | ((command <= lo) & (du < 0))):
+                return tuple(map(float, command))
+        self.integral += delta
         return tuple(map(float, command))
 
 

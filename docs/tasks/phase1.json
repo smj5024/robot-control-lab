@@ -8,7 +8,7 @@
   },
   "status": "开发",
   "base": "ca8845c",
-  "verified": "ca8845c",
+  "verified": "2ded6f2",
   "scope": [
     "工程规范",
     "公共步进和算法",
@@ -17,14 +17,37 @@
     "官网"
   ],
   "checks": [
-    "旧版 65 项测试",
-    "v1 独立复算及原四工况",
-    "v2 模型、断点和评测复算"
+    {
+      "commit": "8c578d9",
+      "command": "python -m pytest tests/test_governance.py",
+      "result": "3 项通过，独立评审提出规则及文档问题，见后续修复"
+    },
+    {
+      "commit": "ec1bee0",
+      "command": "python -m pytest tests/test_control_cycle.py tests/test_replay.py",
+      "result": "首次 19 通过，补跑 120 回合后原 65 项加本轮 4 项均通过"
+    },
+    {
+      "commit": "4ccffe0",
+      "command": "python -m pytest tests/test_models_v2.py",
+      "result": "14 项通过，48 条标称轨迹满足末段要求"
+    },
+    {
+      "commit": "2ded6f2",
+      "command": "python -m pytest tests/test_training_v2.py tests/test_study_v2.py",
+      "result": "9 项通过，24 个 4096 步短训练快照已验证"
+    },
+    {
+      "commit": "4ccffe0",
+      "command": "python -m mypy robot_control_lab harness controllers",
+      "result": "独立审查发现旧包 8 处类型错误、滤波遗漏实加动作、工况混杂。申请审查修订版 v2.2"
+    }
   ],
   "blockers": [
-    "手机端实际接收仍待用户确认"
+    "等待独立复审预登记及手机收件",
+    "本机缺少运行 DreamerV3 的 Linux 环境"
   ],
-  "next": "验证接口和四模型，完成开发集与冻结评测",
+  "next": "用 train-v22-1213 复训，复验通过后运行 768 回合，并核对调参和迁移。",
   "recovery": "python -m harness.governance resume",
   "review": null
 }

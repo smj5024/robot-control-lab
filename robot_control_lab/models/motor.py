@@ -88,4 +88,5 @@ def controller(method: str, params: dict[str, float]) -> Controller:
         ((params["q_speed"], 0.0), (0.0, 0.1)),
         ((params["q_integral"],),),
         ((params["r_control"],),),
+        limits=((-VOLTAGE, VOLTAGE),),
     )

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from math import cos, pi, radians, sin
+from dataclasses import dataclass
+from math import cos, isfinite, pi, radians, sin
 
 from controllers.traditional.lqr import LQR
 from controllers.traditional.pid import PID, PIDGains
@@ -12,8 +13,18 @@ from ..core import Channel, Vector
 from ._common import Experiment, rk4
 
 
+@dataclass(frozen=True)
 class CartPole(Experiment):
     """直立平衡。variant 选角度，scale 同比例改变小车质量和杆半长。"""
+
+    length_scale: float | None = None
+
+    def __post_init__(self) -> None:
+        """检查单独指定的杆长倍率 length_scale，不指定时随质量倍率变化。"""
+        super().__post_init__()
+        factor = self.length_scale
+        if factor is not None and (not isfinite(factor) or factor <= 0):
+            raise ValueError("杆长倍率须为正的有限数")
 
     dt = 1 / original.CONTROL_HZ
     steps = original.DURATION_S * original.CONTROL_HZ
@@ -45,7 +56,8 @@ class CartPole(Experiment):
         (motor,) = action
         force = motor + 4.0 * disturbance
         mass = original.CART_MASS * self.scale + original.POLE_MASS
-        length = original.HALF_LENGTH * self.scale
+        factor = self.scale if self.length_scale is None else self.length_scale
+        length = original.HALF_LENGTH * factor
         moment = original.POLE_MASS * length
         inertia = 4 * original.POLE_MASS * length**2 / 3
 
@@ -61,11 +73,13 @@ class CartPole(Experiment):
             return velocity, ax, omega, alpha
 
         for _ in range(original.SUBSTEPS):
-            if self.scale == 1.0:
+            if self.scale == 1.0 and factor == 1.0:
                 x, v, theta, omega = state
                 state = original._rk4((x, v, theta, omega), force)
             else:
                 state = rk4(state, original.PHYSICS_DT, derivative)
+            if self.failed(state):
+                break
         return state
 
     def error(self, state: Vector, target: Vector) -> float:

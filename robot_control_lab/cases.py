@@ -28,6 +28,12 @@ class Scenario:
 
     def __post_init__(self) -> None:
         """检查有限参数、延时拍数及数据集名称。"""
+        if not isinstance(self.task, str) or not self.task.strip():
+            raise ValueError("任务名称必须非空")
+        if self.group not in GROUPS:
+            raise ValueError("未登记的工况分组")
+        if type(self.variant) is not int or not 0 <= self.variant < 6:
+            raise ValueError("变体须为 0 到 5 的整数")
         if self.split not in SPLITS or type(self.seed) is not int:
             raise ValueError("数据集或种子无效")
         if not all(map(isfinite, (self.scale, self.noise, self.bias, self.pulse))):
@@ -47,26 +53,19 @@ def build_cases(task: str, split: str) -> tuple[Scenario, ...]:
     offset = {"train": -0.025, "dev": 0.025, "test": 0.0}[split]
     for index, group in enumerate(GROUPS):
         for variant in range(6):
-            sign = 1 if variant % 2 == 0 else -1
-            level = variant // 2
-            seed = SPLITS[split] + index * 100 + variant
-            scale = 1.0 + offset
-            if group == "parameters":
-                scale = 1 + sign * (0.06 + 0.06 * level + offset / 2)
-            noisy = group == "noise"
+            # 同组所有轨迹用相同强度，延迟、偏置与轮胎打滑单独诊断。
+            seed = SPLITS[split] + TASKS.index(task) * 1000 + index * 100 + variant
+            scale = 1.0 + offset + (0.12 if group == "parameters" else 0.0)
             cases.append(
                 Scenario(
                     task=task,
                     seed=seed,
                     group=group,
                     variant=variant,
-                    split=split,
                     scale=scale,
-                    noise=(0.001 + level * 0.0005) if noisy else 0.0,
-                    bias=sign * 0.0003 if noisy and level else 0.0,
-                    sensor_delay=int(noisy and level == 2),
-                    actuator_delay=int(group == "disturbance" and level == 2),
-                    pulse=sign * (0.3 + level * 0.3) if group == "disturbance" else 0,
+                    noise=0.0015 if group == "noise" else 0.0,
+                    pulse=0.6 if group == "disturbance" else 0.0,
+                    split=split,
                 )
             )
     return tuple(cases)

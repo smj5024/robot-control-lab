@@ -116,7 +116,7 @@ def _check_case_inputs(
 ) -> None:
     """按 manifest (字典) 核对 episodes (列表) 的配对和逐拍记录，返回 None。"""
     cases = {(c["scenario"], c["seed"]): c for c in manifest["cases"]}
-    settings = {}
+    settings: dict[tuple[str, int], tuple[Any, ...]] = {}
     for episode in episodes:
         key = (episode["scenario"], episode["seed"])
         case = cases[key]

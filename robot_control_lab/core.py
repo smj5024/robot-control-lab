@@ -114,8 +114,8 @@ class Estimator(Protocol):
         """清空上一个回合的估计。"""
         ...
 
-    def update(self, measurement: Vector) -> Vector:
-        """由当前测量元组返回状态估计元组。"""
+    def update(self, measurement: Vector, action: Vector | None = None) -> Vector:
+        """输入测量元组和上一拍实际动作元组，首拍 action 为空。返回估计元组。"""
         ...
 
 

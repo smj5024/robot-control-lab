@@ -25,18 +25,28 @@ def vector(values: Vector, size: int) -> Vector:
 class Actuator:
     """各通道先限幅再延迟。channels 为动作通道，delay 为整数拍数。"""
 
-    def __init__(self, channels: tuple[Channel, ...], delay: int = 0) -> None:
-        """按通道及延迟拍数初始化，延迟期间使用量程内最接近零的值。"""
+    def __init__(
+        self, channels: tuple[Channel, ...], delay: int = 0, trim: Vector | None = None
+    ) -> None:
+        """按通道及延迟拍数初始化。trim 为各通道的配平值元组，缺省取近零值。"""
         if not channels or type(delay) is not int or delay < 0:
             raise ValueError("需至少一个动作通道，延时为非负整数")
         self.channels = channels
         self.delay = delay
+        self.trim = (
+            vector(trim, len(channels))
+            if trim is not None
+            else tuple(min(c.high, max(c.low, 0.0)) for c in channels)
+        )
+        if any(
+            not c.low <= x <= c.high for c, x in zip(channels, self.trim, strict=True)
+        ):
+            raise ValueError("配平动作超出量程")
         self.reset()
 
     def reset(self) -> None:
         """清空延迟队列并重置饱和标记。"""
-        zero = tuple(min(c.high, max(c.low, 0.0)) for c in self.channels)
-        self._queue = deque([zero] * self.delay)
+        self._queue = deque([self.trim] * self.delay)
         self.saturated = False
 
     def apply(self, request: Vector) -> Vector:
@@ -117,15 +127,17 @@ class Simulator:
         self.task = task if task is not None else plant
         self.reference = reference if reference is not None else plant.reference
         self.estimator = estimator
-        self.actuator = Actuator(plant.actions, case.actuator_delay)
+        self.actuator = Actuator(
+            plant.actions, case.actuator_delay, getattr(plant, "trim", None)
+        )
         self.done = True
 
-    def _sample(self) -> tuple[Vector, Vector]:
+    def _sample(self, applied: Vector | None = None) -> tuple[Vector, Vector]:
         """按照当前时刻采样，返回状态估计和目标，不向控制器传入真值。"""
         self.measurement = self.sensor.read(self.state)
         obs = self.measurement
         if self.estimator is not None:
-            obs = self.estimator.update(obs)
+            obs = self.estimator.update(obs, applied)
         target = self.reference(self.index * self.plant.dt)
         return vector(obs, len(self.plant.states)), vector(
             target, len(self.plant.targets)
@@ -155,7 +167,7 @@ class Simulator:
         state = self.plant.advance(self.state, applied, pulse)
         self.state = vector(state, len(self.plant.states))
         self.index += 1
-        obs, target = self._sample()
+        obs, target = self._sample(applied)
         error = self.task.error(self.state, target)
         if not isfinite(error) or error < 0:
             raise ValueError("跟踪误差必须是非负有限数")

@@ -14,9 +14,11 @@ TRACK = 0.30
 FOLLOW_DISTANCE = 0.60
 
 
+@dataclass(frozen=True)
 class Rover(Experiment):
     """差速车。variant 选轨迹，scale 乘实际轮速，状态含位置、航向与速度。"""
 
+    slip: bool = False
     dt = 0.05
     steps = 120
     states = (
@@ -33,9 +35,9 @@ class Rover(Experiment):
 
     def reference(self, t: float) -> Vector:
         """输入 t (float，秒)，返回跟拍点 (x, y, 航向, 速度, 角速度) 元组。"""
-        speed = 0.45
+        speed = 0.35 if self.variant == 5 else 0.45
         if self.variant == 1:
-            yaw = speed * t
+            yaw = wrap_angle(speed * t)
             return sin(yaw), 1 - cos(yaw), yaw, speed, speed
         if self.variant == 2:
             phase = 1.45 * t
@@ -66,7 +68,7 @@ class Rover(Experiment):
         """
         x, y, yaw, speed, rate = state
         left, right = action
-        if self.variant == 5 and 0.8 <= x < 1.4:
+        if self.slip and 0.8 <= x < 1.4:
             left *= 0.55  # 低附着路段的左轮打滑。
         desired_v = self.scale * RADIUS * (left + right) / 2
         desired_w = self.scale * RADIUS * (right - left) / TRACK + disturbance
