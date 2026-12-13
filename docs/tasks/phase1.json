@@ -1,0 +1,30 @@
+{
+  "id": "phase1",
+  "title": "四个数学模型和可独立安装的控制算法",
+  "roles": {
+    "developer": "Codex",
+    "reviewer": "Antigravity",
+    "owner": "项目负责人"
+  },
+  "status": "开发",
+  "base": "ca8845c",
+  "verified": "ca8845c",
+  "scope": [
+    "工程规范",
+    "公共步进和算法",
+    "四模型",
+    "训练及调参",
+    "官网"
+  ],
+  "checks": [
+    "旧版 65 项测试",
+    "v1 独立复算及原四工况",
+    "v2 模型、断点和评测复算"
+  ],
+  "blockers": [
+    "手机端实际接收仍待用户确认"
+  ],
+  "next": "验证接口和四模型，完成开发集与冻结评测",
+  "recovery": "python -m harness.governance resume",
+  "review": null
+}
