@@ -1,0 +1,33 @@
+{
+  "id": "phase3",
+  "title": "灵伴魔方多面体磁吸小精灵·科幻仿真主视觉与野外摔倒自爬起演示",
+  "roles": {
+    "owner": "项目负责人",
+    "developer": "Antigravity",
+    "reviewer": "Codex"
+  },
+  "status": "推送",
+  "base": "5623f90",
+  "verified": "5623f90",
+  "scope": [
+    "开源仿真科幻环境下的掌上切角多面体魔方精灵三态主视觉（lakeside 与 sky/team 比例统一）",
+    "野外场景轮足跟拍→绊石摔倒→轮腿反撑自爬起→磁吸双翼飞起交互播放器",
+    "零变形六面磁吸模块化构型图及旧实验室链接兼容"
+  ],
+  "checks": [
+    {
+      "commit": "5623f90",
+      "command": "python -m harness.governance check",
+      "result": "主线基线、中文说明与冻结策略清单核对通过。"
+    },
+    {
+      "commit": "5623f90",
+      "command": "浏览器端到端核验 docs/index.html（桌面 1440x900、移动 375x812、野外四阶段动画器与 ?policy=ppo 重定向）",
+      "result": "修正 lakeside.webp 全脸黑晶屏与 1:1:1 切角立方比例与 sky/team 一致；三态切换、野外播放器与蓝图均正常，控制台 0 报错。"
+    }
+  ],
+  "blockers": [],
+  "next": "已按产品负责人指示修正 lakeside.webp 并将 codex/dev 合并推送至 main（尚未签发 Codex 独立复验记录，后续如需独立复审可随时补录）。",
+  "recovery": "python -m harness.governance resume",
+  "review": null
+}
