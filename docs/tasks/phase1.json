@@ -8,7 +8,7 @@
   },
   "status": "复验",
   "base": "ca8845c",
-  "verified": "7ab4af5",
+  "verified": "565835d",
   "scope": [
     "工程规范",
     "公共步进和算法",
@@ -66,6 +66,11 @@
       "commit": "7ab4af5",
       "command": "python -I tools/check_install.py",
       "result": "仓库外空环境安装 wheel，24 策略、经典控制和 48 次小车验证通过。"
+    },
+    {
+      "commit": "565835d",
+      "command": "python -m robot_control_lab verify runs/benchmark-v22-1213",
+      "result": "原目录 768 回合复验通过。Windows 导出归档时权重行尾会变为 CRLF，增加 LF 规则后按原文件摘要复验。"
     }
   ],
   "blockers": [
