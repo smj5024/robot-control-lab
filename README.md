@@ -58,7 +58,8 @@ python -m robot_control_lab.tuning --task rover --method pose --request "跟拍�
 python -m robot_control_lab.tuning --restore runs/tune.json --out runs/original.json
 ```
 
-默认对照对倒立摆使用新版 PPO、SAC，其余三个模型沿用原权重。
+[倒立摆新版实测](docs/results/balance-v23.md)中，PPO 通过 42/72，SAC 通过 51/72。
+两者采用 LQR 初值，带噪组仍全部超时。其余三个模型沿用原权重。
 只跑倒立摆可给 compare 加 `--task cartpole`，新旧策略同场复验用 `--holdout`。
 原版全量复现用 `--legacy`。verify 自动识别归档版本。
 

@@ -334,7 +334,7 @@ function seek(t) {
   };
   selected.forEach((p,i)=>{
     const f=frame(p), tag=i?"B":"A";
-    put("end"+tag,(time>=p.end?"末帧 · ":"")+f.t.toFixed(3)+" s / "+p.end.toFixed(3)+" s · "+outcomes.get(p.status));
+    put("end"+tag,(f===p.samples.at(-1)?"末帧 · ":"")+f.t.toFixed(3)+" s / "+p.end.toFixed(3)+" s · "+outcomes.get(p.status));
     put("s"+tag,tag+" "+displayValue(f.s[si]));
     put("u"+tag,tag+" "+(f.u ? displayValue(f.u[ai]) : "—"));
     states.push(p.samples.map(x=>[x.t,x.s[si]]));
