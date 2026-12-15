@@ -1,0 +1,30 @@
+{
+  "id": "precision",
+  "title": "倒立摆超过同观测条件的经典控制基线",
+  "roles": {
+    "developer": "Codex",
+    "reviewer": "Antigravity",
+    "owner": "项目负责人"
+  },
+  "base": "4b4ceee4998ade0a94b3300fd5e1aafa4b40082a",
+  "verified": "4b4ceee4998ade0a94b3300fd5e1aafa4b40082a",
+  "scope": [
+    "仅倒立摆。保留旧策略和计分，在开发组校准既有网络、估计状态，并在全新角度与随机源上独立复验。",
+    "六种学习策略逐一种子与同观测 PID、LQR 对照。成功数严格更高，越界不增。分开列出精度、用力、变化率和推理时间。"
+  ],
+  "checks": [
+    {
+      "commit": "4b4ceee4998ade0a94b3300fd5e1aafa4b40082a",
+      "command": "python -m harness.governance resume",
+      "result": "主线与唯一开发分支起点一致。上轮 PPO 42/72、SAC 51/72，噪声组零成功。"
+    }
+  ],
+  "status": "自测",
+  "blockers": [
+    "独立预审通过前不运行新留出组"
+  ],
+  "next": "按 codex/dev 提交独立预审后运行 python -m robot_control_lab.precision_study --holdout --out runs/precision-holdout-1215，再执行 --verify runs/precision-holdout-1215。按固定规则对照，禁止根据结果回调。",
+  "recovery": "python -m harness.governance resume",
+  "review": null,
+  "dev": "固定第 7 套响应。开发组 360 回合逐拍一致，校准六网各 19/24，PID、LQR 各 13/24，去掉网络的同系数方案 19/24。"
+}
