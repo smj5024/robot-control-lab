@@ -1,0 +1,16 @@
+{
+  "protocol": "lab-v2.3",
+  "extends": "lab-v2.2",
+  "steps": 32768,
+  "sha256_utf8_lf": {
+    "robot_control_lab/balance_weights/cartpole-ppo-11.json": "625497def93eb2a25a2a351aad61fec79c341a387fb37f09dff10df7291a2440",
+    "robot_control_lab/balance_weights/cartpole-ppo-22.json": "a4288192e777bab1c7968b6d6fc9cd7306d2c44039aac5420978cdd36f29ad52",
+    "robot_control_lab/balance_weights/cartpole-ppo-33.json": "926f23689ecef758a76e44fd20d389cd7bad00e86f1aea3e771b864cf9aa77b2",
+    "robot_control_lab/balance_weights/cartpole-sac-11.json": "3fb55d944897f2c6534d90319aff7839d96fb459ac98e415df85a7137f1dc9e8",
+    "robot_control_lab/balance_weights/cartpole-sac-22.json": "4f5002d97ca4d4e5efcfddbbbe76640d8d3f438f01600675f1bd1f88a5366abf",
+    "robot_control_lab/balance_weights/cartpole-sac-33.json": "7d94fd068db8c0e622231dfb069d6dc555bda27b5dafbd5720fda4a2f2810872",
+    "robot_control_lab/balance.py": "beb4a75bee83b8aa9f0c556e86115df4c2257c6a727ab2a38e8b7403f900598f",
+    "robot_control_lab/balance_training.py": "10ac7b0a273d2eba2add441635b40afb65a15f744375a61d4b3d0b489aa2fec3",
+    "docs/decisions/002-balance.md": "650b402c75fb438688b36d28da5aa2da5a7b0b8a97b39aac62de40cc8806ee01"
+  }
+}

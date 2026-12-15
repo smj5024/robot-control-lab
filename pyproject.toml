@@ -30,7 +30,7 @@ follow_imports = "silent"
 check_untyped_defs = true
 
 [tool.setuptools.package-data]
-robot_control_lab = ["weights/*.json"]
+robot_control_lab = ["weights/*.json", "balance_weights/*.json"]
 "controllers.rl" = ["weights/*.json"]
 replay = ["static/*"]
 

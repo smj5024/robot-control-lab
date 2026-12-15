@@ -56,4 +56,5 @@ jobs:
       - run: python -m mypy robot_control_lab harness controllers
       - run: >-
           python -m pytest tests/test_training_v2.py tests/test_study_v2.py
+          tests/test_balance_training.py tests/test_balance.py
           tests/test_mujoco_lab.py tests/test_speed.py tests/test_world_model.py

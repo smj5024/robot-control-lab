@@ -2,7 +2,24 @@
 
 这批实验对比统一步数下的小型策略。原有倒立摆教学 PPO 和三个历史权重仍由 `controllers.rl` 负责。
 
-## 在本机复现
+## 纠偏后的倒立摆
+
+安装 train 扩展后，按以下命令训练六个网络、对照初值并跑原组。
+恢复训练时第一条加 `--resume`。同目录仅恢复本机生成、参数匹配的断点。
+训练初值采用 LQR，推理不依赖 LQR。开发检查点与留出组见
+[倒立摆实验说明](decisions/002-balance.md)。
+
+```shell
+python -m robot_control_lab.balance_training --out runs/balance
+python tools/balance_initial.py --trained runs/balance
+python -m robot_control_lab compare --task cartpole --balance-weights runs/balance --out runs/check
+python -m robot_control_lab verify runs/check --balance-weights runs/balance
+```
+
+## 在本机复现 v2.2
+
+以下为历史训练入口。使用内置旧权重复跑时给 compare 加 `--legacy`。
+指定 `--weights` 也会按旧版读取。
 
 在项目根目录激活训练环境。开发时使用 Python 3.10、NumPy 1.26.4、Gymnasium 1.2.3、Stable-Baselines3 2.7.1、PyTorch 2.7.1 CPU。先做一次短训练估算耗时。
 

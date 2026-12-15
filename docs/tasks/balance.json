@@ -1,0 +1,35 @@
+{
+  "id": "balance",
+  "title": "第一阶段倒立摆 PPO/SAC 纠偏与独立复验",
+  "roles": {
+    "developer": "Codex",
+    "reviewer": "Antigravity",
+    "owner": "项目负责人"
+  },
+  "status": "自测",
+  "base": "07bfa8c",
+  "verified": "07bfa8c",
+  "scope": [
+    "固定 codex/dev，沿用第一阶段倒立摆动力学、评分和旧权重",
+    "对齐奖励、选模与四维稳态要求，检查 PPO 和 SAC",
+    "登记全新留出工况，冻结后复验"
+  ],
+  "checks": [
+    {
+      "commit": "07bfa8c",
+      "command": "python -m pytest -q",
+      "result": "基线 137 项通过，含本地 MuJoCo 资源"
+    },
+    {
+      "commit": "07bfa8c",
+      "command": "python -m robot_control_lab verify runs/benchmark-v22-1213",
+      "result": "768 条逐拍一致。倒立摆 PPO 与 SAC 各 0/72。"
+    }
+  ],
+  "blockers": [
+    "候选须通过预审再进入保留集"
+  ],
+  "next": "独立核对 codex/dev 最新提交后，执行 compare --out runs/balance-v23-1215 和 compare --holdout --out runs/balance-holdout-1215，分别 verify。旧归档用 --legacy。开发组初值 PPO 38/72、SAC 46/72，选模后 42/72、51/72，末步 18/72、0/72。直取最后权重仍会退化。",
+  "recovery": "python -m harness.governance resume",
+  "review": null
+}

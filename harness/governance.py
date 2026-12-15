@@ -130,7 +130,23 @@ def check_frozen(root: Path) -> None:
     )
     if not expected.issubset(files):
         raise ValueError("正式评测文件登记不完整")
-    for name, expected_hash in files.items():
+    supplement = root / "docs/decisions/weights-v2.3.json"
+    updates = json.loads(supplement.read_text(encoding="utf8"))["sha256_utf8_lf"]
+    balance = {
+        f"robot_control_lab/balance_weights/cartpole-{method}-{seed}.json"
+        for method in ("ppo", "sac")
+        for seed in (11, 22, 33)
+    }
+    balance.update(
+        {
+            "robot_control_lab/balance.py",
+            "robot_control_lab/balance_training.py",
+            "docs/decisions/002-balance.md",
+        }
+    )
+    if balance != set(updates) or balance.intersection(files):
+        raise ValueError("倒立摆登记不完整或与旧版重叠")
+    for name, expected_hash in {**files, **updates}.items():
         path = (root / name).resolve()
         if not path.is_relative_to(root.resolve()):
             raise ValueError("只核对本仓库文件")

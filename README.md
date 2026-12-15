@@ -58,7 +58,19 @@ python -m robot_control_lab.tuning --task rover --method pose --request "跟拍�
 python -m robot_control_lab.tuning --restore runs/tune.json --out runs/original.json
 ```
 
-[四模型对照结果](docs/results/benchmark-v2.md)已逐拍复算 768 条记录。调参只在开发集尝试，
+默认对照对倒立摆使用新版 PPO、SAC，其余三个模型沿用原权重。
+只跑倒立摆可给 compare 加 `--task cartpole`，新旧策略同场复验用 `--holdout`。
+原版全量复现用 `--legacy`。verify 自动识别归档版本。
+
+```python
+from robot_control_lab.balance import load_balance
+
+# 观测依次为位置、速度、杆角与角速度，目标为位置与杆角。角度用弧度。
+policy = load_balance("sac", 11)
+(force,) = policy.act((0.0, 0.0, 0.1, 0.0), (0.0, 0.0))
+```
+
+[历史四模型对照结果](docs/results/benchmark-v2.md)已逐拍复算 768 条记录。调参只在开发集尝试，
 最多三轮、每轮三个候选。默认参数需要单独审核才能更改。
 [中文调参实例](docs/tuning.md)包含平稳和精度的取舍。
 复训时另装 train 扩展，按[训练与断点说明](docs/training-v2.md)操作。

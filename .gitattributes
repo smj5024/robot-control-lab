@@ -1,2 +1,3 @@
 robot_control_lab/weights/*.json text eol=lf
+robot_control_lab/balance_weights/*.json text eol=lf
 docs/results/lab-v2.2-*.json text eol=lf

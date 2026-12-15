@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import robot_control_lab as lab
+from robot_control_lab.balance import load_balance
 from robot_control_lab.cases import TASKS
 from robot_control_lab.models import make_controller
 from robot_control_lab.study import WEIGHTS, _setup
@@ -26,8 +27,12 @@ def main() -> None:
             obs, target = sim.reset()
             result = sim.step(build().act(obs, target))
             assert len(result.applied) == len(sim.plant.actions)
+    for method in ("ppo", "sac"):
+        for seed in (11, 22, 33):
+            policy = load_balance(method, seed)
+            assert policy.act((0.0,) * 4, (0.0, 0.0)) == (0.0,)
     assert {"torch", "numpy", "mujoco", "gymnasium"}.isdisjoint(sys.modules)
-    print("独立安装通过，已验证经典控制与 24 份纯 Python 冻结权重。")
+    print("独立安装通过，已验证经典控制与 30 份纯 Python 冻结权重。")
 
 
 if __name__ == "__main__":
