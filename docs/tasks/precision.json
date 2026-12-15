@@ -7,7 +7,7 @@
     "owner": "项目负责人"
   },
   "base": "4b4ceee4998ade0a94b3300fd5e1aafa4b40082a",
-  "verified": "4b4ceee4998ade0a94b3300fd5e1aafa4b40082a",
+  "verified": "f3a7b08539deafad58e424b4074af34d1941bf73",
   "scope": [
     "仅倒立摆。保留旧策略和计分，在开发组校准既有网络、估计状态，并在全新角度与随机源上独立复验。",
     "六种学习策略逐一种子与同观测 PID、LQR 对照。成功数严格更高，越界不增。分开列出精度、用力、变化率和推理时间。"
@@ -17,14 +17,39 @@
       "commit": "4b4ceee4998ade0a94b3300fd5e1aafa4b40082a",
       "command": "python -m harness.governance resume",
       "result": "主线与唯一开发分支起点一致。上轮 PPO 42/72、SAC 51/72，噪声组零成功。"
+    },
+    {
+      "command": "python -m pytest -q",
+      "result": "234 项通过，含本轮 56 项。Ruff、mypy、治理与独立安装通过。",
+      "commit": "f3a7b08539deafad58e424b4074af34d1941bf73"
+    },
+    {
+      "command": "python -m robot_control_lab.precision_study --verify runs/precision-dev-1215",
+      "result": "360 回合一致。",
+      "commit": "f3a7b08539deafad58e424b4074af34d1941bf73"
+    },
+    {
+      "command": "python -m robot_control_lab.precision_study --verify runs/precision-holdout-1215",
+      "result": "720 回合逐拍一致，514 成功、206 超时、无越界。每个种子 38/48，PID 27、LQR 25、无网络 38。",
+      "commit": "f3a7b08539deafad58e424b4074af34d1941bf73"
+    },
+    {
+      "command": "Edge · runs/precision-replay-1215.html",
+      "result": "本机 720 回合、64800 拍的状态、推力和目标一致，375 px 与桌面复验通过。",
+      "commit": "f3a7b08539deafad58e424b4074af34d1941bf73"
     }
   ],
-  "status": "自测",
-  "blockers": [
-    "独立预审通过前不运行新留出组"
-  ],
-  "next": "按 codex/dev 提交独立预审后运行 python -m robot_control_lab.precision_study --holdout --out runs/precision-holdout-1215，再执行 --verify runs/precision-holdout-1215。按固定规则对照，禁止根据结果回调。",
+  "status": "用户确认",
+  "blockers": [],
+  "next": "执行 git merge-base --is-ancestor f3a7b08 origin/main 核实合并。下一轮需另登记工况，优先解决噪声下的末段车速与推力波动，保留变增益无网络对照。",
   "recovery": "python -m harness.governance resume",
-  "review": null,
-  "dev": "固定第 7 套响应。开发组 360 回合逐拍一致，校准六网各 19/24，PID、LQR 各 13/24，去掉网络的同系数方案 19/24。"
+  "review": {
+    "commit": "f3a7b08539deafad58e424b4074af34d1941bf73",
+    "by": "Antigravity",
+    "passed": true,
+    "summary": "先预审再独立逐拍复算 720 回合。12 对通过，无阻断。无网络方案同为 38/48，带噪仅 2/12，网络推理更慢。按要求保留各项对照和局限。"
+  },
+  "dev": "固定第 7 套响应。开发组 360 回合逐拍一致，校准六网各 19/24，PID、LQR 各 13/24，去掉网络的同系数方案 19/24。",
+  "approved": "f3a7b08539deafad58e424b4074af34d1941bf73",
+  "approval_scope": "按负责人本轮既有指示，完成基本测试和验证后推送唯一分支并合入 main，合入情况以远端 Git 为准。"
 }

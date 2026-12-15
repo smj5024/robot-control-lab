@@ -4,6 +4,37 @@
 基线，再在相同的初态和外界输入下比较学习策略。每个回合都保存真实状态、
 观测、目标和执行器动作，包含失败和超时。当前成果来自数学模型和物理仿真。
 
+## 倒立摆专项
+
+用统一估计器比较 PID、LQR、原始网络、校准后的 PPO 和 SAC。
+既有四模型基准继续用 compare，专项使用独立入口，不覆盖原归档。
+下面先跑开发组，输出目录需使用新名字。
+
+```shell
+python -m robot_control_lab.precision_study --out runs/precision-dev
+python -m robot_control_lab.precision_study --verify runs/precision-dev
+```
+
+[专项对照和限制](docs/results/precision.md)记录 48 个留出工况和复验命令。
+将生成的 `episodes.jsonl` 加载到双策略回放即可查看轨迹。
+使用公共仿真器时按下例连接控制器与观测器，只需要 Python 标准库。
+
+```python
+from robot_control_lab import Simulator, build_cases
+from robot_control_lab.observer import CartObserver
+from robot_control_lab.precision import controller
+
+case = build_cases("cartpole", "dev")[0]
+sim = Simulator(case, estimator=CartObserver())
+actor = controller("ppo", 33)
+actor.reset()
+state, target = sim.reset()
+while not sim.done:
+    result = sim.step(actor.act(state, target))
+    state, target = result.observation, result.target
+print(result.success)
+```
+
 ## 先跑一个实验
 
 Python 3.10 起可用。核心包不需要第三方库。矩阵算法和完整对照用 linear 扩展。
@@ -69,7 +100,7 @@ python -m robot_control_lab.tuning --task rover --method pose --request "跟拍�
 python -m robot_control_lab.tuning --restore runs/tune.json --out runs/original.json
 ```
 
-[倒立摆新版实测](docs/results/balance-v23.md)中，PPO 通过 42/72，SAC 通过 51/72。
+[四模型基准中的倒立摆实测](docs/results/balance-v23.md)中，PPO 通过 42/72，SAC 通过 51/72。
 两者采用 LQR 初值，带噪组仍全部超时。其余三个模型沿用原权重。
 只跑倒立摆可给 compare 加 `--task cartpole`，新旧策略同场复验用 `--holdout`。
 原版全量复现用 `--legacy`。verify 自动识别归档版本。
