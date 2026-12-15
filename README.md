@@ -30,6 +30,17 @@ python -m robot_control_lab verify runs/my-rover
 阅读[模型和物理量](docs/model-design.md)可核对坐标正方向、稳定范围和偏差。
 [倒立摆噪声复盘](docs/results/noise-study.md)解释了杆竖直时小车为何还会超时。
 
+## 简化轮足底盘
+
+[第一阶段开发实验](docs/results/wheel-leg.md)将腿长锁定，双轮同速直立。
+先装 linear 扩展，再运行以下命令。回放文件仍为 `episodes.jsonl`。
+这组数据独立于上面四个模型的正式成绩。
+
+```shell
+python -m robot_control_lab.wheel_leg --out runs/my-wheel
+python -m robot_control_lab.wheel_leg --verify runs/my-wheel
+```
+
 ## 从其他项目调用
 
 安装 wheel 后，在自己的程序里创建控制器。每个回合开始先重置。

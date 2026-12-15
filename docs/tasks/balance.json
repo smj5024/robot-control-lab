@@ -6,7 +6,7 @@
     "reviewer": "Antigravity",
     "owner": "项目负责人"
   },
-  "status": "用户确认",
+  "status": "已合并",
   "base": "07bfa8c",
   "verified": "bc8e146430e157eaa17906d21a05fdf8dfdec7ab",
   "scope": [
@@ -62,7 +62,7 @@
     }
   ],
   "blockers": [],
-  "next": "核对终审记录及主线同步结果。后续单独验证第一阶段锁腿轮足平衡，避免把倒立摆成绩当成轮足实测。再做训练要登记新的保留工况。",
+  "next": "999e5d1 经 Antigravity 增量复核并已快进合入 main。现按 wheel-leg.json 继续。",
   "recovery": "python -m harness.governance resume",
   "review": {
     "commit": "bc8e146430e157eaa17906d21a05fdf8dfdec7ab",

@@ -1,0 +1,32 @@
+{
+  "id": "wheel-leg",
+  "title": "第一阶段锁腿轮足迁移开发验证",
+  "roles": {
+    "developer": "Codex",
+    "reviewer": "Antigravity",
+    "owner": "项目负责人"
+  },
+  "scope": [
+    "只测平地、纯滚动、锁腿直立，双轮同速。第二阶段再细化关节与接触。",
+    "只用开发集。标称离散 LQR 及原始与缩放后 PPO/SAC 各三个种子，报告全部失败。"
+  ],
+  "base": "999e5d1a354a036e075f14791e1ea3051a9c7176",
+  "verified": "999e5d1a354a036e075f14791e1ea3051a9c7176",
+  "checks": [
+    {
+      "command": "git rev-parse HEAD origin/main",
+      "commit": "999e5d1a354a036e075f14791e1ea3051a9c7176",
+      "result": "倒立摆修复 999e5d1 已独立复核并合入，主线和唯一分支一致。"
+    }
+  ],
+  "status": "自测",
+  "blockers": [],
+  "next": "按本条记录的开发提交和 Git 历史检查独立审核及主线状态。已获得完成验证后推送合入的指示。下一轮新登记状态估计与带噪验证，禁止沿用已测工况作为盲测。",
+  "recovery": "python -m harness.governance resume",
+  "review": null,
+  "working_tree_checks": [
+    "python -m pytest -q 通过 178 项，含轮足 18 项。Ruff、mypy、独立安装均通过。",
+    "python -m robot_control_lab.wheel_leg --verify runs/wheel-leg-dev-1215 共 312 回合，成功 191、超时 121、物理越界 0。",
+    "Edge 载入 312 条轨迹。首帧、首拍与末帧核对一致。"
+  ]
+}

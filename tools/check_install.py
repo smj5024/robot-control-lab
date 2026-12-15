@@ -8,6 +8,7 @@ from robot_control_lab.balance import load_balance
 from robot_control_lab.cases import TASKS
 from robot_control_lab.models import make_controller
 from robot_control_lab.study import WEIGHTS, _setup
+from robot_control_lab.wheel_leg import WheelLeg, controller
 
 
 def main() -> None:
@@ -31,6 +32,11 @@ def main() -> None:
         for seed in (11, 22, 33):
             policy = load_balance(method, seed)
             assert policy.act((0.0,) * 4, (0.0, 0.0)) == (0.0,)
+    drive = controller("raw-ppo", seed=22)
+    model = WheelLeg()
+    torque = drive.act(model.initial, model.reference(0))
+    assert 0 < torque[0] <= 0.6
+    assert len(model.advance(model.initial, torque, 0.0)) == 4
     assert {"torch", "numpy", "mujoco", "gymnasium"}.isdisjoint(sys.modules)
     print("独立安装通过，已验证经典控制与 30 份纯 Python 冻结权重。")
 
