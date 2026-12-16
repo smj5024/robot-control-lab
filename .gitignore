@@ -7,3 +7,20 @@ __pycache__/
 /build/
 /dist/
 /runs/
+
+# 本机交接、评审与实验原始输出。公开报告放在 docs/experiments。
+/tasks/
+/collaboration/
+/reviews/
+/results/
+/private/
+/docs/**/tasks/
+/docs/**/collaboration/
+/docs/**/reviews/
+/docs/**/results/
+/docs/**/private/
+/docs/**/runs/
+/docs/**/*.json
+*.jsonl
+*.log
+*.sqlite

@@ -30,10 +30,16 @@ jobs:
           persist-credentials: false
       - name: Setup Pages
         uses: actions/configure-pages@v5
+      - name: Stage public website only
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          git archive HEAD:docs .nojekyll index.html lab.html trace-v2.html \
+            control-loop.svg spirit.css spirit.js art/lakeside.webp art/sky.webp art/team.webp \
+            experiments/cartpole-results.png | tar -x -C "$RUNNER_TEMP/site"
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: ${{ runner.temp }}/site
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

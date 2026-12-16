@@ -1,8 +1,6 @@
 """世界模型的采样隔离、开环递推、物理复验和上游环境边界。"""
 
-import json
 from math import pi
-from pathlib import Path
 
 import pytest
 
@@ -80,16 +78,16 @@ def test_physics_replay() -> None:
     paired = report["holdout_mujoco"]
     assert paired["selected"]["gain"] == best["gain"]
     assert paired["baseline"]["gain"] == 1.0
-    saved = Path(__file__).parents[1] / "docs/results/world-model.json"
-    expected = json.loads(saved.read_text(encoding="utf-8"))
+    # 保留 5268769 的同版本位置误差基准（米），不同物理引擎版本只比工况和成功数。
+    expected = {"baseline": 0.04573803419827245, "selected": 0.035336943900941165}
+    assert paired.keys() == expected.keys()
     for label, row in paired.items():
         assert tuple(r["variant"] for r in row["episodes"]) == HOLDOUT
         assert row["steps"] == 480
         assert row["successes"] == 4
-        if report["mujoco"] == expected["mujoco"]:
-            recorded = expected["holdout_mujoco"][label]
+        if report["mujoco"] == "3.4.0":
             assert row["mean_position_rmse_m"] == pytest.approx(
-                recorded["mean_position_rmse_m"], abs=5e-4
+                expected[label], abs=5e-4
             )
 
 

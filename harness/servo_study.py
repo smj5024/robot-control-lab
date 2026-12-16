@@ -24,14 +24,13 @@ from .servo_cases import Trial, plan
 from .servo_score import points, summarize
 from .servo_tune import DEV, METHODS, ROOT, build, load, sources
 
-TASK = ROOT / "docs/tasks/servo.json"
+APPROVAL = ROOT / "configs/servo-approval.json"
 
 
 def frozen() -> dict[str, str]:
-    """返回本轮正式评测依赖文件的摘要映射，包含记录、规则和权重。"""
+    """返回本轮正式评测依赖文件的摘要映射，包含配置、规则和权重。"""
     names = [
         DEV.relative_to(ROOT).as_posix(),
-        "docs/decisions/004-servo.md",
         "harness/servo_study.py",
         "robot_control_lab/core.py",
         "robot_control_lab/balance.py",
@@ -135,6 +134,25 @@ def collect(path: Path, rows: Iterator[dict], verify: bool) -> list[dict]:
     return result
 
 
+def compatible(info: dict, original: dict) -> bool:
+    """核对本次清单 info 与原清单 original，兼容两份已归档的旧入口清单。"""
+    if encode(info) == encode(original):
+        return True
+    # 只有原始清单全文匹配才允许旧文件布局和优化历史。控制参数、
+    # 运行环境、工况和权重仍逐项比对，后续还要逐拍复算并核对汇总。
+    legacy = {
+        "2527a0f070ae5a1c33dabe2a8afaf0901295b149958b92863718f10670e47bd4",
+        "83a359915bdec6e7787261c9402774e12462d596e36f7bc69f8c73c183dda557",
+    }
+    if sha256(encode(original).encode()).hexdigest() not in legacy:
+        return False
+    for method, design in info["selected"].items():
+        if any(original["selected"][method][k] != v for k, v in design.items()):
+            return False
+    previous = {k: original[k] for k in ("selected", "files", "reviewed")}
+    return encode(info | previous) == encode(original)
+
+
 def run(out: Path, *, holdout: bool = False, verify: bool = False) -> dict:
     """在新目录 out 运行评测或按 verify 复算，holdout 仅用于新建正式组。"""
     if verify and holdout:
@@ -148,14 +166,14 @@ def run(out: Path, *, holdout: bool = False, verify: bool = False) -> dict:
     files = frozen()
     commit = ""
     if holdout:
-        task = json.loads(TASK.read_bytes())
-        commit = authorize(task.get("pre_review", {}), files)
+        review = json.loads(APPROVAL.read_bytes()) if APPROVAL.is_file() else {}
+        commit = authorize(review, files)
     selected = load()["selected"]
     trials = plan(holdout)
     pool = roster(selected)
     info = manifest(holdout, selected, trials, list(pool), files, commit)
     if verify:
-        if encode(info) != encode(original):
+        if original is None or not compatible(info, original):
             raise ValueError("控制器、实验环境或工况已变更")
     else:
         out.mkdir(parents=True, exist_ok=False)

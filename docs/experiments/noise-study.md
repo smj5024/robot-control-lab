@@ -82,14 +82,19 @@ LQR 能通过这两组延迟测试，用力代价有所增加。实际力平方�
 
 ## 复算
 
-在仓库根目录安装 `.[linear]` 并备好原存档及六个旧策略文件。命令使用新目录。
+安装 `.[linear]` 后在仓库根目录执行。用含提交 `2ded6f2` 的 Git 克隆提取六个
+4,096 步试跑策略。`git archive` 只导出文件，工作分支保持不变。使用新的输出目录。
 
 ```powershell
-python -m robot_control_lab.noise_study --history runs/cartpole-comparison-v1 --weights runs/train-v2-1213 --out runs/noise-study-review
+python -m harness cartpole-comparison --out runs/noise/v1
+git archive --format=zip --output=runs/noise/snapshots.zip 2ded6f2 robot_control_lab/weights
+Expand-Archive -LiteralPath runs/noise/snapshots.zip -DestinationPath runs/noise/trial
+python -m robot_control_lab.noise_study --history runs/noise/v1 `
+  --weights runs/noise/trial/robot_control_lab/weights --out runs/noise/study
 ```
 
 `summary.json` 包含旧记录摘要、超限分解和开发组结果。`dev.jsonl` 保留逐拍输入、
 状态与判定。两次运行的 168 条轨迹及指标除推理耗时外逐项一致。旧记录
 `episodes.jsonl` 的 SHA-256 前 12 位是 `8c7435f20603`。策略集合摘要以
 `2b38d472641e` 开头。程序检查全部策略摘要和开发组配置，
-不会自动读取随包更新的内置权重。缺少原存档时不能复现本次结果。
+如误用当前随包的 32,768 步权重，程序会拒绝复算。

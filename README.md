@@ -8,12 +8,13 @@
 
 PID 与 LQR 各用 9 个新设计，在开发组选择后冻结。新 96 个工况上两者各通过
 77 例，校准 PPO、SAC 与变增益反馈各通过 78 例。传统方案回中更快，综合分更高。
-[五项评分和完整对照](docs/results/servo.md)包含误差、用力、恢复时间及配对区间。
-[调参过程](docs/results/servo-dev.md)保留所有设计、增益和 Q、R 的取法。
-在源码目录安装 linear 扩展后运行开发实验，正式组复算要求见 harness/PROTOCOL.md。
+[五项评分和完整对照](docs/experiments/servo.md)包含误差、用力、恢复时间及配对区间。
+[调参过程](docs/experiments/servo-dev.md)保留所有设计、增益和 Q、R 的取法。
+在源码目录安装 `linear` 扩展，执行下面的命令复核 1,280 个调参回合并运行开发组对照。
+正式组复算要求见[实验规则](harness/PROTOCOL.md)。
 
 ```shell
-python -m harness.servo_tune --verify docs/results/servo-dev.json
+python -m harness.servo_tune --replay
 python -m harness.servo_study --out runs/my-servo-dev
 ```
 
@@ -28,7 +29,7 @@ python -m robot_control_lab.precision_study --out runs/precision-dev
 python -m robot_control_lab.precision_study --verify runs/precision-dev
 ```
 
-[专项对照和限制](docs/results/precision.md)记录 48 个留出工况和复验命令。
+[专项对照和限制](docs/experiments/precision.md)记录 48 个留出工况和复验命令。
 将生成的 `episodes.jsonl` 加载到双策略回放即可查看轨迹。
 使用公共仿真器时按下例连接控制器与观测器，只需要 Python 标准库。
 
@@ -72,11 +73,11 @@ python -m robot_control_lab verify runs/my-rover
 
 每个任务另有 PPO、SAC 各三个训练种子。统一按四组工况进行比较。
 阅读[模型和物理量](docs/model-design.md)可核对坐标正方向、稳定范围和偏差。
-[倒立摆噪声复盘](docs/results/noise-study.md)解释了杆竖直时小车为何还会超时。
+[倒立摆噪声复盘](docs/experiments/noise-study.md)解释了杆竖直时小车为何还会超时。
 
 ## 简化轮足底盘
 
-[第一阶段开发实验](docs/results/wheel-leg.md)将腿长锁定，双轮同速直立。
+[第一阶段开发实验](docs/experiments/wheel-leg.md)将腿长锁定，双轮同速直立。
 先装 linear 扩展，再运行以下命令。回放文件仍为 `episodes.jsonl`。
 这组数据独立于上面四个模型的正式成绩。
 
@@ -113,7 +114,7 @@ python -m robot_control_lab.tuning --task rover --method pose --request "跟拍�
 python -m robot_control_lab.tuning --restore runs/tune.json --out runs/original.json
 ```
 
-[四模型基准中的倒立摆实测](docs/results/balance-v23.md)中，PPO 通过 42/72，SAC 通过 51/72。
+[四模型基准中的倒立摆实测](docs/experiments/balance-v23.md)中，PPO 通过 42/72，SAC 通过 51/72。
 两者采用 LQR 初值，带噪组仍全部超时。其余三个模型沿用原权重。
 只跑倒立摆可给 compare 加 `--task cartpole`，新旧策略同场复验用 `--holdout`。
 原版全量复现用 `--legacy`。verify 自动识别归档版本。
@@ -126,7 +127,7 @@ policy = load_balance("sac", 11)
 (force,) = policy.act((0.0, 0.0, 0.1, 0.0), (0.0, 0.0))
 ```
 
-[历史四模型对照结果](docs/results/benchmark-v2.md)已逐拍复算 768 条记录。调参只在开发集尝试，
+[历史四模型对照结果](docs/experiments/benchmark-v2.md)已逐拍复算 768 条记录。调参只在开发集尝试，
 最多三轮、每轮三个候选。默认参数需要单独审核才能更改。
 [中文调参实例](docs/tuning.md)包含平稳和精度的取舍。
 复训时另装 train 扩展，按[训练与断点说明](docs/training-v2.md)操作。
@@ -161,9 +162,9 @@ python -m robot_control_lab.world_model --out runs/my-world.json
 | 调初态和 LQR 的 Q、R，观察动画 | [离线参数实验](examples/lqr-lab.html) |
 | 在同一时间轴上检查真实轨迹 | [回放使用说明](replay/README.md) |
 | 查正式工况、奖励、训练预算和选模规则 | [冻结协议](docs/experiment-protocol.md) |
-| 看 24 工况正式对照结论、图表与详细数据 | [正式对照结果](docs/results/benchmark-v1.md) |
+| 看 24 工况正式对照结论、图表与详细数据 | [正式对照结果](docs/experiments/benchmark-v1.md) |
 | 重跑评测、审计和训练 | [复现步骤](docs/reproduce.md) |
-| 看 Codex 和 Antigravity 如何对齐、返工与验收 | [协作记录](docs/collaboration/README.md) |
+| 参与开发、接手任务或复核实验 | [开发规范](AGENTS.md) · [当前进展](PROJECT_STATUS.md) |
 
 ### 教学基准
 
@@ -171,7 +172,7 @@ python -m robot_control_lab.world_model --out runs/my-world.json
 
 ### 历史正式对照
 
-四类工况分别考察小角度、较大倾角、近直立观测噪声与外力脉冲。每类 6 个配对样本，两个传统控制器与 3 个 PPO 冻结快照各自独立运行；完整批次共 120 个回合。发布前还会独立复算记录并核对模型来源，详见[正式对照结果](docs/results/benchmark-v1.md)。
+四类工况分别考察小角度、较大倾角、近直立观测噪声与外力脉冲。每类 6 个配对样本，两个传统控制器与 3 个 PPO 冻结快照各自独立运行；完整批次共 120 个回合。发布前还会独立复算记录并核对模型来源，详见[正式对照结果](docs/experiments/benchmark-v1.md)。
 
 ## 开发与验证
 

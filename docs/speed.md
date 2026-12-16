@@ -30,8 +30,7 @@
 
 ## 本地复验
 
-需先按 MuJoCo 实验说明准备模型。脚本只读取本地文件，输出到新文件。
-原始分段记录在 [speed-v1.json](results/speed-v1.json)，包含引擎版本和模型提交。
+按[多形态仿真说明](mujoco-lab.md)准备模型。以下命令将分段记录、引擎版本和模型提交写入新的本地文件。
 
 ```powershell
 $env:RCL_MUJOCO_MODELS = "runs/mujoco-sources-v1"

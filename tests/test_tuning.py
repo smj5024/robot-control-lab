@@ -146,10 +146,15 @@ def test_explicit_change_and_restore(
         load_controller(path)
 
 
-def test_recorded_rover_trials() -> None:
-    """校验随项目保存的小车实验，检查候选数、入选条件与工况，返回 None。"""
-    root = Path(__file__).resolve().parents[1]
-    data = tuning._read(root / "docs" / "results" / "tuning-v2.json")
+def test_recorded_rover_trials(tmp_path: Path) -> None:
+    """在 tmp_path (Path) 重跑小车调参，核对三轮九组候选与原结果，无返回值。"""
+    path = tmp_path / "rover.json"
+    tune("rover", "pose", "跟拍时平稳一些，不要突然加速", path, rounds=3)
+    data = tuning._read(path)
+    assert data["selected"]["params"] == pytest.approx(
+        {"k_position": 2.0, "k_lateral": 13.248, "k_heading": 2.55}
+    )
+    assert data["selected"]["metrics"]["rmse"] == pytest.approx(0.03995500419734041)
     assert data["split"] == "dev"
     assert data["task"] == "rover"
     assert data["budget"] == {"rounds": 3, "per_round": 3}

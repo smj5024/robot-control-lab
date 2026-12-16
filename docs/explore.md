@@ -15,7 +15,7 @@ RMSE 仍比 PI 高 0.00539 rad/s。按试验规则，余下 8 个工况只复验
 
 这三项分别检验引入学习补偿、减少电压惩罚以鼓励跟踪、缩小网络以适应
 低采样量。后两项以第一组组合策略为参照，各改一个条件。
-[完整记录](results/explore-v2.json) 含配置、消耗、种子、三份推理权重、
+复跑生成的 `runs/explore-motor.json` 包含配置、消耗、种子、三份推理权重、
 开发指标和拒绝原因。无越界和超时。复验时原 PI 转速 RMSE 为
 9.76862 rad/s，复验目标转速比选参组高，两组数值不直接比较。
 
@@ -43,16 +43,7 @@ RMSE 仍比 PI 高 0.00539 rad/s。按试验规则，余下 8 个工况只复验
 
 ## 运行和恢复
 
-在项目根目录复算已有结果。复算只使用标准库和项目代码，检查文件摘要、
-工况、网络布局、用量和全部成功训练的策略，再核对入选与复验结果。
-浮点 RMSE 允许 1e−10 相对或 1e−12 绝对的求和差异。
-
-```powershell
-python -m robot_control_lab.explore --verify docs/results/explore-v2.json
-python -m pytest tests/test_explore.py -q
-```
-
-需要重新训练时使用安装了 `train` 扩展的环境和新文件名。每次命令都会
+在项目根目录运行，使用安装了 `train` 扩展的环境和新文件名。每次训练都会
 启用独立的一轮预算。已有输出不会覆盖。候选出现数值或训练错误时，
 记录异常和已消费拍数。中断时保留最近写入的记录，未完成的文件不能加载。
 
@@ -61,14 +52,20 @@ $env:OMP_NUM_THREADS = "1"
 $env:OPENBLAS_NUM_THREADS = "1"
 $env:MKL_NUM_THREADS = "1"
 python -m robot_control_lab.explore --out runs/explore-motor.json
+python -m robot_control_lab.explore --verify runs/explore-motor.json
+python -m pytest tests/test_explore.py -q
 ```
+
+已有本地结果时可直接运行 `--verify`，只需要标准库和项目代码。
+程序检查文件摘要、工况、网络布局、用量和所有训练成功的策略，再核对入选与复验结果。
+浮点 RMSE 允许 1e−10 相对或 1e−12 绝对的求和差异。
 
 ```python
 from pathlib import Path
 
 from robot_control_lab.explore import load_controller
 
-path = Path("docs/results/explore-v2.json")
+path = Path("runs/explore-motor.json")
 selected = load_controller(path)
 original = load_controller(path, original=True)
 ```

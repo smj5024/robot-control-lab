@@ -1,0 +1,590 @@
+{
+  "protocol": "servo-v1",
+  "records": [
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 57.78240713230143
+        },
+        "success": 47
+      },
+      "design": {
+        "index": -1,
+        "method": "pid",
+        "params": {
+          "angle_kd": 8.6,
+          "angle_kp": 44.3,
+          "position_kd": 0.148,
+          "position_ki": 0.00444,
+          "position_kp": 0.111,
+          "tilt_limit_rad": 0.20943951023931956
+        }
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.56571093797955
+        },
+        "success": 53
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          12.225054274841193,
+          12.514856155560866,
+          64.67664631493719,
+          17.465396343616707,
+          0.02731864124110263
+        ],
+        "index": 0,
+        "method": "pid",
+        "params": {
+          "angle_kd": 17.465396343616707,
+          "angle_kp": 64.67664631493719,
+          "position_kd": 0.1934988418326591,
+          "position_ki": 0.0004223880302648491,
+          "position_kp": 0.18898990174245953,
+          "tilt_limit_rad": 0.20943951023931956
+        },
+        "radius": 0.9998506816931891
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.89545640319716
+        },
+        "success": 53
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          10.746506073108677,
+          10.99621024297624,
+          60.99757610547185,
+          15.870292203859062,
+          0.012199515221094361
+        ],
+        "index": 1,
+        "method": "pid",
+        "params": {
+          "angle_kd": 15.870292203859062,
+          "angle_kp": 60.99757610547185,
+          "position_kd": 0.18027290500793872,
+          "position_ki": 0.00019999999999999985,
+          "position_kp": 0.17616589802705263,
+          "tilt_limit_rad": 0.20943951023931956
+        },
+        "radius": 0.9999242314234884
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.91913788729237
+        },
+        "success": 53
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          7.754295952964266,
+          8.02468731936967,
+          51.88333584009208,
+          12.481400050017122,
+          0.010376667168018407
+        ],
+        "index": 2,
+        "method": "pid",
+        "params": {
+          "angle_kd": 12.481400050017122,
+          "angle_kp": 51.88333584009208,
+          "position_kd": 0.15466791387705475,
+          "position_ki": 0.00019999999999999985,
+          "position_kp": 0.14944305429878665,
+          "tilt_limit_rad": 0.20943951023931956
+        },
+        "radius": 0.9999106639917048
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 65.90311457492592
+        },
+        "success": 52
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          8.72436404141941,
+          9.796357279945854,
+          54.57582928427181,
+          15.310146575452407,
+          0.028069277863442696
+        ],
+        "index": 3,
+        "method": "pid",
+        "params": {
+          "angle_kd": 15.310146575452407,
+          "angle_kp": 54.57582928427181,
+          "position_kd": 0.17949992530427863,
+          "position_ki": 0.0005143170196688513,
+          "position_kp": 0.15982336632569036,
+          "tilt_limit_rad": 0.15707963267948966
+        },
+        "radius": 0.9997847309611695
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.06540090490674
+        },
+        "success": 52
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          8.024487653568753,
+          8.980014962116346,
+          52.648618471228936,
+          14.38143003425383,
+          0.017407160803954633
+        ],
+        "index": 4,
+        "method": "pid",
+        "params": {
+          "angle_kd": 14.38143003425383,
+          "angle_kp": 52.648618471228936,
+          "position_kd": 0.1705650636782366,
+          "position_ki": 0.0003306290138167098,
+          "position_kp": 0.15239387868394605,
+          "tilt_limit_rad": 0.15707963267948966
+        },
+        "radius": 0.9998550305521962
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.19377725916974
+        },
+        "success": 52
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          6.270162135102262,
+          7.0510587660412,
+          47.08367918226276,
+          12.028570327104882,
+          0.009416735836452545
+        ],
+        "index": 5,
+        "method": "pid",
+        "params": {
+          "angle_kd": 12.028570327104882,
+          "angle_kp": 47.08367918226276,
+          "position_kd": 0.1497559003141253,
+          "position_ki": 0.00019999999999999985,
+          "position_kp": 0.13315727363708244,
+          "tilt_limit_rad": 0.15707963267948966
+        },
+        "radius": 0.9998997082647387
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 65.99194654228454
+        },
+        "success": 52
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          16.129536314088288,
+          15.444538501228884,
+          76.27200441041751,
+          19.82908253586132,
+          0.018994337514983514
+        ],
+        "index": 6,
+        "method": "pid",
+        "params": {
+          "angle_kd": 19.82908253586132,
+          "angle_kp": 76.27200441041751,
+          "position_kd": 0.20249288871605178,
+          "position_ki": 0.0002490341988755864,
+          "position_kp": 0.21145727255487945,
+          "tilt_limit_rad": 0.2617993877991494
+        },
+        "radius": 0.9999214038416487
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.71503360533103
+        },
+        "success": 53
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          13.202952089559446,
+          12.776982113254906,
+          69.76186278346577,
+          17.19228052352318,
+          0.013952372556693144
+        ],
+        "index": 7,
+        "method": "pid",
+        "params": {
+          "angle_kd": 17.19228052352318,
+          "angle_kp": 69.76186278346577,
+          "position_kd": 0.18315138964843083,
+          "position_ki": 0.00019999999999999985,
+          "position_kp": 0.18924411425719562,
+          "tilt_limit_rad": 0.2617993877991494
+        },
+        "radius": 0.9999294770658357
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.8387922418843
+        },
+        "success": 53
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          8.861153437947372,
+          8.705564568053633,
+          56.14327879197393,
+          12.710543221978206,
+          0.011228655758394776
+        ],
+        "index": 8,
+        "method": "pid",
+        "params": {
+          "angle_kd": 12.710543221978206,
+          "angle_kp": 56.14327879197393,
+          "position_kd": 0.15505978196090242,
+          "position_ki": 0.00019999999999999985,
+          "position_kp": 0.1578177308405342,
+          "tilt_limit_rad": 0.2617993877991494
+        },
+        "radius": 0.9999154161232171
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 54.7495307224801
+        },
+        "success": 38
+      },
+      "design": {
+        "index": -1,
+        "method": "lqr",
+        "params": {
+          "q_angle": 1.0,
+          "r_force": 0.1
+        }
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.8915424358324
+        },
+        "success": 53
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          12.018986066703729,
+          12.05159690473878,
+          65.09623463627823,
+          17.011696554458496
+        ],
+        "index": 0,
+        "method": "lqr",
+        "params": {
+          "q_angle": 0.000715162357692852,
+          "q_omega": 0.16969862750938852,
+          "q_position": 3.535608676744746,
+          "q_velocity": 0.29397753338817256,
+          "r_force": 0.007151623576928518
+        },
+        "radius": 0.8399990432487878
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 67.00875465307689
+        },
+        "success": 53
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          10.748370533575368,
+          10.979809456538886,
+          61.01684145778397,
+          15.855367764411215
+        ],
+        "index": 1,
+        "method": "lqr",
+        "params": {
+          "q_angle": 0.079527085939713,
+          "q_omega": 0.11309599293599357,
+          "q_position": 3.494061554218746,
+          "q_velocity": 0.31331536690554773,
+          "r_force": 0.009859047949426042
+        },
+        "radius": 0.8328512400964383
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.90316379805353
+        },
+        "success": 53
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          7.862583892586773,
+          8.144395375615925,
+          52.092635842238515,
+          12.947478047845037
+        ],
+        "index": 2,
+        "method": "lqr",
+        "params": {
+          "q_angle": 2.980923414072093,
+          "q_omega": 6.67973406999607e-05,
+          "q_position": 1.018341815180208,
+          "q_velocity": 0.000667973406999607,
+          "r_force": 0.0066797340699960685
+        },
+        "radius": 0.88716974519647
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.36665929295279
+        },
+        "success": 52
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          8.439674059508421,
+          9.108598875734337,
+          55.18732928892856,
+          14.575291991291282
+        ],
+        "index": 3,
+        "method": "lqr",
+        "params": {
+          "q_angle": 0.0014402166514280005,
+          "q_omega": 0.4620996055535398,
+          "q_position": 3.2415513041737274,
+          "q_velocity": 0.29490887362130475,
+          "r_force": 0.014402166514280003
+        },
+        "radius": 0.8613650870076174
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.33305732988154
+        },
+        "success": 52
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          7.865721421169415,
+          8.595605123883363,
+          53.10811442354198,
+          13.966947150230347
+        ],
+        "index": 4,
+        "method": "lqr",
+        "params": {
+          "q_angle": 0.0017821593690082957,
+          "q_omega": 0.41837155755867544,
+          "q_position": 3.266390350211293,
+          "q_velocity": 0.31345593286102275,
+          "r_force": 0.017821593690082953
+        },
+        "radius": 0.8600589256567389
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.2282095668714
+        },
+        "success": 52
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          6.269339312254094,
+          7.035829212799668,
+          47.10417801480488,
+          12.014326594040902
+        ],
+        "index": 5,
+        "method": "lqr",
+        "params": {
+          "q_angle": 2.0507729580524305,
+          "q_omega": 0.030722998720343193,
+          "q_position": 1.7812897415274453,
+          "q_velocity": 0.13721430169978113,
+          "r_force": 0.018698633220278846
+        },
+        "radius": 0.8713153489946295
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.17191447886589
+        },
+        "success": 52
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          16.119950195450684,
+          15.403386646687576,
+          76.30527001434555,
+          19.793360287375567
+        ],
+        "index": 6,
+        "method": "lqr",
+        "params": {
+          "q_angle": 0.0039030750617439114,
+          "q_omega": 0.035581629702226066,
+          "q_position": 3.6552653062315525,
+          "q_velocity": 0.30524998900447736,
+          "r_force": 0.0037077087942393653
+        },
+        "radius": 0.8216889870943712
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 66.75585087925873
+        },
+        "success": 53
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          13.208424703619668,
+          12.760513771550364,
+          69.78099854384813,
+          17.18465432624584
+        ],
+        "index": 7,
+        "method": "lqr",
+        "params": {
+          "q_angle": 2.8396350274014845,
+          "q_omega": 2.1883568489784554e-05,
+          "q_position": 1.1356858920197084,
+          "q_velocity": 0.02465719701031772,
+          "r_force": 0.0021743147021767713
+        },
+        "radius": 0.878353848124538
+      }
+    },
+    {
+      "all": {
+        "failure": 0,
+        "points": {
+          "total": 67.01625838480317
+        },
+        "success": 53
+      },
+      "design": {
+        "converged": true,
+        "force_row": [
+          8.955110165504424,
+          9.06231779785775,
+          55.69552954789012,
+          13.787849355963846
+        ],
+        "index": 8,
+        "method": "lqr",
+        "params": {
+          "q_angle": 2.9793374614093824,
+          "q_omega": 4.9829306045537e-05,
+          "q_position": 1.0201144162241174,
+          "q_velocity": 0.0004982930604553699,
+          "r_force": 0.004982930604553698
+        },
+        "radius": 0.8854311670247615
+      }
+    }
+  ],
+  "sources": {
+    "controllers/traditional/lqr.py": "517d8e065eaa40afb6997d4fdd1b90fed8faefcffb27b89e23c8246d9e2b7056",
+    "controllers/traditional/pid.py": "cd20602db25ce1c68a1ea6e04ac5d6c988c7e68659d642c3d56f3f57bb1fee4f",
+    "harness/benchmarks/cartpole.py": "48001dd262f2906eb5fb03770436acc82964ebd360c925cd865825a20dad7a95",
+    "harness/servo_cases.py": "6c907f3e4973d1aedc5912bd2f9153db52ac344882fac95f4947de2048054034",
+    "harness/servo_design.py": "41ac1701dd466227a1e23b6f65d78fe0fe2cac866b12a7ba5640c2acb82deca3",
+    "harness/servo_score.py": "f8949efeca55f6c03999b798f0c0af628f65929be78a908f9d70e1e0e4883514",
+    "harness/servo_tune.py": "773c4f3b14c375b41d99d3115c321a280b871b6bf75ac6a532be057a663216f2",
+    "robot_control_lab/cases.py": "75e98c840cec6783576aee418881f76e7aafcb5f7353b72950d891197af9a3e3",
+    "robot_control_lab/linear.py": "e2dd92e7747ae2a77c4f32794a55fff5cae4e4475c3c1d39d6645ee155d18593",
+    "robot_control_lab/metrics.py": "a650ab6412014dfd65976257eda4b986069d5f6f3cdacfc96713ae52a136da50",
+    "robot_control_lab/models/__init__.py": "cf8dd7507e8b6d5918d1d6dd061c99cad0f5e0852bdc911da9405b986df8e45e",
+    "robot_control_lab/models/_common.py": "e60c25217dd8a16788583ec68c950c13bebd39cf5a43c56b9009073306023cb8",
+    "robot_control_lab/models/cartpole.py": "a66cc1e61debc8b2f0dc5c319c5a2c83c1f8a5f1efa123d989d801471dfc3636",
+    "robot_control_lab/observer.py": "ac4e974ad9e590f65e956dc129989dd830f1cfc78276f707cad53b092843aca0",
+    "robot_control_lab/precision.py": "d3f7e5692cbc53b3e447c69f9b5e3a8d73b4e0a162d53261a099be35fa814384",
+    "robot_control_lab/precision_study.py": "bbfa003f8161f7768185892c23154c19985273b4aaeb6a4f064c188180dc98e6",
+    "robot_control_lab/regulators.py": "e2eec95c7de3820644cc6b559c825426810131d326edf87c4a18a6a360ab5237",
+    "robot_control_lab/simulation.py": "a64d44b29e0732552c8c593a8ed2ade3a54f2e04ced2325917d8267a41749367",
+    "robot_control_lab/study.py": "22768a3a027d26fb64e150472cf849099f3de403118b16027306a07778cee3dc"
+  },
+  "winners": {
+    "lqr": 8,
+    "pid": 2
+  }
+}

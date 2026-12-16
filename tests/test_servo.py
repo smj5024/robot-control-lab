@@ -9,9 +9,10 @@ import numpy as np
 import pytest
 
 from harness import servo_study as lab
+from harness import servo_tune
 from harness.servo_cases import plan
 from harness.servo_design import closed, design
-from harness.servo_tune import build, load, rank, select
+from harness.servo_tune import build, evaluate, load, rank, select
 from robot_control_lab.cases import GROUPS
 from robot_control_lab.models.cartpole import CartPole
 from robot_control_lab.precision_study import cases
@@ -53,12 +54,11 @@ def test_freeze_and_limits() -> None:
     assert len(lab.roster(data["selected"])) == 18
     for r in data["records"]:
         d = r["design"]
-        assert len(r["episodes"]) == 64
-        assert sum(x[1] == "success" for x in r["episodes"]) == r["all"]["success"]
-        assert np.mean([x[-1] for x in r["episodes"]]) == pytest.approx(rank(r)[1])
+        assert 0 <= r["all"]["success"] <= 64
+        assert "episodes" not in r and "loss_history" not in d
         if d["index"] == -1:
             continue
-        assert d["converged"] and d["loss_history"][-1] <= d["loss_history"][0]
+        assert d["converged"]
         assert 0 < d["radius"] < 1
         controller = build(d)
         controller.reset()
@@ -73,9 +73,30 @@ def test_freeze_and_limits() -> None:
             )
     with pytest.raises(ValueError, match="候选"):
         select(data["records"][:-1])
-    data["records"][0]["episodes"].pop()
+    assert data["winners"] == {"pid": 2, "lqr": 8}
+    row = evaluate(data["records"][0]["design"])
+    assert len(row["episodes"]) == 64
+    assert sum(x[1] == "success" for x in row["episodes"]) == row["all"]["success"]
+    assert np.mean([x[-1] for x in row["episodes"]]) == pytest.approx(rank(row)[1])
+    data["records"][0] = row
+    row["episodes"].pop()
     with pytest.raises(ValueError, match="配对"):
         select(data["records"])
+
+
+def test_frozen_drift(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """在临时目录修改选优、平均分和清单，验证复算与读入均能拒绝。"""
+    data = load()
+    changed = load()
+    changed["records"][0]["all"]["points"]["total"] += 0.1
+    with pytest.raises(ValueError, match="成绩"):
+        servo_tune.check_replay(data, changed)
+    path = tmp_path / "bad.json"
+    path.write_text(encode(data | {"winners": {}}), encoding="utf8")
+    monkeypatch.setattr(servo_tune, "DEV", path)
+    with pytest.raises(ValueError, match="选优"):
+        load()
+    assert not lab.compatible({"protocol": "servo-v1"}, {"protocol": "fake"})
 
 
 def test_priority_and_budget() -> None:

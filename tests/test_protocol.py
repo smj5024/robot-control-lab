@@ -54,7 +54,7 @@ def registration() -> dict:
 def test_preregistered_conditions() -> None:
     """重建工况定义和逐时刻参考量，防止调整后悄悄改变对照条件。"""
     root = Path(__file__).resolve().parents[1]
-    frozen = root / "docs/decisions/lab-v2.2.json"
+    frozen = root / "configs/lab-v2.2.json"
     assert registration() == json.loads(frozen.read_text(encoding="utf8"))
     seeds = set()
     for task in TASKS:
@@ -89,7 +89,7 @@ def test_applied_input_and_windup() -> None:
     """以延迟一拍的电机验证卡尔曼预测使用实际电压，并检查 LQI 反向恢复。"""
     np = pytest.importorskip("numpy")
     pytest.importorskip("scipy")
-    from robot_control_lab.linear import KalmanFilter, StateSpace
+    from robot_control_lab.linear import LQI, KalmanFilter, StateSpace
 
     system = StateSpace(((-0.5, 50), (-5, -50)), ((0.0,), (50.0,))).discrete(0.01)
     unit = np.eye(2)
@@ -100,6 +100,7 @@ def test_applied_input_and_windup() -> None:
         step = sim.step((15.0,))
         assert step.observation == pytest.approx(step.state, abs=0.01)
     lqi = make_controller("motor", "lqi")
+    assert isinstance(lqi, LQI)
     for _ in range(100):
         lqi.act((0, 0), (100,))
     assert abs(lqi.integral[0]) < 4

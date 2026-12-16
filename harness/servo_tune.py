@@ -8,6 +8,7 @@ from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 from hashlib import sha256
+from math import isclose
 from pathlib import Path
 
 from controllers.traditional.pid import PIDGains
@@ -22,7 +23,7 @@ from .servo_design import design
 from .servo_score import aggregate, points
 
 ROOT = Path(__file__).resolve().parents[1]
-DEV = ROOT / "docs/results/servo-dev.json"
+DEV = ROOT / "configs/servo-v1.json"
 METHODS = ("pid", "lqr")
 
 
@@ -97,19 +98,25 @@ def rank(row: dict) -> tuple[int, float, int]:
     return -stat["failure"], stat["points"]["total"], stat["success"]
 
 
-def select(records: list[dict]) -> dict[str, dict]:
-    """检查完整候选记录后，按固定顺序和分数返回每个方法的入选设计。"""
+def best(records: list[dict]) -> dict[str, dict]:
+    """检查候选记录列表的顺序和数量，返回每种方法的最佳设计字典。"""
     required = [(m, i) for m in METHODS for i in range(-1, 9)]
     if [(r["design"]["method"], r["design"]["index"]) for r in records] != required:
         raise ValueError("必须保留各自的原版与全部九个候选")
-    ids = [trial.case.seed for trial in plan()]
-    for record in records:
-        if [row[0] for row in record["episodes"]] != ids:
-            raise ValueError("开发记录缺少配对工况")
     return {
         m: max((r for r in records if r["design"]["method"] == m), key=rank)["design"]
         for m in METHODS
     }
+
+
+def select(records: list[dict]) -> dict[str, dict]:
+    """核对开发记录列表每个候选的配对工况，返回入选设计字典。"""
+    selected = best(records)
+    ids = [trial.case.seed for trial in plan()]
+    for record in records:
+        if [row[0] for row in record["episodes"]] != ids:
+            raise ValueError("开发记录缺少配对工况")
+    return selected
 
 
 def candidates() -> Iterator[dict]:
@@ -132,12 +139,73 @@ def registry(records: list[dict]) -> dict:
     }
 
 
-def load(path: Path = DEV) -> dict:
-    """从 path 加载开发登记并校验源码、工况和选优，返回登记字典。"""
-    data = json.loads(path.read_bytes())
+def compact(data: dict) -> dict:
+    """将完整开发登记 data 提取为可复算的候选参数和选优依据，不含轨迹。"""
+    records = []
+    for row in data["records"]:
+        item = row["design"]
+        failed, total, wins = rank(row)
+        design_fields = (
+            "method",
+            "index",
+            "params",
+            "force_row",
+            "radius",
+            "converged",
+        )
+        records.append(
+            {
+                "design": {k: item[k] for k in design_fields if k in item},
+                "all": {
+                    "failure": -failed,
+                    "points": {"total": total},
+                    "success": wins,
+                },
+            }
+        )
+    return {
+        "protocol": data["protocol"],
+        "sources": data["sources"],
+        "records": records,
+        "winners": {m: d["index"] for m, d in data["selected"].items()},
+    }
+
+
+def load(path: Path | None = None) -> dict:
+    """默认校验精简配置，指定本地开发文件 path 时校验整份记录，返回含选优的字典。"""
+    data = json.loads((path or DEV).read_bytes())
+    if path is None:
+        selected = best(data["records"])
+        if (
+            data["protocol"] != "servo-v1"
+            or data["sources"] != sources()
+            or data["winners"] != {m: d["index"] for m, d in selected.items()}
+        ):
+            raise ValueError("冻结输入与源码或选优规则不符")
+        return data | {"selected": selected}
+
+    # 迁移前的唯一正式开发归档含旧入口文件摘要，仍须逐回合复算。
+    legacy = "884c2ffa047367806d57f38d3779f849a941e6ca879049a468308a5bc788721c"
+    if sha256(encode(data).encode()).hexdigest() == legacy:
+        key = "harness/servo_tune.py"
+        data["sources"][key] = sources()[key]
     if encode(data) != encode(registry(data["records"])):
         raise ValueError("开发登记与源码、工况或选优规则不符")
     return data
+
+
+def check_replay(expected: dict, actual: dict) -> None:
+    """对照精简配置 expected 与重跑登记 actual，允许平均分有微小浮点误差。"""
+    for old, new in zip(expected["records"], actual["records"], strict=True):
+        a, b = rank(old), rank(new)
+        if (
+            old["design"] != new["design"]
+            or a[::2] != b[::2]
+            or not isclose(a[1], b[1], abs_tol=1e-7, rel_tol=0)
+        ):
+            raise ValueError("开发候选成绩与冻结配置不符")
+    if actual["selected"] != expected["selected"]:
+        raise ValueError("复算选优与冻结配置不符")
 
 
 def main() -> None:
@@ -146,20 +214,24 @@ def main() -> None:
     mode = cli.add_mutually_exclusive_group(required=True)
     mode.add_argument("--out", type=Path)
     mode.add_argument("--verify", type=Path)
+    mode.add_argument("--replay", action="store_true", help="复算冻结的开发候选")
     args = cli.parse_args()
     if args.out and args.out.exists():
         cli.error("请使用新文件名")
-    expected = load(args.verify) if args.verify else None
+    expected = None if args.out else load(args.verify)
     designs = (
         (item["design"] for item in expected["records"]) if expected else candidates()
     )
     with ProcessPoolExecutor(max_workers=4) as pool:
         records = list(pool.map(evaluate, designs))
     data = registry(records)
-    if expected:
+    if args.replay and expected:
+        check_replay(expected, data)
+    elif expected:
         if encode(expected) != encode(data):
             raise ValueError("开发回合或选优与复算不符")
     else:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
         with args.out.open("x", encoding="utf8", newline="\n") as output:
             output.write(encode(data) + "\n")
     for record in records:

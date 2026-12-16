@@ -32,7 +32,7 @@
 
 ## 完整成绩
 
-servo-v1 的预审提交为 d62cf91。正式组共 1728 回合，1270 成功、458 超时，
+servo-v1 的冻结版本为 `d62cf91`。正式组共 1728 回合，1270 成功、458 超时，
 越界和策略异常均为 0。每行前四列填成功数，每组 24 例。11、22、33 为
 训练种子。原始和校准两行使用同一份网络，校准使用与变增益反馈相同的响应设计。
 
@@ -156,13 +156,12 @@ PID 的位置积分、LQR 的速度和角速度相对权重触及搜索下界。
 ## 复算
 
 [整定记录](servo-dev.md)给出各轮成绩、参数、设计过程和使用示例。
-完整候选保存在 servo-dev.json，正式清单、原始摘要和全部统计在
-servo-holdout.json。本地全量逐拍数据放在 runs/servo-holdout-1216。
-使用有 Git 历史的源码目录，安装 linear 扩展。生成新记录需另用空目录。
+安装 `linear` 扩展，从仓库根目录用[冻结参数](../../configs/servo-v1.json)复验。
+新输出目录 `runs/reproduce-servo/` 保存正式清单、逐拍轨迹、统计与文件摘要。
 新机器上的推理耗时与浮点末位可能不同。
 
 ```shell
-python -m harness.servo_tune --verify docs/results/servo-dev.json
+python -m harness.servo_tune --replay
 python -m harness.servo_study --holdout --out runs/reproduce-servo
 python -m harness.servo_study --verify runs/reproduce-servo
 ```

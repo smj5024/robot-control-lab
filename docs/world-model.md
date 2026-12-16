@@ -11,13 +11,12 @@
 NumPy 1.26.4、MuJoCo 3.4.0。内置底盘无需下载外部模型。
 
 ```powershell
-python -m harness.governance resume
 python -m robot_control_lab.world_model --out runs/world-model-replay.json
 python -m pytest tests/test_world_model.py -q
 ```
 
 命令拒绝覆盖已有文件。中断后用新文件名重跑。省略 `--out` 可直接打印。
-[完整结果](results/world-model.json) 保存种子、样本量、40 个回归系数、
+本地输出 `runs/world-model-replay.json` 保存种子、样本量、40 个回归系数、
 窗口误差、各候选及配对结果。查看 `prediction` 和 `holdout_mujoco`，
 先比较成功数，再比较全部回合的 `mean_position_rmse_m`。版本或平台变化
 可能造成接触计算和舍入差异。无需重新采样也可复用已保存的模型。
@@ -30,7 +29,7 @@ import numpy as np
 
 from robot_control_lab.world_model import LearnedRover
 
-saved = json.loads(Path("docs/results/world-model.json").read_text("utf-8"))
+saved = json.loads(Path("runs/world-model-replay.json").read_text("utf-8"))
 model = LearnedRover(weights=np.asarray(saved["weights"], dtype=float))
 print(model.advance(model.initial, (8.0, 10.0)))
 ```
@@ -97,8 +96,8 @@ print(model.advance(model.initial, (8.0, 10.0)))
 
 ## 单独对接 DreamerV3
 
-上述结果来自岭回归。当前 Windows 环境未安装 WSL，未运行 DreamerV3。
-已用本机测试检查 `DreamerRover` 的复位、十维向量、动作推进、奖励及超时。
+上述结果来自岭回归。DreamerV3 尚未运行端到端训练。
+单元测试覆盖了 `DreamerRover` 的复位、十维向量、动作推进、奖励及超时。
 上游 `elements.Space`、封装和训练仍需在独立环境中验证。
 
 ```python

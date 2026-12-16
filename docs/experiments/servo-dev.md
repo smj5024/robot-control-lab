@@ -54,19 +54,20 @@ R 为单元素矩阵 [0.00498293]。正向为向右、向右倾，以 SI 单位�
 长时间的持续负载或传感偏置。短期内两套方案都接近四状态线性反馈。
 
 两种方法在标称、参数、外扰组均为 16/16，在带噪组均为 5/16。
-这批开发结果尚不能判定哪一种方法更好。完整精度参数、逐次优化损失、
-未入选记录和逐回合成绩在同目录 servo-dev.json，编号从 0 开始，原版为 −1。
+这批开发结果尚不能判定哪一种方法更好。候选编号从 0 开始，原版为 −1。
+[冻结配置](../../configs/servo-v1.json)保留整定参数，复跑可生成逐次优化损失、未入选记录和逐回合成绩。
 
 ## 如何复现
 
 从源码根目录执行，安装 linear 可选依赖，使用空闲的新输出路径。
 
 ```shell
-python -m harness.servo_tune --verify docs/results/servo-dev.json
-python -m harness.servo_tune --out runs/other-design.json
+python -m harness.servo_tune --replay
+python -m harness.servo_tune --out runs/my-tune.json
+python -m harness.servo_tune --verify runs/my-tune.json
 ```
 
-第一条按冻结参数复跑全部非线性回合并核对选优。第二条从头求解并另存记录。
+第一条按冻结参数复跑全部非线性回合并核对选优。若需从头求解，运行后两条命令生成并复核新记录。
 如要调用已选方案，可按下面的示例读取全精度参数。
 
 ```python

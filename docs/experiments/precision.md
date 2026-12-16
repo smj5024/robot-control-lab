@@ -21,7 +21,7 @@
 
 ## 独立保留组
 
-预审冻结版本为 `f3a7b08`。开发组 24 例用于调校，最终组另选 ±4°、±7°、±8°、
+本轮冻结版本为 `f3a7b08`。开发组 24 例用于调校，最终组另选 ±4°、±7°、±8°、
 ±11°、±12°、±13° 和新的随机源。每列 12 个工况，每种策略共 48 个。
 15 种配置合计 720 回合，成功 514、超时 206、越界 0。下表全是成功数。
 
@@ -97,5 +97,4 @@ python -m robot_control_lab.precision_study --verify runs/check-precision
 在 `docs/trace-v2.html` 加载 `episodes.jsonl`。校准网络的名称为 `ppo-33`
 等，未校准网络有 `raw-` 前缀，变增益反馈标为 `scheduled`。
 [实验设计](../decisions/003-precision.md)给出系数、种子和工况选择办法。
-同目录的 `precision-dev.json` 保留所有尝试，`precision-holdout.json`
-保留正式汇总、逐对结果和原始文件摘要。
+在 `runs/check-precision/` 查看逐对结果（`summary.json`）和文件摘要（`checksums.json`）。

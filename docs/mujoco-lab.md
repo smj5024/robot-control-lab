@@ -42,7 +42,7 @@ python -m pytest tests/test_mujoco_lab.py
 学习策略来自 lab-v2.2，每个种子在数学模型独立训练 32768 步，再直接移到
 三维底盘。第六条直线的参考速度为 0.35 m/s，左轮衰减只在 MuJoCo
 迁移时加入。这六份权重都未满足目标，不能单凭本表归因于物理引擎。
-各次运动、初值、成功条件、权重摘要和位置误差见 [78 回合记录](results/mujoco-v2.json)。
+上面的 `evaluate` 命令将 78 回合的轨迹与分项结果写入 `runs/mujoco-new/`。
 
 ### 飞行和足式控制
 
@@ -80,6 +80,6 @@ python -m robot_control_lab.mujoco_lab.learning --models runs/mujoco-sources-v1 
 
 三项平均误差小幅下降。实验只覆盖一个训练种子和三种短时外力条件，策略依赖原有控制器。尚待检验不同初态、连续行走、侧向扰动与其他地面条件。
 
-[54 回合及参数](results/mujoco-learning-v1.json)可按训练、开发、保留集复查。
+`runs/residual-new/` 中的 `episodes.jsonl`、`summary.json` 和策略文件可按训练、开发、保留集复查 54 回合。
 在[Go1 变速试验](speed.md)中，步态前馈叠加 PI 能减小分段末尾的稳态偏差，
 但全程速度 RMSE 和横向偏移变大。下一轮先研究速度波动和左右方向修正。

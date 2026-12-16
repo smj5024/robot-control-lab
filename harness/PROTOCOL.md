@@ -72,9 +72,10 @@ Linux 和 macOS 对应的解释器路径是 `.venv/bin/python`。工程配置集
    线性局部优化只产生参数。实际成绩用 64 个配对开发回合，未入选项要保留。
 2. 每回合 90 拍。按稳定带归一四维真实误差，成功 25、跟踪 40、回中速度 15、
    用力 10、平稳 10。异常和越界 0 分，超时只失去成功和回中分。先比较失败数，
-   再按平均分、成功数和候选顺序选优。阈值和具体公式见 docs/decisions/004-servo.md。
-3. 冻结源码、权重、开发记录与评分。Antigravity 复核提交后登记到
-   docs/tasks/servo.json 的 pre_review。正式入口检查提交、文件摘要和选优记录。
+   再按平均分、成功数和候选顺序选优。阈值和公式由 harness/servo_score.py 定义。
+3. configs/servo-v1.json 保存全部候选参数和选优所需的摘要。完整优化与回合记录
+   只留本机。Antigravity 复核提交后，将审核人、提交、结论和范围写入
+   configs/servo-approval.json。正式入口核对提交、源码、评分、配置和权重。
    分支和审核记录由维护者核实，脚本不能证明签名者身份。
 4. 同组 96 工况比较 18 个配置。相同初态、扰动、噪声、观测器、限幅，不能用
    工况编号或剩余时间决策。分组计分，按镜像对整块抽样，给出配对分差和区间。
@@ -85,9 +86,15 @@ Linux 和 macOS 对应的解释器路径是 `.venv/bin/python`。工程配置集
 版本复算会检查逐拍浮点数，跨平台重跑应保留新目录并解释数值差异。
 
 ```shell
+python -m harness.servo_tune --replay
 python -m harness.servo_tune --out runs/new-tune.json
-python -m harness.servo_tune --verify docs/results/servo-dev.json
+python -m harness.servo_tune --verify runs/new-tune.json
 python -m harness.servo_study --out runs/new-dev
 python -m harness.servo_study --holdout --out runs/new-holdout
 python -m harness.servo_study --verify runs/new-holdout
 ```
+
+
+`--replay` 从冻结参数重跑全部 1280 个开发回合，核对失败数、成功数、均分
+（绝对误差至多 0.0000001）及最终选优。`--out` 从头优化，结果只写到本机。
+`--verify` 对同环境的完整输出执行严格复算。正式实验只使用已审核的冻结参数。

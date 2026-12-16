@@ -143,10 +143,10 @@
 推理计时使用原记录，不要求不同机器计时相等。
 
 ```shell
-python -m robot_control_lab compare --out runs/recheck
+python -m robot_control_lab compare --legacy --out runs/recheck
 python -m robot_control_lab verify runs/recheck
 ```
 
-[实验清单](lab-v2.2-manifest.json)记录实际工况、控制参数、选中步数和文件指纹。
-[全量统计](lab-v2.2-summary.json)包含成对差值、样本数、扰动恢复时间、饱和与跟拍指标。
-[原始文件校验值](lab-v2.2-checksums.json)只对应本次本机记录，换机器运行时计时和浮点尾数可能变化。
+`--legacy` 使用 v2.2 策略。省略该选项会切换到新版倒立摆，成绩不再对应本表。
+在 `runs/recheck/` 下查看工况和控制参数（`manifest.json`）、逐拍轨迹（`episodes.jsonl`）、
+配对统计（`summary.json`）与本次文件校验值（`checksums.json`）。

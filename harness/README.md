@@ -1,5 +1,9 @@
 # 共享评测约定
 
+接手运行 `python -m harness.governance resume`，检查运行
+`python -m harness.governance check`。程序只依赖源码、configs 与已登记权重。
+新实验输出到本机 runs，命令见 [复验步骤](PROTOCOL.md)。
+
 首个基准是[倒立摆](benchmarks/inverted_pendulum.md)。本目录先确定控制器与评测程序之间的约定，具体数值在基准文档中维护。
 
 ## 每个回合如何运行

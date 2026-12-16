@@ -112,7 +112,7 @@ def git(*args: str) -> str:
 
 def check_frozen(root: Path) -> None:
     """核对 root 仓库的实验代码和权重，统一换行后检查每份 SHA-256。"""
-    ledger = root / "docs/decisions/weights-v2.2.json"
+    ledger = root / "configs/weights-v2.2.json"
     files = json.loads(ledger.read_text(encoding="utf8"))["sha256_utf8_lf"]
     expected = {
         f"robot_control_lab/weights/{task}-{method}-{seed}.json"
@@ -125,12 +125,12 @@ def check_frozen(root: Path) -> None:
             "robot_control_lab/cases.py",
             "robot_control_lab/study.py",
             "robot_control_lab/metrics.py",
-            "docs/decisions/lab-v2.2.json",
+            "configs/lab-v2.2.json",
         }
     )
     if not expected.issubset(files):
         raise ValueError("正式评测文件登记不完整")
-    supplement = root / "docs/decisions/weights-v2.3.json"
+    supplement = root / "configs/weights-v2.3.json"
     updates = json.loads(supplement.read_text(encoding="utf8"))["sha256_utf8_lf"]
     balance = {
         f"robot_control_lab/balance_weights/cartpole-{method}-{seed}.json"
@@ -141,7 +141,6 @@ def check_frozen(root: Path) -> None:
         {
             "robot_control_lab/balance.py",
             "robot_control_lab/balance_training.py",
-            "docs/decisions/002-balance.md",
         }
     )
     if balance != set(updates) or balance.intersection(files):
@@ -150,15 +149,49 @@ def check_frozen(root: Path) -> None:
         path = (root / name).resolve()
         if not path.is_relative_to(root.resolve()):
             raise ValueError("只核对本仓库文件")
+        if path.relative_to(root.resolve()).parts[0] not in {
+            "controllers",
+            "harness",
+            "robot_control_lab",
+            "configs",
+        }:
+            raise ValueError("冻结清单只能引用源码、权重与配置")
         payload = path.read_text(encoding="utf8").encode("utf8")
         if sha256(payload).hexdigest() != expected_hash:
             raise ValueError(f"冻结文件有变化，需复核并更新实验登记：{name}")
+
+
+def check_public(paths: list[str]) -> None:
+    """检查 Git 索引的仓库相对路径列表，拒绝强制暂存的本地记录和生成物。"""
+    private = {"tasks", "collaboration", "results", "reviews", "private", "runs"}
+    public = {".md", ".html", ".css", ".js", ".png", ".svg", ".webp"}
+    for name in paths:
+        path = Path(name.lower())
+        if path.parts[0] in private or path.suffix in {".jsonl", ".log", ".sqlite"}:
+            raise ValueError(f"请将本地记录移出版本管理：{name}")
+        if path.parts[0] == "docs" and name != "docs/.nojekyll":
+            if private.intersection(path.parts) or path.suffix not in public:
+                raise ValueError(f"文档区只保留公开说明和展示素材：{name}")
+
+
+def handoff(root: Path) -> str:
+    """读取仓库根目录 root 的交接摘要，检查每节非空并返回完整文本。"""
+    status = (root / "PROJECT_STATUS.md").read_text(encoding="utf8")
+    sections = {}
+    for block in re.split(r"^## ", status, flags=re.MULTILINE)[1:]:
+        title, _, body = block.partition("\n")
+        sections[title.strip()] = body.strip()
+    for heading in ("当前进度", "复现与检查", "下一步"):
+        if not sections.get(heading):
+            raise ValueError(f"请补齐交接摘要中的{heading}")
+    return status
 
 
 def main() -> None:
     """检查登记信息或显示实际分支与接手步骤，异常时以非零状态退出。"""
     cli = argparse.ArgumentParser()
     cli.add_argument("mode", choices=["check", "resume", "quota"])
+    cli.add_argument("--task", type=Path, help="可选的本机任务 JSON 文件")
     cli.add_argument("--account", help="本机账号别名和模型组")
     cli.add_argument("--reset", type=int, help="窗口重置的 Unix 时间")
     cli.add_argument("--remaining", type=float, help="剩余百分比")
@@ -170,27 +203,29 @@ def main() -> None:
         db.parent.mkdir(exist_ok=True)
         print(quota_events(db, args.account, args.reset, args.remaining))
         return
-    files = sorted((ROOT / "docs/tasks").glob("*.json"))
-    if not files:
-        raise SystemExit("没有可接手的任务")
+    status = handoff(ROOT)
     if args.mode == "resume":
         print(git("status", "--short", "--branch"))
         print(git("log", "-1", "--oneline"))
-    for path in files:
-        task = json.loads(path.read_text(encoding="utf-8"))
+        print(status)
+    if args.task:
+        task = json.loads(args.task.read_bytes())
         check_task(task)
         if args.mode == "resume":
             for key in ("base", "verified"):
                 git("rev-parse", "--verify", task[key] + "^{commit}")
             print(json.dumps(task, ensure_ascii=False, indent=2))
     if args.mode == "check":
+        paths = git("ls-files", "-z").rstrip("\0").split("\0")
+        check_public(paths)
         check_frozen(ROOT)
         issues = []
-        for name in git("ls-files", "*.py").splitlines():
-            issues.extend(check_docs(ROOT / name))
+        for name in paths:
+            if name.endswith(".py"):
+                issues.extend(check_docs(ROOT / name))
         if issues:
             raise SystemExit("\n".join(issues))
-        print("中文说明与交接记录检查通过")
+        print("公开文件、冻结输入、中文说明与接手检查通过")
 
 
 if __name__ == "__main__":

@@ -16,12 +16,17 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install ".[dev,linear]"
       - run: python -m ruff check .
       - run: python -m ruff format --check .
+      - run: test ! -d docs && python -m harness.governance resume
       - run: python -m harness.governance check
       - run: python -m mypy --python-version ${{ matrix.python-version }} robot_control_lab harness controllers --exclude '(training|mujoco_lab|world_model)'
       - run: python -m pytest

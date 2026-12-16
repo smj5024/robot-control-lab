@@ -9,12 +9,40 @@ from robot_control_lab import explore
 from robot_control_lab.cases import Scenario
 from robot_control_lab.inference import digest
 
-RECORD = Path(__file__).parents[1] / "docs/results/explore-v2.json"
+POLICIES = Path(__file__).parent / "fixtures/motor-residual-policies.json"
 
 
-def test_recorded_experiment() -> None:
-    """用项目内策略复算三组候选和基线，核对训练预算及独立留出组。"""
-    record = explore.verify(RECORD)
+@pytest.fixture(scope="module")
+def replay_path(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """用 tmp_path_factory (pytest 临时目录工厂) 重建实验，返回记录路径 Path。"""
+    # 只保留 5268769 中的三个网络输入，打分、选参和留出复验全部重新执行。
+    policies = json.loads(POLICIES.read_bytes())
+
+    def replay(spec: explore.Candidate, row: explore.Report) -> explore.Report:
+        """按候选 spec 读取策略字典，在记录 row 中填入该策略的实际训练步数。"""
+        policy = policies[spec.name]
+        row["spent"] = policy["steps"]
+        return policy
+
+    path = tmp_path_factory.mktemp("explore") / "experiment.json"
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(explore, "_train", replay)
+        explore.explore(path)
+    return path
+
+
+def test_recorded_experiment(replay_path: Path) -> None:
+    """复算 replay_path (Path) 的三组候选，核对原工况、预算及误差，无返回值。"""
+    record = explore.verify(replay_path)
+    assert digest(record["protocol"]) == (
+        "c312b4444be7946eefbb9f2232cf8a643d79393caa338576e1caafccc460d5e2"
+    )
+    assert record["baseline"]["rmse"] == pytest.approx(5.271494788035473, rel=1e-10)
+    held = record["confirmation"]["baseline"]
+    assert held["rmse"] == pytest.approx(9.768620203200763, rel=1e-10)
+    assert [row["metrics"]["rmse"] for row in record["attempts"]] == pytest.approx(
+        [5.288544078252916, 5.288277489487014, 5.276883279934806], rel=1e-10
+    )
     assert record["spent"] == 3 * 512
     seeds = record["protocol"]["seeds"]
     assert len(set(seeds["train"] + seeds["selection"] + seeds["confirmation"])) == 48
@@ -26,7 +54,8 @@ def test_recorded_experiment() -> None:
     for row in record["attempts"]:
         assert row["spent"] == 512
         assert row["metrics"]["rmse"] >= record["baseline"]["rmse"]
-        assert row["reason"]
+        assert row["metrics"]["success"] == 16
+        assert row["reason"] == "目标指标没有改善"
 
 
 def test_failure_rollback(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -67,9 +96,9 @@ def test_invalid_group(monkeypatch: pytest.MonkeyPatch) -> None:
         explore._groups()
 
 
-def test_tamper_and_rerank(tmp_path: Path) -> None:
-    """用临时目录 tmp_path (Path) 验证改分后即使重算外层摘要也无法通过复验。"""
-    data = json.loads(RECORD.read_text(encoding="utf-8"))
+def test_tamper_and_rerank(tmp_path: Path, replay_path: Path) -> None:
+    """复制 replay_path 到 tmp_path (均为 Path)，验证篡改分数会被拒绝。"""
+    data = json.loads(replay_path.read_bytes())
     data.pop("sha256")
     data["attempts"][0]["metrics"]["rmse"] = 0.0
     data["sha256"] = digest(data)

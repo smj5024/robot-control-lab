@@ -1,6 +1,18 @@
 # 在本机复现实验
 
-在项目根目录运行以下 PowerShell 命令。已有的教学和正式运行保存在被 Git 忽略的 `runs/` 中，新检出目录可以用相同入口生成。每次评测使用新的输出目录。
+从仓库根目录运行下面的 PowerShell 命令。第一次使用先执行 `python -m venv .venv`，再执行
+`.\.venv\Scripts\python.exe -m pip install -e ".[dev]"`。Linux 和 macOS 的解释器路径为 `.venv/bin/python`。
+原始输出写入 Git 忽略的 `runs/`，每次复跑请换用新目录。
+
+这里复现教学版倒立摆的 120 个回合。其他实验请按版本选择，避免混用不同参数和评分。
+运行下表中的实验建议在安装时选用 `.[dev,linear]`。
+
+| 版本 | 目标 | 复验说明 |
+| --- | --- | --- |
+| lab-v2.2 | 复跑原始四模型的 768 个回合 | [历史对照](experiments/benchmark-v2.md) |
+| lab-v2.3 | 对照倒立摆修复前后的策略 | [原组与留出组](experiments/balance-v23.md) |
+| precision-v1 | 比较统一估计器下的 15 个控制器 | [专项对照](experiments/precision.md) |
+| servo-v1 | 复核 PID、LQR 参数和五项评分 | [开发组整定](experiments/servo-dev.md) · [正式对照](experiments/servo.md) |
 
 ## 用发布的冻结策略评测和回放
 
@@ -39,5 +51,3 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m harness cartpole-lqr --out runs/lesson-lqr-01
 node tools/check_lqr_animation.cjs examples/lqr-lab.html runs/lesson-lqr-01
 ```
-
-在新机器上，先通过 `python -m venv .venv` 建立环境，再用 `.\.venv\Scripts\python.exe -m pip install -e ".[dev]"` 安装项目与开发依赖。Linux 和 macOS 可以将解释器路径换成 `.venv/bin/python`。

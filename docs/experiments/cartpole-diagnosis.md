@@ -54,10 +54,11 @@ LQR 的 4.2 倍。其 24 次超时中末段杆角都在带内，但车位全部�
 
 ## 如何复算
 
-从仓库根目录执行，参数可换成原始 `episodes.jsonl` 路径。只读校验归档和策略
-摘要，使用随库权重，输出 JSON，不重新仿真。四维数组顺序为车位、车速、杆角、
-角速度。增益采用 SI 单位，末帧统计中的角度和角速度用度和度每秒。
+在安装了 `linear` 扩展的环境下，先用随库的 v2.2 权重生成倒立摆记录，再复验并输出诊断。
+已有原始归档时，第二条命令可直接传入原目录或其中的 `episodes.jsonl`。
+四维数组顺序为车位、车速、杆角和角速度。增益采用 SI 单位，末帧的角度和角速度用度和度每秒。
 
 ```powershell
-python -I -S -B tools/diagnose_balance.py runs/benchmark-v22-1213
+python -m robot_control_lab compare --legacy --task cartpole --out runs/recheck-cartpole
+python -B tools/diagnose_balance.py runs/recheck-cartpole
 ```

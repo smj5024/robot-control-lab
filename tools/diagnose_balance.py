@@ -17,18 +17,22 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
 from robot_control_lab.core import Controller, Vector  # noqa: E402
-from robot_control_lab.inference import load_policy  # noqa: E402
+from robot_control_lab.inference import digest, load_policy  # noqa: E402
 from robot_control_lab.models import make_controller  # noqa: E402
+from robot_control_lab.study import WEIGHTS, _setup, verify  # noqa: E402
 
-RESULTS = ROOT / "docs/results"
+# 归档固定为 lab-v2.2 初版。重跑时推理耗时会改变，用同一任务清单逐拍核对。
+EPISODES_SHA256 = "98aa454103ef5174e1cf5fbc677e4efaca6b623d3bfaff03302fa5bce11a7575"
+TASK_SHA256 = "bb750fdf8b3f600b316220e24c5c2d460ca2bfce49b7ddaf64d4d84d2ee61f31"
 LIMITS = (0.02, 0.05, radians(1), radians(5))
 GROUPS = ("nominal", "noise", "parameters", "disturbance")
 
 
-def read_rows(path: Path, task: dict) -> tuple[list[dict], str]:
-    """核对 path (Path，原目录或 JSONL) 与 task (倒立摆清单)，返回记录和摘要。"""
+def read_rows(
+    path: Path, task: dict, weights: Path = WEIGHTS
+) -> tuple[list[dict], str]:
+    """用 task 清单和 weights 权重目录核对 path 文件，返回回合列表和摘要。"""
     source = path / "episodes.jsonl" if path.is_dir() else path
-    checks = json.loads((RESULTS / "lab-v2.2-checksums.json").read_bytes())
     rows = []
     checksum = sha256()
     with source.open("rb") as file:
@@ -37,8 +41,15 @@ def read_rows(path: Path, task: dict) -> tuple[list[dict], str]:
             row = json.loads(line)
             if row["task"] == "cartpole":
                 rows.append(row)
-    if checksum.hexdigest() != checks["episodes.jsonl"]:
-        raise ValueError("文件摘要不属于原版 lab-v2.2 归档")
+    if checksum.hexdigest() != EPISODES_SHA256:
+        root = source.parent
+        manifest = root / "manifest.json"
+        if source.name != "episodes.jsonl" or not manifest.is_file():
+            raise ValueError("非原版回合文件，请提供完整的 lab-v2.2 复验目录")
+        tasks = json.loads(manifest.read_bytes())["tasks"]
+        if "cartpole" not in tasks or digest(tasks["cartpole"]) != TASK_SHA256:
+            raise ValueError("复验清单与 lab-v2.2 倒立摆正式工况不一致")
+        verify(root, weights)
     expected = {
         (p["id"], c["group"], c["seed"])
         for p in task["controllers"]
@@ -138,9 +149,11 @@ def probe(spec: dict, weights: Path) -> dict:
 
 def diagnose(source: Path, weights: Path) -> dict:
     """读取 source 与 weights (Path，原记录和权重)，返回配对统计及静态诊断。"""
-    manifest = json.loads((RESULTS / "lab-v2.2-manifest.json").read_bytes())
+    manifest, _ = _setup(("cartpole",), True, weights)
     task = manifest["tasks"]["cartpole"]
-    rows, checksum = read_rows(source, task)
+    if digest(task) != TASK_SHA256:
+        raise ValueError("倒立摆配置或权重与 lab-v2.2 不一致")
+    rows, checksum = read_rows(source, task, weights)
     return {
         "episodes_sha256": checksum,
         "methods": {
@@ -162,10 +175,8 @@ def diagnose(source: Path, weights: Path) -> dict:
 def main() -> None:
     """从命令行读取路径，在标准输出打印 JSON，不写文件。"""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source", type=Path, help="原评测目录或 episodes.jsonl")
-    parser.add_argument(
-        "--weights", type=Path, default=ROOT / "robot_control_lab/weights"
-    )
+    parser.add_argument("source", type=Path, help="复验目录或原始 episodes.jsonl")
+    parser.add_argument("--weights", type=Path, default=WEIGHTS)
     args = parser.parse_args()
     print(json.dumps(diagnose(args.source, args.weights), indent=2, allow_nan=False))
 

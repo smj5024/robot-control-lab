@@ -53,12 +53,71 @@ scheduled 将同样系数直接乘四项误差并求和，无网络。raw 前缀
 系数及一套常系数。第二轮在第一套基础上试三种小偏差反馈，按标称离散
 Riccati 方程估算。第三轮在近端和远端分别平衡车位、倾角和力的代价，
 另试一个侧重噪声的组合。解析近似仅用于提出系数。所有成绩来自公共仿真器。
-最终系数、各组成功数及所有落选记录在 docs/results/precision-dev.json。
+入选方案和各组成绩见[专项对照](../experiments/precision.md)。
 
-第 4、7、8 套的最弱种子均为 19/24，总分均为 114/144。选用第 7 套，
+### 九组开发参数
+
+每组在同样的 24 个开发工况上测试 PPO、SAC 各 3 个种子。
+每个元组依次对应车位、车速、杆角、角速度，乘以国际单位制下的状态偏差得到推力（N）。
+前三组省略 `quiet`。第 1 至 8 组用默认的 `span=1.6` 和 `radius=0.16`，
+第 9 组设为 `span=1.8` 和 `radius=0.24`。
+
+| 组 | 近端 near | 远端 far | 直立附近 quiet | 最少成功 / 24 | 总成功 / 144 |
+| --- | --- | --- | --- | ---: | ---: |
+| 1 | (3.94,6.06,50.17,15) | (1.88,2.62,40.94,8.78) | — | 17 | 102 |
+| 2 | (4,6.25,50.73,15) | (1.91,2.68,44.53,9.15) | — | 17 | 102 |
+| 3 | (2.8,4.44,42,10.5) | (2.8,4.44,42,10.5) | — | 18 | 108 |
+| 4 | (3.94,6.06,50.17,15) | (1.88,2.62,40.94,8.78) | (8.89,10.09,59.99,15.38) | 19 | 114 |
+| 5 | (3.94,6.06,50.17,15) | (1.88,2.62,40.94,8.78) | (6.6,6.82,44.96,11.56) | 18 | 108 |
+| 6 | (3.94,6.06,50.17,15) | (1.88,2.62,40.94,8.78) | (3.38,4.52,37.8,9.66) | 18 | 109 |
+| 7 | (4.12,7.29,58,18) | (2.54,4.52,42.54,10.06) | (8.89,10.09,59.99,15.38) | 19 | 114 |
+| 8 | (4.13,6.77,58,18) | (2.06,3.92,38.96,9.39) | (8.89,10.09,59.99,15.38) | 19 | 114 |
+| 9 | (4.04,6.48,54.09,16.5) | (2.04,3.65,40.8,9.3) | (9.08,9.86,60.02,16.07) | 18 | 108 |
+
+第 4、7、8 套的最弱种子均为 19/24，总成功数均为 114/144。选用第 7 套，
 因为其平均杆角和位置误差在三者中均最小。平均力平方积分为 8.16 N²·s，
 高于第 4 套的 7.09 和第 8 套的 7.51。本轮优先保障稳定和精度。
 三个种子不按工况切换。观察到的性能属于模型辅助校准后的组合方案。
+
+### 复验候选
+
+下面复算第 7 组。将 `Response` 参数换成表中另一行即可检验其他候选。
+输出依次为最少成功数、总成功数、平均角度 RMSE（rad）、平均位置 RMSE（m）
+和平均力平方积分（N²·s）。指标包含超时回合，开发组目标车位恒为零。
+
+```python
+from itertools import product
+from statistics import fmean
+
+from robot_control_lab import Simulator, build_cases
+from robot_control_lab.balance import load_balance
+from robot_control_lab.metrics import rms
+from robot_control_lab.observer import CartObserver
+from robot_control_lab.precision import Calibrated, Response
+from robot_control_lab.study import episode
+
+response = Response(
+    near=(4.12, 7.29, 58, 18),
+    far=(2.54, 4.52, 42.54, 10.06),
+    quiet=(8.89, 10.09, 59.99, 15.38),
+)
+successes, angles, positions, efforts = [], [], [], []
+for method, seed in product(("ppo", "sac"), (11, 22, 33)):
+    policy = Calibrated(load_balance(method, seed), response)
+    count = 0
+    for case in build_cases("cartpole", "dev"):
+        sim = Simulator(case, estimator=CartObserver())
+        row = episode(sim, policy, f"{method}-{seed}")
+        count += row["status"] == "success"
+        angles.append(row["metrics"]["rmse"])
+        positions.append(rms(step["state_after"][0] for step in row["trace"]))
+        efforts.append(row["metrics"]["effort"])
+    successes.append(count)
+print(min(successes), sum(successes), fmean(angles), fmean(positions), fmean(efforts))
+```
+
+第 7 组应得到 19、114、0.03296 rad、0.16165 m、8.163 N²·s。
+完整开发组对照还会运行未校准策略、变增益反馈、PID 和 LQR。
 
 ```shell
 python -m robot_control_lab.precision_study --out runs/my-precision-dev

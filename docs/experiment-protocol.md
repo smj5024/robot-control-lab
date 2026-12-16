@@ -20,7 +20,7 @@
 | 协议版本 | `benchmark-v1` |
 | 控制目标 | 在执行器限幅、传感器噪声和外力脉冲条件下，让摆杆保持直立（`theta = 0 rad`），同时让小车回到 `x = 0 m`。 |
 | 教学版本 | 回归测试覆盖原教学命令 `python -m harness cartpole-lqr`、`python -m harness cartpole-pid-lqr` 和默认的 `CartPole()`（`allow_disturbance=False`），确保原有行为兼容。 |
-| 复核依据 | 在种子 `11 / 22 / 33` 开始训练、正式运行 `run_study(purpose="comparison")` 之前，协议已冻结在 `docs/experiment-protocol.md`。Codex 以架构师身份独立复核。 |
+| 复核依据 | 在种子 `11 / 22 / 33` 开始训练、正式运行 `run_study(purpose="comparison")` 之前，协议已冻结在 `docs/experiment-protocol.md`。 |
 
 <a name="2-plant-dynamics-disturbance-injection-termination--metrics"></a>
 
@@ -201,7 +201,7 @@ reward_t   = 1.0 + r_precise + r_band - p_coarse - p_action - p_terminal
 
 ```powershell
 # 重新训练一个种子（同时指定三个种子可使用 --seeds 11 22 33）
-python -m controllers.rl train --seed 11 --out controllers/rl/weights/ppo_cartpole_v1_seed11.json
+python -m controllers.rl train --seed 11 --out runs/ppo_cartpole_v1_seed11.json
 
 # 运行冻结的 24 个正式工况，校验产物的哈希和重算结果
 python -m harness cartpole-comparison --out runs/cartpole-comparison-v1
@@ -211,6 +211,6 @@ python -m harness verify runs/cartpole-comparison-v1
 python -m harness cartpole-lqr --out runs/legacy-lqr
 python -m harness cartpole-pid-lqr --out runs/legacy-pid-lqr
 
-# 启动轨迹回放界面，可读取教学 PID/LQR 和正式对照的 JSONL 文件。按实际位置替换下面的本机路径。
-python -m replay --episodes D:\workroom\robot_control_lab\runs\cartpole-pid-lqr-20261129\episodes.jsonl
+# 启动轨迹回放界面，可读取教学 PID/LQR 和正式对照的 JSONL 文件。
+python -m replay --episodes runs/legacy-pid-lqr/episodes.jsonl
 ```
