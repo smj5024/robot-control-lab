@@ -1,0 +1,6 @@
+{
+  "by": "Antigravity",
+  "commit": "7aa57a800beda4f29e48b606611b4388dc4a66f4",
+  "passed": true,
+  "summary": "servo-v1 的工况、评分、权重与候选选优保持一致，允许复算既有正式组。"
+}

@@ -263,16 +263,11 @@ def test_frozen_comparison_cases_are_balanced_varied_and_isolated_from_dev() -> 
                         assert step.disturbance == ()
 
 
-def test_legacy_recorded_run_still_verifies_if_present() -> None:
-    """在本地存在历史归档时验证旧数据兼容性，返回 None。"""
+def test_legacy_recorded_run_still_verifies(lesson_path: Path) -> None:
+    """读取教学轨迹 lesson_path，验证旧版回合汇总兼容性。"""
     from harness.study import verify
-    from replay.loader import resolve_default_episodes_path
 
-    episodes_path = resolve_default_episodes_path()
-    if episodes_path is None:
-        pytest.skip("Legacy runs/cartpole-pid-lqr-20261129 not present.")
-    run_dir: Path = episodes_path.parent
-    report = verify(run_dir)
+    report = verify(lesson_path.parent)
     assert "recovery_events" not in report["by_controller"][0]
     assert math.isclose(report["by_controller"][0]["stability_rate"], 1.0)
 

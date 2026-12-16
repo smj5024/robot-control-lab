@@ -495,20 +495,11 @@ def test_overlap_and_freeze_with_partial_last_step() -> None:
     assert "冻结（不外推）" in app_js
 
 
-def test_archived_comparison_large_tilt_seed1005_swap_symmetry_if_present() -> None:
-    """有归档时检查交换左右控制器后诊断结果的一致性。"""
+def test_comparison_large_tilt_seed1005_swap_symmetry(comparison_path: Path) -> None:
+    """读取对照轨迹 comparison_path，核对交换控制器后诊断结果的一致性。"""
     from replay.loader import compute_overlap_diagnostics, sample_episode_at_time
 
-    comp_path = (
-        Path(__file__).resolve().parent.parent
-        / "runs"
-        / "cartpole-comparison-v1"
-        / "episodes.jsonl"
-    )
-    if not comp_path.is_file():
-        pytest.skip("runs/cartpole-comparison-v1/episodes.jsonl not present.")
-
-    episodes = parse_episodes_jsonl(load_episodes_text(comp_path))
+    episodes = parse_episodes_jsonl(load_episodes_text(comparison_path))
     by_cid = {
         ep["controller_id"]: ep
         for ep in episodes
@@ -541,8 +532,10 @@ def test_archived_comparison_large_tilt_seed1005_swap_symmetry_if_present() -> N
     assert math.degrees(s11_end["theta"]) == pytest.approx(-0.024548, abs=1e-5)
 
 
-def test_js_debug_api_resolves_lqr_and_pid_samples_by_controller_identity() -> None:
-    """通过浏览器脚本接口复核 PID 和 LQR 的身份与读数。"""
+def test_js_debug_api_resolves_lqr_and_pid_samples_by_controller_identity(
+    comparison_path: Path,
+) -> None:
+    """用对照轨迹 comparison_path 和浏览器脚本核对 PID、LQR 的身份与读数。"""
     import shutil
     import subprocess
 
@@ -557,13 +550,7 @@ def test_js_debug_api_resolves_lqr_and_pid_samples_by_controller_identity() -> N
         pytest.skip("node executable not available for JS module regression")
 
     app_uri = (static_dir / "app.js").resolve().as_uri()
-    comp_path = (
-        Path(__file__).resolve().parent.parent
-        / "runs"
-        / "cartpole-comparison-v1"
-        / "episodes.jsonl"
-    )
-    comp_json = json.dumps(str(comp_path)) if comp_path.is_file() else "null"
+    comp_json = json.dumps(str(comparison_path))
 
     script = f"""
 import assert from "node:assert/strict";
@@ -855,15 +842,11 @@ console.log(JSON.stringify({{
     assert payload["ok"] is True
 
 
-def test_real_recorded_pid_lqr_episodes_match_acceptance_criteria() -> None:
-    """使用已存轨迹检查 PID 和 LQR 的教学验收条件。"""
-    episodes_path = resolve_default_episodes_path()
-    if episodes_path is None:
-        pytest.skip(
-            "Recorded runs/cartpole-pid-lqr-20261129/episodes.jsonl not present."
-        )
-
-    raw = load_episodes_text(episodes_path)
+def test_real_recorded_pid_lqr_episodes_match_acceptance_criteria(
+    lesson_path: Path,
+) -> None:
+    """用配对轨迹 lesson_path 检查 PID 和 LQR 的教学验收条件。"""
+    raw = load_episodes_text(lesson_path)
     episodes = parse_episodes_jsonl(raw)
     assert len(episodes) == 8
 
