@@ -7,8 +7,8 @@
     "owner": "项目负责人"
   },
   "base": "8868db9e9366e74344e7226252b4195fe466d853",
-  "verified": "d62cf9146c0e7bef6c8c46eeb4027c924ba00698",
-  "status": "复验",
+  "verified": "5570081dfa41e0cce1a36a8b444c04fbdf05becc",
+  "status": "用户确认",
   "scope": [
     "仅倒立摆，按 004 预登记分开调 PID、LQR，保留所有开发候选和原有控制器。",
     "新增多维评分。冻结后由 Antigravity 独立预审，再在新工况与六份 PPO/SAC、无网络反馈和旧版对照。"
@@ -58,10 +58,20 @@
       "command": "python -m harness.servo_study --verify runs/servo-holdout-1216",
       "result": "1728/1728 逐拍一致，1270 成功、458 超时，零越界。另按真实状态与推力独立复核全部分项合计和配对差。",
       "commit": "d62cf9146c0e7bef6c8c46eeb4027c924ba00698"
+    },
+    {
+      "command": "python -m robot_control_lab.precision_study --verify runs/precision-holdout-1215",
+      "result": "旧版 720 回合逐拍一致。",
+      "commit": "5570081dfa41e0cce1a36a8b444c04fbdf05becc"
+    },
+    {
+      "command": "GitHub Actions 49804214285",
+      "result": "正式报告版本的 Python 检查通过。",
+      "commit": "5570081dfa41e0cce1a36a8b444c04fbdf05becc"
     }
   ],
   "blockers": [],
-  "next": "正式组已归档。请 Antigravity 对报告提交只读复验，检查复算及结论。不得用保留工况再选参数。",
+  "next": "用 git merge-base --is-ancestor 5570081 origin/main 确认合入。后续新登记工况测试车速估计与慢积分，不在本次保留组调参。",
   "recovery": "python -m harness.governance resume，检查 docs/decisions/004-servo.md 和 docs/results/servo-dev.json。",
   "first_review": {
     "commit": "03447603b7df6a8fe05422d8784219c124a7de26",
@@ -74,5 +84,14 @@
     "by": "Antigravity",
     "passed": true,
     "summary": "已核对 0344760 至 d62cf91。只有 basis 注解改变，逐项比对工况、20 组候选、收敛历史、1280 个回合与两组最终参数完全一致。同意按此提交运行 96 × 18 正式评测。"
-  }
+  },
+  "review": {
+    "commit": "5570081dfa41e0cce1a36a8b444c04fbdf05becc",
+    "by": "Antigravity",
+    "passed": true,
+    "summary": "Gemini 4 Neon High 独立复算 1728 回合，逐一检查 96 工况的同初态和 12 个镜像块，重算各回合评分，核对 7 组配对区间、报告 414 个数值和 93108 末段车速。无阻断项。",
+    "receipt_sha256": "bc8c02496f41156fa98a349c1967432774d6361296d9b715f35bf17d953f122f"
+  },
+  "approved": "5570081dfa41e0cce1a36a8b444c04fbdf05becc",
+  "approval_scope": "沿用负责人对本轮倒立摆整定工作的指示，在一个分支完成测试、验证和独立审核后推送合入 main。合并状态以远端提交历史为准。"
 }
