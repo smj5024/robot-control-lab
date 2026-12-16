@@ -62,3 +62,32 @@ Linux 和 macOS 对应的解释器路径是 `.venv/bin/python`。工程配置集
 | `checksums.json` | 所有产物写完后才生成。记录前三个文件的 SHA-256；中断的运行保留现场，重试使用新目录。 |
 
 `verify` 核对文件摘要、配对完整性、逐步外部输入、动作限幅，并从已记录的回合指标重算汇总。物理模型与单回合指标的正确性由基准测试验证。接入倒立摆时，至少准备一个有解析预期的动力学样例、一条含上下限饱和的轨迹，以及刚好达到与少一个采样点的稳定时间窗样例。报告结论时引用协议版本、运行目录、有效样本数和失效工况。
+
+## 倒立摆 servo-v1 的准入与复核
+
+本节只适用于倒立摆多指标对照，沿用公共 Simulator。旧实验保持旧口径。
+先锁定评分和工况，再调参，最后复验，保留组用过即归档，下一轮必须换组。
+
+1. 只允许开发组整定。两种方法各 3 轮，每轮 3 个候选，另测原版。
+   线性局部优化只产生参数。实际成绩用 64 个配对开发回合，未入选项要保留。
+2. 每回合 90 拍。按稳定带归一四维真实误差，成功 25、跟踪 40、回中速度 15、
+   用力 10、平稳 10。异常和越界 0 分，超时只失去成功和回中分。先比较失败数，
+   再按平均分、成功数和候选顺序选优。阈值和具体公式见 docs/decisions/004-servo.md。
+3. 冻结源码、权重、开发记录与评分。Antigravity 复核提交后登记到
+   docs/tasks/servo.json 的 pre_review。正式入口检查提交、文件摘要和选优记录。
+   分支和审核记录由维护者核实，脚本不能证明签名者身份。
+4. 同组 96 工况比较 18 个配置。相同初态、扰动、噪声、观测器、限幅，不能用
+   工况编号或剩余时间决策。分组计分，按镜像对整块抽样，给出配对分差和区间。
+   逐个训练种子报告，另列共同成功指标、超时、越界与未恢复数量，不按成功率单独排名。
+
+在安装 linear 可选依赖的源码目录复算。先用新路径验证开发组，再检查正式资料。
+只有通过预审且具备 Git 历史时才能运行正式命令。同机相同 Python、NumPy、SciPy
+版本复算会检查逐拍浮点数，跨平台重跑应保留新目录并解释数值差异。
+
+```shell
+python -m harness.servo_tune --out runs/new-tune.json
+python -m harness.servo_tune --verify docs/results/servo-dev.json
+python -m harness.servo_study --out runs/new-dev
+python -m harness.servo_study --holdout --out runs/new-holdout
+python -m harness.servo_study --verify runs/new-holdout
+```

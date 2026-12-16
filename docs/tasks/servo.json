@@ -1,0 +1,26 @@
+{
+  "id": "servo",
+  "title": "倒立摆传统控制器整定与多指标配对复验",
+  "roles": {
+    "developer": "Codex",
+    "reviewer": "Antigravity",
+    "owner": "项目负责人"
+  },
+  "base": "8868db9e9366e74344e7226252b4195fe466d853",
+  "verified": "8868db9e9366e74344e7226252b4195fe466d853",
+  "status": "自测",
+  "scope": [
+    "仅倒立摆，按 004 预登记分开调 PID、LQR，保留所有开发候选和原有控制器。",
+    "新增多维评分。冻结后由 Antigravity 独立预审，再在新工况与六份 PPO/SAC、无网络反馈和旧版对照。"
+  ],
+  "checks": [
+    {
+      "command": "python -m harness.governance resume",
+      "commit": "8868db9",
+      "result": "主线与 codex/dev 一致，旧版只用成功数和越界作判定。"
+    }
+  ],
+  "blockers": [],
+  "next": "开发 1280 回合已复算，正式参数选 PID 2 和 LQR 8。完整自测后推送唯一分支，先交 Antigravity 检查，预审后再正式评测。",
+  "recovery": "python -m harness.governance resume，检查 docs/decisions/004-servo.md 和 docs/results/servo-dev.json。"
+}
