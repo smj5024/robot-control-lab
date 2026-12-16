@@ -7,7 +7,7 @@
     "owner": "项目负责人"
   },
   "base": "8868db9e9366e74344e7226252b4195fe466d853",
-  "verified": "8868db9e9366e74344e7226252b4195fe466d853",
+  "verified": "03447603b7df6a8fe05422d8784219c124a7de26",
   "status": "自测",
   "scope": [
     "仅倒立摆，按 004 预登记分开调 PID、LQR，保留所有开发候选和原有控制器。",
@@ -18,9 +18,35 @@
       "command": "python -m harness.governance resume",
       "commit": "8868db9",
       "result": "主线与 codex/dev 一致，旧版只用成功数和越界作判定。"
+    },
+    {
+      "command": "python -m pytest -q",
+      "result": "289 项全部通过，Ruff、mypy、治理和仓库外 wheel 检查通过。",
+      "commit": "03447603b7df6a8fe05422d8784219c124a7de26"
+    },
+    {
+      "command": "python -m harness.servo_tune --verify docs/results/servo-dev.json",
+      "result": "1280 个开发回合一致。",
+      "commit": "03447603b7df6a8fe05422d8784219c124a7de26"
+    },
+    {
+      "command": "python -m harness.servo_study --verify runs/servo-dev-1216",
+      "result": "开发组全部 1152 回合逐拍一致。",
+      "commit": "03447603b7df6a8fe05422d8784219c124a7de26"
+    },
+    {
+      "command": "GitHub Actions 49802121979",
+      "result": "NumPy 2.2.6 下的 basis 矩阵形状推断需显式类型标注。",
+      "commit": "03447603b7df6a8fe05422d8784219c124a7de26"
     }
   ],
   "blockers": [],
-  "next": "开发 1280 回合已复算，正式参数选 PID 2 和 LQR 8。完整自测后推送唯一分支，先交 Antigravity 检查，预审后再正式评测。",
-  "recovery": "python -m harness.governance resume，检查 docs/decisions/004-servo.md 和 docs/results/servo-dev.json。"
+  "next": "修正 CI 数组类型推断后重新跑整定和测试，确认参数、收敛记录与成绩未变。修订提交另行预审，之后才能运行正式工况。",
+  "recovery": "python -m harness.governance resume，检查 docs/decisions/004-servo.md 和 docs/results/servo-dev.json。",
+  "first_review": {
+    "commit": "03447603b7df6a8fe05422d8784219c124a7de26",
+    "by": "Antigravity",
+    "passed": true,
+    "summary": "独立运行 55 项测试和全部 1280 个整定回合，审核通过。建议说明触及搜索边界、微小分差及冻结学习权重的局限。"
+  }
 }

@@ -51,7 +51,7 @@ def proxy(log_values: np.ndarray, effort: float, noise: float, method: str) -> f
         return 1e4 * float(radius)
     n = len(force)
     # 各列为四个独立初始偏差方向及四拍 2.4 N 脉冲的线性响应。
-    basis = np.zeros((n, 5))
+    basis: np.ndarray = np.zeros((n, 5))
     basis[:4, :4] = np.diag([0.07, 0.08, radians(8), 0.08])
     impulse = 2.4 * model().B[:, 0]
     response = np.empty((90, n, 5))
