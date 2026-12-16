@@ -7,8 +7,8 @@
     "owner": "项目负责人"
   },
   "base": "8868db9e9366e74344e7226252b4195fe466d853",
-  "verified": "03447603b7df6a8fe05422d8784219c124a7de26",
-  "status": "自测",
+  "verified": "d62cf9146c0e7bef6c8c46eeb4027c924ba00698",
+  "status": "复验",
   "scope": [
     "仅倒立摆，按 004 预登记分开调 PID、LQR，保留所有开发候选和原有控制器。",
     "新增多维评分。冻结后由 Antigravity 独立预审，再在新工况与六份 PPO/SAC、无网络反馈和旧版对照。"
@@ -38,15 +38,41 @@
       "command": "GitHub Actions 49802121979",
       "result": "NumPy 2.2.6 下的 basis 矩阵形状推断需显式类型标注。",
       "commit": "03447603b7df6a8fe05422d8784219c124a7de26"
+    },
+    {
+      "command": "python -m pytest -q",
+      "result": "289 项通过，Ruff、mypy 与治理检查通过。",
+      "commit": "d62cf9146c0e7bef6c8c46eeb4027c924ba00698"
+    },
+    {
+      "command": "python -m harness.servo_tune --verify docs/results/servo-dev.json",
+      "result": "新标注下从头设计并复算，1280 回合、全部参数和优化历史与前一提交一致。",
+      "commit": "d62cf9146c0e7bef6c8c46eeb4027c924ba00698"
+    },
+    {
+      "command": "GitHub Actions 49803181458",
+      "result": "修复后 Python 3.10、3.14、SDK 和训练检查通过。",
+      "commit": "d62cf9146c0e7bef6c8c46eeb4027c924ba00698"
+    },
+    {
+      "command": "python -m harness.servo_study --verify runs/servo-holdout-1216",
+      "result": "1728/1728 逐拍一致，1270 成功、458 超时，零越界。另按真实状态与推力独立复核全部分项合计和配对差。",
+      "commit": "d62cf9146c0e7bef6c8c46eeb4027c924ba00698"
     }
   ],
   "blockers": [],
-  "next": "修正 CI 数组类型推断后重新跑整定和测试，确认参数、收敛记录与成绩未变。修订提交另行预审，之后才能运行正式工况。",
+  "next": "正式组已归档。请 Antigravity 对报告提交只读复验，检查复算及结论。不得用保留工况再选参数。",
   "recovery": "python -m harness.governance resume，检查 docs/decisions/004-servo.md 和 docs/results/servo-dev.json。",
   "first_review": {
     "commit": "03447603b7df6a8fe05422d8784219c124a7de26",
     "by": "Antigravity",
     "passed": true,
     "summary": "独立运行 55 项测试和全部 1280 个整定回合，审核通过。建议说明触及搜索边界、微小分差及冻结学习权重的局限。"
+  },
+  "pre_review": {
+    "commit": "d62cf9146c0e7bef6c8c46eeb4027c924ba00698",
+    "by": "Antigravity",
+    "passed": true,
+    "summary": "已核对 0344760 至 d62cf91。只有 basis 注解改变，逐项比对工况、20 组候选、收敛历史、1280 个回合与两组最终参数完全一致。同意按此提交运行 96 × 18 正式评测。"
   }
 }

@@ -11,7 +11,7 @@
 
 任务 docs/tasks/servo.json，协议 004，入口 python -m harness.servo_study。
 开发记录 docs/results/servo-dev.json 已复算。PID 2、LQR 8 各通过 53/64。
-正式组须先检查任务预审记录，固定提交，禁止用保留结果再整定参数。
+正式组在 d62cf91 预审通过后完成并逐拍复算 1728 个回合。结论和限制见 docs/results/servo.md，独立复验进度见任务记录。保留组已使用，禁止据此回调参数。
 
 ## 倒立摆同观测对照
 

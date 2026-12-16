@@ -4,7 +4,20 @@
 基线，再在相同的初态和外界输入下比较学习策略。每个回合都保存真实状态、
 观测、目标和执行器动作，包含失败和超时。当前成果来自数学模型和物理仿真。
 
-## 倒立摆专项
+## 倒立摆强基线
+
+PID 与 LQR 各用 9 个新设计，在开发组选择后冻结。新 96 个工况上两者各通过
+77 例，校准 PPO、SAC 与变增益反馈各通过 78 例。传统方案回中更快，综合分更高。
+[五项评分和完整对照](docs/results/servo.md)包含误差、用力、恢复时间及配对区间。
+[调参过程](docs/results/servo-dev.md)保留所有设计、增益和 Q、R 的取法。
+在源码目录安装 linear 扩展后运行开发实验，正式组复算要求见 harness/PROTOCOL.md。
+
+```shell
+python -m harness.servo_tune --verify docs/results/servo-dev.json
+python -m harness.servo_study --out runs/my-servo-dev
+```
+
+## 倒立摆专项（上一版）
 
 用统一估计器比较 PID、LQR、原始网络、校准后的 PPO 和 SAC。
 既有四模型基准继续用 compare，专项使用独立入口，不覆盖原归档。
