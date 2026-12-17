@@ -122,7 +122,7 @@
     all("[data-controller]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.controller === method));
     const ids = method === "pid" ? ["PID 2","PID 7"] : ["LQR 8","LQR 6"];
     $("preset").innerHTML = `<option value="base">基线 · ${ids[0]}</option>
-      <option value="extra">复调 · ${ids[1]}</option><option value="custom" disabled>自定义参数</option>`;
+      <option value="extra">12/17 复调 · ${ids[1]}</option><option value="custom" disabled>自定义参数</option>`;
     $("preset").value = selected[method];
     settings($("initial"),specs.shared,setup);
     settings($("gains"),specs[method],gain[method]);
@@ -240,7 +240,9 @@
   all("[data-trace]").forEach(b=>b.onclick=()=>{trace=b.dataset.trace;plotTrace();});
   document.addEventListener("visibilitychange",()=>{if (document.hidden) {stop();draw();}});
 
+  let shownUrl;
   function show() {
+    shownUrl = location.href;
     const policy = new URLSearchParams(location.search).get("policy");
     const classic = ["lqr","pid"].includes(policy), learning = ["ppo","sac"].includes(policy);
     const old = location.hash==="#control-loops" || location.hash==="#slide-13";
@@ -278,14 +280,21 @@
   all("[data-controller]").forEach(b=>b.onclick=()=>{
     const key=b.dataset.controller;
     history.replaceState(null,"","?policy="+key+"#slide-3");
+    shownUrl = location.href;
     choose(key,true);
   });
   all("[data-rl]").forEach(b=>b.addEventListener("click",()=>{
     history.replaceState(null,"","?policy="+b.dataset.rl+"#slide-"+page);
+    shownUrl = location.href;
   }));
   $("prev").onclick=()=>go(page-1);
   $("next").onclick=()=>go(page===5 ? 1 : page+1);
-  window.addEventListener("hashchange",show);
+  // 返回时可能只变更策略查询参数。两个事件同时到达时只重画一次。
+  function restorePage() {
+    if (shownUrl !== location.href) show();
+  }
+  window.addEventListener("popstate",restorePage);
+  window.addEventListener("hashchange",restorePage);
   window.addEventListener("keydown",e=>{
     if ($("matrix").open || e.ctrlKey || e.metaKey || e.altKey ||
         e.target.matches("input,select,textarea,[contenteditable]")) return;

@@ -73,6 +73,15 @@ cases.push(
   } },
   { method: "lqr", angleDeg: -10, params: { q_angle: 6, r_force: 0.0025 } },
 );
+// 逐一对照调参面板五个权重的上下界组合，覆盖最慢收敛的配置。
+const limits = Object.entries({
+  q_position: [.01, 25], q_velocity: [.00001, 10], q_angle: [.01, 100],
+  q_omega: [.000001, 10], r_force: [.0001, 1],
+});
+for (let mask = 0; mask < 2 ** limits.length; mask++) {
+  const params = Object.fromEntries(limits.map(([key, ends], j) => [key, ends[(mask >> j) & 1]]));
+  cases.push({method: "lqr", angleDeg: 12, params});
+}
 const truth = JSON.parse(execFileSync(python, ["-B", "-c", reference], {
   cwd: root, input: JSON.stringify(cases), encoding: "utf8", maxBuffer: 8 * 1024 ** 2,
   env: { ...process.env, OPENBLAS_NUM_THREADS: "1" },

@@ -55,7 +55,8 @@
   function lqr(p) {
     const q = [p.q_position, p.q_velocity, p.q_angle, p.q_omega];
     let P = q.map((v, i) => q.map((_, j) => i === j ? v : 0));
-    for (let n = 0; n < 5000; n++) {
+    // 位置权重 0.01、速度权重 10 时收敛较慢，边界组合实测最多需要约 5550 步。
+    for (let n = 0; n < 8000; n++) {
       const pb = P.map(row => dot(row, B));
       const cost = p.r_force + dot(B, pb);
       const cross = A_COLS.map(col => dot(col, pb));
