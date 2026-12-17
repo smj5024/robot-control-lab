@@ -284,24 +284,22 @@
       </div>
       <div class="study" id="cartpole">
         <article>
-          <span class="state">仿真结果 · benchmark-v1</span>
-          <h3>摔倒爬起后，怎样稳稳站住？</h3>
-          <p>对应双轮足精灵自平衡的核心力学：轮轴和机身倾角都要在最后半秒内收敛进稳定带。调一调角度权重和推力代价，观察小车如何把大倾角拉回直立。</p>
+          <span class="state">仿真结果 · servo-v1</span>
+          <h3>接住摆杆，还能稳稳回到中央吗？</h3>
+          <p>倒立摆是双轮机器人平衡控制的简化模型。改变初始倾角和推力上限，或在第 2 秒给小车一次外力，观察 PID 和 LQR 怎样让摆杆直立、小车回中。</p>
           <div class="actions">
-            <a class="primary" href="lab.html#slide-7">试调 LQR <span aria-hidden="true">→</span></a>
-            <a class="text-link" href="lab.html#slide-13">看三种控制环路 <span aria-hidden="true">↗</span></a>
+            <a class="primary" href="lab.html?policy=lqr#slide-3">试调 PID / LQR <span aria-hidden="true">→</span></a>
+            <a class="text-link" href="lab.html">查看五页演示 <span aria-hidden="true">↗</span></a>
           </div>
         </article>
         <figure class="results">
-          <figcaption>倒立摆稳定成功数 <span>每种策略 24 回合</span></figcaption>
-          <div class="result"><b>PID</b><meter min="0" max="24" value="15" aria-label="PID 成功数"></meter><strong>15</strong></div>
-          <div class="result"><b>LQR</b><meter min="0" max="24" value="11" aria-label="LQR 成功数"></meter><strong>11</strong></div>
-          <div class="result"><b>PPO · 11</b><meter min="0" max="24" value="18" aria-label="PPO 种子 11 成功数"></meter><strong>18</strong></div>
-          <div class="result"><b>PPO · 22</b><meter min="0" max="24" value="17" aria-label="PPO 种子 22 成功数"></meter><strong>17</strong></div>
-          <div class="result"><b>PPO · 33</b><meter min="0" max="24" value="18" aria-label="PPO 种子 33 成功数"></meter><strong>18</strong></div>
-          <p class="note">11、22、33 为独立训练种子。三个 PPO 在六个带噪工况中均超时。</p>
-          <a href="https://github.com/smj5024/robot-control-lab/blob/main/docs/experiments/benchmark-v1.md" class="text-link">查看教学组报告 ↗</a>
-          <a href="https://github.com/smj5024/robot-control-lab/blob/main/docs/experiments/balance-v23.md" class="text-link">新版 PPO 与 SAC 对照 ↗</a>
+          <figcaption>倒立摆达标数 <span>每种策略 96 回合</span></figcaption>
+          <div class="result"><b>PID 2</b><meter min="0" max="96" value="77" aria-label="PID 2 达标数"></meter><strong>77</strong></div>
+          <div class="result"><b>LQR 8</b><meter min="0" max="96" value="77" aria-label="LQR 8 达标数"></meter><strong>77</strong></div>
+          <div class="result"><b>校准 PPO</b><meter min="0" max="96" value="78" aria-label="校准 PPO 达标数"></meter><strong>78</strong></div>
+          <div class="result"><b>校准 SAC</b><meter min="0" max="96" value="78" aria-label="校准 SAC 达标数"></meter><strong>78</strong></div>
+          <p class="note">两种学习策略均展示种子 11。它们各多通过 1 例，回中较慢，综合分仍低于两种传统基线。</p>
+          <a href="https://github.com/smj5024/robot-control-lab/blob/main/docs/experiments/servo.md" class="text-link">查看 18 种配置的对照结果 ↗</a>
         </figure>
       </div>
       <div class="study" id="motor" hidden>
@@ -385,7 +383,7 @@
         <p>用 Python 复现实验，或阅读源码接入自己的控制器。</p>
       </div>
       <div class="resources">
-        <a href="lab.html">倒立摆交互教程 <span>13 页 →</span></a>
+        <a href="lab.html">倒立摆交互演示 <span>5 页 →</span></a>
         <a href="https://github.com/smj5024/robot-control-lab/blob/main/docs/reproduce.md">实验复现指南 <span>↗</span></a>
         <a href="https://github.com/smj5024/robot-control-lab">Python 接口与源码 <span>GitHub ↗</span></a>
       </div>

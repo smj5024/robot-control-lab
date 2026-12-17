@@ -34,6 +34,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/site"
           git archive HEAD:docs .nojekyll index.html lab.html trace-v2.html \
+            lab.css lab-sim.js lab-art.js lab-learning.js lab.js \
             control-loop.svg spirit.css spirit.js art/lakeside.webp art/sky.webp art/team.webp \
             experiments/cartpole-results.png | tar -x -C "$RUNNER_TEMP/site"
       - name: Upload artifact

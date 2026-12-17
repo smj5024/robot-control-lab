@@ -1,0 +1,170 @@
+// 在项目根目录运行 node tools/check_lab_sim.cjs docs/lab-sim.js docs/lab-art.js
+// 必须显式指定要测试的文件，参考轨迹由当前 Python 源码现场生成。
+"use strict";
+
+const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const root = path.resolve(__dirname, "..");
+if (![3, 4].includes(process.argv.length)) throw Error("请传入仿真脚本和可选的绘图脚本路径");
+const engine = path.resolve(process.argv[2]);
+const context = vm.createContext({});
+vm.runInContext(fs.readFileSync(engine, "utf8"), context, { filename: engine });
+const sim = context.LabSim;
+const local = path.join(root, ".venv", process.platform === "win32"
+  ? "Scripts/python.exe" : "bin/python");
+const python = process.env.PYTHON || (fs.existsSync(local) ? local : "python");
+
+// 只用无噪声教学初态，不读历史轨迹或正式组。临时电机量程只覆盖执行器。
+const reference = `
+import json
+import math
+import sys
+from harness.servo_cases import Start
+from harness.servo_tune import load
+from robot_control_lab.cases import Scenario
+from robot_control_lab.core import Channel
+from robot_control_lab.observer import CartObserver
+from robot_control_lab.regulators import regulator
+from robot_control_lab.simulation import Actuator, Simulator
+from robot_control_lab.study import episode
+
+selected = load()["selected"]
+defaults = {name: item["params"] for name, item in selected.items()}
+results = []
+for config in json.load(sys.stdin):
+    method = config["method"]
+    params = defaults[method] | config.get("params", {})
+    angle = math.radians(config["angleDeg"])
+    pulse = config.get("pulseN", 0.0) / 4
+    case = Scenario(
+        "cartpole", 1, "disturbance" if pulse else "nominal", pulse=pulse
+    )
+    plant = Start(state=(0, 0, angle, 0))
+    sim = Simulator(case, plant=plant, estimator=CartObserver())
+    if "forceLimit" in config:
+        bound = config["forceLimit"]
+        sim.actuator = Actuator((Channel("force", "N", -bound, bound),))
+    result = episode(sim, regulator(method, params), method)
+    results.append(result)
+print(json.dumps({"defaults": defaults, "results": results}, allow_nan=False))
+`;
+
+const cases = [];
+for (const method of ["pid", "lqr"]) {
+  for (const angleDeg of [5, 15, 30, 45, -10, 0]) cases.push({ method, angleDeg });
+  cases.push(
+    { method, angleDeg: -8, pulseN: 2.4 },
+    { method, angleDeg: 5, pulseN: -1.8, forceLimit: 6 },
+    { method, angleDeg: 25, forceLimit: 4 },
+  );
+}
+cases.push(
+  { method: "pid", angleDeg: 12, pulseN: 3.0, params: {
+    position_kp: 0.14, position_ki: 0.004, position_kd: 0.16,
+    angle_kp: 48, angle_kd: 12, tilt_limit_rad: 0.16,
+  } },
+  { method: "pid", angleDeg: 15, params: { position_ki: 0, angle_kp: 42 } },
+  { method: "lqr", angleDeg: 10, pulseN: 2.4, params: {
+    q_position: 0.8, q_velocity: 0.02, q_angle: 2.2, q_omega: 0.01, r_force: 0.008,
+  } },
+  { method: "lqr", angleDeg: -10, params: { q_angle: 6, r_force: 0.0025 } },
+);
+const truth = JSON.parse(execFileSync(python, ["-B", "-c", reference], {
+  cwd: root, input: JSON.stringify(cases), encoding: "utf8", maxBuffer: 8 * 1024 ** 2,
+  env: { ...process.env, OPENBLAS_NUM_THREADS: "1" },
+}));
+assert.deepEqual(JSON.parse(JSON.stringify(sim.defaults)), truth.defaults);
+assert.ok(Object.isFrozen(sim.defaults) && Object.isFrozen(sim.defaults.pid));
+assert.ok(Object.isFrozen(sim.defaults.lqr));
+
+let checked = 0;
+let maximum = 0;
+
+/** 比较两个实数，在误差超限时指出工况与采样点。 */
+function close(value, target, label) {
+  const error = Math.abs(value - target);
+  assert.ok(error < 1e-8, label + ": " + value + " ≠ " + target);
+  maximum = Math.max(maximum, error);
+}
+
+for (const [index, config] of cases.entries()) {
+  const result = sim.run(config);
+  const { frames } = result;
+  const expected = truth.results[index];
+  const place = config.method + " #" + index;
+  assert.equal(result.status, expected.status, place);
+  assert.equal(frames.length, expected.trace.length + 1, place);
+  assert.equal(result.duration, expected.trace.length / 15, place);
+  assert.equal(frames[0].t, 0);
+  close(frames[0].angleDeg, config.angleDeg, place);
+  close(result.effort, expected.metrics.effort, place);
+  close(result.rmseDeg, expected.metrics.rmse * 180 / Math.PI, place);
+  if (expected.metrics.settling_s == null) assert.equal(result.settling, null);
+  else close(result.settling, expected.metrics.settling_s, place);
+  let peak = 0;
+  for (const [k, step] of expected.trace.entries()) {
+    const label = place + " t=" + step.time_s;
+    const next = frames[k + 1];
+    close(frames[k].force, step.applied[0], label);
+    close(frames[k].pulse, step.pulse * 4, label);
+    close(next.t, step.time_s, label);
+    peak = Math.max(peak, Math.abs(step.applied[0]));
+    assert.equal(next.stable, step.stable, label);
+    assert.equal(sim.sample(result, step.time_s), next, label);
+    const middle = sim.sample(result, (k + 0.5) / 15);
+    assert.equal(middle.force, frames[k].force, label);
+    close(middle.t, (k + 0.5) / 15, label);
+    for (const [j, key] of ["x", "v", "theta", "omega"].entries()) {
+      close(next[key], step.state_after[j], label + " " + key);
+      assert.ok(Number.isFinite(middle[key]), label);
+    }
+    checked++;
+  }
+  close(result.peakForce, peak, place);
+  assert.equal(sim.sample(result, -1), frames[0]);
+  assert.equal(sim.sample(result, 6), frames.at(-1));
+  assert.equal(sim.sample(result, 8), frames.at(-1));
+}
+
+// 自选外扰时刻不会影响之前的轨迹，且扰动与电机限幅分别处理。
+const plain = sim.run({ angleDeg: 0 });
+const pushed = sim.run({ angleDeg: 0, pulseAt: 1, pulseN: 3 });
+assert.deepEqual(pushed.frames.slice(0, 15), plain.frames.slice(0, 15));
+assert.equal(pushed.frames[15].force, 0);
+assert.ok(pushed.frames[16].v > 0);
+assert.equal(pushed.frames.filter(f => f.pulse !== 0).length, 4);
+assert.throws(() => sim.run({ method: "lqr", params: { r_force: 0 } }));
+assert.throws(() => sim.run({ method: "pid", params: { angle_kp: NaN } }));
+assert.deepEqual(JSON.parse(JSON.stringify(sim.defaults)), truth.defaults);
+console.log("已对照 Python", cases.length, "个工况，", checked, "拍，最大误差", maximum);
+
+// 读数对得上时，SVG 标识冲突仍可能让错误的元素旋转。检查真实图形与每帧姿态。
+if (process.argv[3]) {
+  const elements = new Map();
+  const view = vm.createContext({
+    window: {}, document: { getElementById: id => elements.get(id) },
+  });
+  const file = path.resolve(process.argv[3]);
+  vm.runInContext(fs.readFileSync(file, "utf8"), view, { filename: file });
+  const art = view.window.LabArt;
+  for (const match of (art.hero() + art.stage()).matchAll(/<([\w-]+)\b[^>]*?\bid="([^"]+)"/g)) {
+    const [, tag, id] = match;
+    assert.ok(!elements.has(id), "SVG 标识重复：" + id);
+    elements.set(id, { tag, style: {}, setAttribute(k, v) { this[k] = v; } });
+  }
+  const pole = elements.get("mpole");
+  assert.equal(pole.tag, "g");
+  const rigid = elements.get("rig");
+  for (const config of cases) {
+    for (const frame of sim.run(config).frames) {
+      art.drawFrame(frame);
+      assert.equal(pole.transform, "rotate(" + frame.angleDeg + ")");
+      assert.equal(rigid.transform, "translate(" + 140 * frame.x + " 0)");
+    }
+  }
+  console.log("动画的车位与摆杆角度逐拍一致");
+}

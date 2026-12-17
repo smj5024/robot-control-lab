@@ -148,6 +148,16 @@ python -m robot_control_lab.world_model --out runs/my-world.json
 
 ## 倒立摆旧版与教学演示
 
+浏览器打开 [五页演示](docs/lab.html)，可离线翻页。第 3 页用 PID 2 和 LQR 8
+做基线，可选复调参数、加外力或拖动时间轴。第 5 页展示 PPO 和 SAC 训练曲线，
+并在同一组 96 个工况上比较冻结策略。两处实验条件不同。
+
+- 用 Node.js 将仿真逐拍对照 Python，并检查动画中的车位和摆角。运行
+  `node tools/check_lab_sim.cjs docs/lab-sim.js docs/lab-art.js`。
+- 安装 train 依赖后运行 `python -B tools/check_lab_learning.py`。按训练种子
+  11、22、33 各复跑 32,768 步，核对开发集成绩和入选网络，输出每段平均损失。
+  每个检查点的达标数合计三次训练各 24 例。复算不会覆盖权重。
+
 以下入口保留旧版四组教学工况、120 个历史回合和回放脚本。
 历史教学 PPO 与新版使用不同的奖励、观测和预算，结果分开报告。
 
