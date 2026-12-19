@@ -36,7 +36,8 @@ jobs:
           git archive HEAD:docs .nojekyll index.html lab.html trace-v2.html \
             lab.css lab-sim.js lab-art.js lab-learning.js lab.js \
             control-loop.svg spirit.css spirit-reels.js spirit.js \
-            art/lakeside.webp art/sky.webp art/team.webp art/rig \
+            vendor cubini-motion.js cubini-model.js cubini-ground.js cubini-landscape.js cubini-lens.js \
+            art/lakeside.webp art/sky.webp art/team.webp \
             experiments/cartpole-results.png | tar -x -C "$RUNNER_TEMP/site"
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

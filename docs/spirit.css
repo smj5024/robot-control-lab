@@ -316,6 +316,20 @@ body.is-dragging {
   flex-direction: column;
   gap: 12px;
 }
+.projection-row, .projection, .steps { display: flex; align-items: center; gap: 6px; }
+.projection-row { justify-content: space-between; padding-bottom: 11px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.projection button, .steps button { color: #c1d4e2; font-weight: 500; line-height: 1.4; font-size: 13px; padding: 7px 12px; border: 1px solid transparent; border-radius: 7px; }
+.projection button[aria-pressed=true] { color: var(--cyan); background: #163043; border-color: #64d2ff55; }
+.steps button { border-color: #ffffff24; }
+.projection button:hover, .steps button:hover { background: #1c3447; }
+.cinema-controls button:disabled { opacity: .55; cursor: wait; }
+.cinema-viewport:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+@media(max-width: 585px){
+  .projection-row { gap: 9px; }
+  .projection, .steps { width: 100%; gap: 2px; justify-content: space-between; }
+  .projection button, .steps button { font-size: 12px; padding: 7px 6px; }
+  .steps button { flex-grow: 1; }
+}
 .cinema-row-main {
   display: flex;
   align-items: center;
@@ -602,7 +616,7 @@ footer { padding-block: 42px; font-size: 14px; }
     object-position: 62% center;
     mask-image: linear-gradient(transparent, black 18%, black 84%, transparent);
   }
-  .panorama::after { background: linear-gradient(#030d19cc, #030d1955 52%, #040c16a8); }
+  .panorama::after { background: linear-gradient(#030d19cc, #030d1920 52%, #040c1615 73%, #040c16a8); }
   .hero-actions { margin-top: 18px; gap: 12px; }
   .primary, .ghost-btn { min-height: 44px; padding-inline: 18px; font-size: 14px; }
   .caption { font-size: 15.5px; max-width: 32em; }

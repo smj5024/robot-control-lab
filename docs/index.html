@@ -20,6 +20,12 @@
     openLegacyLab();
   </script>
   <link rel="stylesheet" href="spirit.css">
+  <script defer src="vendor/three.min.js"></script>
+  <script defer src="cubini-motion.js"></script>
+  <script defer src="cubini-model.js"></script>
+  <script defer src="cubini-ground.js"></script>
+  <script defer src="cubini-landscape.js"></script>
+  <script defer src="cubini-lens.js"></script>
   <script defer src="spirit-reels.js"></script>
   <script defer src="spirit.js"></script>
 </head>
@@ -45,7 +51,7 @@
   </header>
 
   <main>
-    <section class="vision" id="vision" aria-label="Cubini 多形态实景演示" aria-roledescription="轮播">
+    <section class="vision" id="vision" aria-label="Cubini 多形态三维演示" aria-roledescription="轮播">
       <div class="panorama">
         <img src="art/lakeside.webp" width="1860" height="846" fetchpriority="high" alt="Cubini 切角魔方双轮足精灵越野疾行" class="shown">
         <img src="art/team.webp" width="1860" height="846" fetchpriority="low" alt="三颗 Cubini 魔方核心通过六面磁吸拼接成六轮越障小列车" aria-hidden="true">
@@ -56,8 +62,8 @@
         <div class="intro">
           <p class="eyebrow"><span lang="en">Cubini</span> 魔方智能精灵 <span>／</span> 六面磁吸 <span>／</span> 空地一体</p>
           <div aria-live="polite" aria-atomic="true">
-            <h1>草地灌木，崎岖如履平地</h1>
-            <p class="caption">掌上 8 cm 钛银切角魔方 Cubini 磁吸高阻尼弹簧越野轮足，在真实的森林草地、树根与灌木碎石小径间敏捷疾行；舍弃笨重折叠铰链，磕碰摔倒也能一撑即起。</p>
+            <h1>小小轮足，翻过林间起伏</h1>
+            <p class="caption">看 Cubini 跨过树根，落地时左右弹簧分别压缩。撞上凸石后，轮腿撑住地面，把机身重新抬起。</p>
           </div>
           <div class="hero-actions">
             <a class="primary" href="#promo-reels" id="hero-watch-btn">查看全场景演示 <span aria-hidden="true">▶</span></a>
@@ -76,7 +82,7 @@
             </button>
             <button type="button" data-reel="2" aria-pressed="false">
               <img src="art/sky.webp" alt="">
-              <span class="frame-meta"><b>03 · 空中悬拍</b><small>山谷抗风 · 低空跟拍</small></span>
+              <span class="frame-meta"><b>03 · 空中悬拍</b><small>山谷抗风 · 跨谷着陆</small></span>
             </button>
           </div>
           <div class="arrows">
@@ -93,9 +99,9 @@
       <div class="arch-header">
         <div>
           <p class="eyebrow">全地形与模块化演进</p>
-          <h2>草地越野、磁吸组装、空中悬拍，一机自由切换</h2>
+          <h2>旋转视角，看清每一次接触</h2>
         </div>
-        <p class="lead">在同一套 8 cm 切角多面体主机上，观察 Cubini 在森林草地灌木林中的主动悬架与摔倒自爬起、工作台六面磁吸合体为六轮越野列车，以及顶面换装双涵道飞翼后的山谷悬浮跟拍。</p>
+        <p class="lead">拖动可环绕观察，暂停后也能查看轮胎接地、磁吸对位和起落收轮。三段为 8 cm 概念机的三维运动学演示，数据来自演示轨迹，未做实机验证。</p>
       </div>
 
       <div class="reel-tabs" role="tablist" aria-label="选择演示场景">
@@ -106,30 +112,46 @@
         </button>
         <button type="button" role="tab" id="tab-assembly" data-reel-idx="1" aria-selected="false">
           <span class="reel-code">02 · MODULAR</span>
-          <strong>工作台实景 · 磁吸组装</strong>
+          <strong>精密装配台 · 磁吸组装</strong>
           <small>配件飞入锁紧 · 六轮列车 · 快装飞翼</small>
         </button>
         <button type="button" role="tab" id="tab-hovercam" data-reel-idx="2" aria-selected="false">
           <span class="reel-code">03 · AERIAL</span>
           <strong>林间山谷 · 空中悬拍</strong>
-          <small>草地垂直升空 · 阵风稳姿 · 4K 跨谷跟拍</small>
+          <small>草地垂直升空 · 阵风稳姿 · 跨谷着陆</small>
         </button>
       </div>
 
       <div class="cinema-stage">
-        <div class="cinema-viewport" id="cinema-viewport">
-          <canvas id="reel-canvas" width="1280" height="720" aria-label="Cubini 多形态实景动画播放器"></canvas>
+        <div class="cinema-viewport" id="cinema-viewport" tabindex="0" aria-label="三维运动演示，方向键旋转，加减键缩放，空格暂停，Home 复位">
+          <canvas id="reel-canvas" width="1280" height="720" aria-label="Cubini 多形态三维动画播放器"></canvas>
+          <div class="cinema-fallback" hidden><img alt="Cubini 方案参考图" src="art/lakeside.webp"><p>当前浏览器未启用 WebGL 2，正在显示概念图。启用硬件加速后可旋转和回放。</p></div>
           <div class="cinema-hud-top" id="cinema-hud-top" aria-hidden="true">
             <div class="hud-metrics">
               <span><i id="metric-label-0">机身俯仰</i> <b id="metric-val-0">+8°</b></span>
-              <span><i id="metric-label-1">悬架压缩</i> <b id="metric-val-1">28%</b></span>
-              <span><i id="metric-label-2">轮毂扭矩</i> <b id="metric-val-2">0.95 N·m</b></span>
+              <span><i id="metric-label-1">车轮状态</i> <b id="metric-val-1">接地</b></span>
+              <span><i id="metric-label-2">行进速度</i> <b id="metric-val-2">0.19 m/s</b></span>
             </div>
-            <span class="orbit-hint" id="orbit-hint">拖拽画面可微调视角 · 双击复原</span>
+            <span class="orbit-hint" id="orbit-hint">拖动环绕 · Shift + 滚轮缩放 · 双击复原</span>
           </div>
         </div>
 
         <div class="cinema-controls">
+          <div class="projection-row">
+            <div class="projection" role="group" aria-label="镜头视角">
+              <button type="button" data-view="follow" aria-pressed="true">跟随镜头</button>
+              <button type="button" data-view="iso" aria-pressed="false">等轴测</button>
+              <button type="button" data-view="front" aria-pressed="false">正视</button>
+              <button type="button" data-view="side" aria-pressed="false">侧视</button>
+              <button type="button" data-view="top" aria-pressed="false">俯视</button>
+            </div>
+            <div class="steps" role="group" aria-label="检查运动细节">
+              <button type="button" data-jog="-1" title="上一帧（1/30 秒）">‹ 上一帧</button>
+              <button type="button" data-jog="1" title="下一帧（1/30 秒）">下一帧 ›</button>
+              <button type="button" data-zoom="-1" aria-label="缩小画面">−</button>
+              <button type="button" data-zoom="1" aria-label="放大画面">＋</button>
+            </div>
+          </div>
           <div class="cinema-row-main">
             <button type="button" class="ctrl-btn ctrl-primary" id="reel-play" aria-label="暂停或播放">暂停</button>
             <div class="stage-pills" id="reel-acts" role="group" aria-label="跳转演示阶段">
@@ -142,12 +164,12 @@
               <button type="button" class="ctrl-btn" id="reel-rate" aria-label="切换播放倍速">1.0×</button>
               <button type="button" class="ctrl-btn" id="reel-clean" aria-pressed="false" title="隐藏字幕和角标，查看纯净画面">纯净画面</button>
               <button type="button" class="ctrl-btn" id="reel-reset-cam" hidden title="恢复默认视角">恢复视角</button>
-              <button type="button" class="ctrl-btn ctrl-export" id="reel-export" title="录制并导出 12 秒高清 WebM 视频">导出 .webm</button>
+              <button type="button" class="ctrl-btn ctrl-export" id="reel-export" title="按当前视角导出 12 秒 WebM 视频">导出 .webm</button>
             </div>
           </div>
           <div class="cinema-row-scrub">
-            <output id="reel-timecode" for="reel-scrub">00:00.0 / 00:12.0</output>
-            <input type="range" id="reel-scrub" min="0" max="12" step="0.02" value="0" aria-label="播放时间轴">
+            <output id="reel-timecode" for="reel-scrub">00:00.00 / 00:12.00</output>
+            <input type="range" id="reel-scrub" min="0" max="12" step="0.001" value="0" aria-label="播放时间轴">
             <span class="export-status" id="export-status" aria-live="polite"></span>
           </div>
         </div>
@@ -162,7 +184,7 @@
           </div>
           <div class="reel-card-body">
             <h3>草地灌木林 · 轮式越野</h3>
-            <p>车轮在真实森林碎石草径上高速滚转、弹簧连杆随地形吸振、飞跃树根坡坎，并在撞石翻倒后依靠轮腿脉冲反撑自己爬起。</p>
+            <p>车轮沿三维路面滚动。放慢回放，观察悬架在树根前后的伸缩，以及机身前倾时轮腿如何撑地。</p>
             <div class="reel-card-actions">
               <button type="button" class="card-play" data-play-reel="0">播放演示 ▶</button>
               <button type="button" class="card-export" data-export-reel="0">导出 .webm</button>
@@ -177,8 +199,8 @@
             <span class="thumb-badge">02 · 磁吸组装</span>
           </div>
           <div class="reel-card-body">
-            <h3>工作台实景 · 魔方磁吸组装</h3>
-            <p>稳固的工作台面上，黑晶屏、双弹簧轮足飞入咔嗒吸合苏醒，另两颗核心滚轮滑入拼成六轮列车，再顶面换装碳纤飞翼升浮预热。</p>
+            <h3>精密装配台 · 魔方磁吸组装</h3>
+            <p>前屏和两侧轮足沿接口装配。两颗核心从后方接入六轮底盘，中央核心再接入双涵道飞翼。</p>
             <div class="reel-card-actions">
               <button type="button" class="card-play" data-play-reel="1">播放演示 ▶</button>
               <button type="button" class="card-export" data-export-reel="1">导出 .webm</button>
@@ -194,7 +216,7 @@
           </div>
           <div class="reel-card-body">
             <h3>林间山谷 · 空中悬浮拍摄</h3>
-            <p>双涵道旋翼在野花草地高速加速垂直离地并收拢双轮足，逆风压倾抗住山谷阵风，低空巡航跟拍并同步回传 4K 防抖视野。</p>
+            <p>旋翼启动，轮腿离地收起。飞过峡谷时，可同时观察前视相机和外部跟随镜头，随后展开轮足着陆。</p>
             <div class="reel-card-actions">
               <button type="button" class="card-play" data-play-reel="2">播放演示 ▶</button>
               <button type="button" class="card-export" data-export-reel="2">导出 .webm</button>

@@ -85,7 +85,7 @@ copy.addEventListener("click", async () => {
   }
 });
 
-/* -------------------- 首屏与全场景骨骼驱动真运动演示 -------------------- */
+/* -------------------- 首屏与全场景三维运动演示 -------------------- */
 (function initCubiniRigUI() {
   const api = window.SpiritReels;
   const photos = [...document.querySelectorAll(".panorama img")];
@@ -119,6 +119,27 @@ copy.addEventListener("click", async () => {
   const { DURATION, REELS, CubiniRigEngine, pickVideoMime } = api;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const engine = new CubiniRigEngine();
+  if (!engine.renderer) {
+    const fallback=document.querySelector(".cinema-fallback");
+    reelCanvas.hidden=true;
+    reelCanvas.style.display="none";
+    fallback.hidden=false;
+    cinemaHudTop.style.display="none";
+    document.querySelector(".cinema-controls").hidden=true;
+    document.querySelector(".cinema-controls").style.display="none";
+    const choose=i=>{
+      photos.forEach((img,j)=>img.classList.toggle("shown",i===j));
+      heroBtns.forEach((b,j)=>b.setAttribute("aria-pressed",i===j));
+      reelTabs.forEach((b,j)=>b.setAttribute("aria-selected",i===j));
+      heroHeading.textContent=REELS[i].heroHeading;
+      heroCaption.textContent=REELS[i].heroCaption;
+      fallback.querySelector("img").src=photos[i].src;
+    };
+    heroBtns.forEach((b,i)=>b.onclick=()=>choose(i));
+    reelTabs.forEach((b,i)=>b.onclick=()=>choose(i));
+    document.querySelectorAll(".reel-card-actions,.arrows").forEach(el=>el.style.display="none");
+    return;
+  }
   const heroCtx = heroCanvas ? heroCanvas.getContext("2d") : null;
   const reelCtx = reelCanvas.getContext("2d");
 
@@ -131,7 +152,9 @@ copy.addEventListener("click", async () => {
   let playing = !reducedMotion;
   let rate = 1.0;
   let cleanMode = false;
-  let orbit = { yaw: 0, pitch: 0, zoom: 1.0 };
+  const defaultView = (mode="follow")=>({yaw:0,pitch:0,zoom:1,mode});
+  const viewButtons=[...document.querySelectorAll("[data-view]")];
+  let orbit = defaultView();
 
   let heroVisible = true;
   let cinemaVisible = true;
@@ -139,11 +162,12 @@ copy.addEventListener("click", async () => {
 
   function formatTime(sec) {
     const s = Math.max(0, Math.min(DURATION, sec));
-    return `00:${s.toFixed(1).padStart(4, "0")}`;
+    return `00:${s.toFixed(2).padStart(5, "0")}`;
   }
 
   function updateCamResetUI() {
-    const moved = Math.abs(orbit.yaw) > 0.01 || Math.abs(orbit.pitch) > 0.01 || Math.abs(orbit.zoom - 1) > 0.01;
+    viewButtons.forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.view===orbit.mode)));
+    const moved = orbit.mode!=="follow" || Math.abs(orbit.yaw) > 0.01 || Math.abs(orbit.pitch) > 0.01 || Math.abs(orbit.zoom - 1) > 0.01;
     resetCamBtn.hidden = !moved;
   }
 
@@ -168,7 +192,7 @@ copy.addEventListener("click", async () => {
     activeIdx = (index + REELS.length) % REELS.length;
     const reel = REELS[activeIdx];
     simTime = 0.0;
-    orbit = { yaw: 0, pitch: 0, zoom: 1.0 };
+    orbit = defaultView();
     updateCamResetUI();
 
     reelTabs.forEach((btn, i) => btn.setAttribute("aria-selected", String(i === activeIdx)));
@@ -191,7 +215,8 @@ copy.addEventListener("click", async () => {
 
   function renderHeroFrame() {
     if (!heroCtx) return;
-    engine.renderToCanvas(heroCtx, heroCanvas.width, heroCanvas.height, heroIdx, heroTime, { isHero: true });
+    const portrait=window.innerWidth<=900;
+    engine.renderToCanvas(heroCtx,heroCanvas.width,heroCanvas.height,heroIdx,heroTime,{isHero:true,portrait});
     heroCanvas.classList.add("active");
   }
 
@@ -207,27 +232,33 @@ copy.addEventListener("click", async () => {
       });
     }
     timecode.textContent = `${formatTime(simTime)} / ${formatTime(DURATION)}`;
-    scrub.value = simTime.toFixed(2);
+    scrub.value = simTime.toFixed(3);
   }
 
-  // 为三联画按 1280×720 等比缩放渲染三张高清合成关键帧（草径疾行 / 六轮列车合体 / 跨谷悬拍）
+  // 缩略图直接取自同一场景的透视相机。
   function renderGalleryThumbnails() {
     const sampleTimes = [1.8, 8.3, 7.6];
     document.querySelectorAll(".thumb-canvas").forEach(thumb => {
       const idx = Number(thumb.dataset.thumbIdx);
       const tCtx = thumb.getContext("2d");
-      tCtx.save();
-      tCtx.setTransform(thumb.width / 1280, 0, 0, thumb.height / 720, 0, 0);
-      engine.renderToCanvas(tCtx, 1280, 720, idx, sampleTimes[idx], { isHero: true });
-      tCtx.restore();
+      engine.renderToCanvas(tCtx,thumb.width,thumb.height,idx,sampleTimes[idx],{clean:true});
       thumb.classList.add("ready");
+      const preview=heroBtns[idx]?.querySelector("img");
+      if(preview)preview.src=thumb.toDataURL("image/webp",.88);
     });
   }
 
-  engine.onAssetLoaded = () => {
-    renderHeroFrame();
-    renderCinemaFrame();
-    renderGalleryThumbnails();
+  // 独立离线录制可按精确时刻索取每一帧，不受机器实时帧率影响。
+  const output=document.createElement("canvas"), capture=output.getContext("2d");
+  window.cubiniStudio={
+    freeze(){heroPlaying=playing=false;},
+    frame(index,time,width,height,clean=true,view) {
+      if(output.width!==width || output.height!==height){
+        output.width=width;output.height=height;
+      }
+      engine.renderToCanvas(capture,width,height,index,time,{clean,orbit:view});
+      return output;
+    }
   };
 
   /* -------------------- 一键导出高清 .webm 视频 -------------------- */
@@ -243,8 +274,6 @@ copy.addEventListener("click", async () => {
     }
     if (reelIdx !== activeIdx) selectReel(reelIdx, false);
 
-    orbit = { yaw: 0, pitch: 0, zoom: 1.0 };
-    updateCamResetUI();
     rate = 1.0;
     rateBtn.textContent = "1.0×";
     simTime = 0.0;
@@ -261,16 +290,27 @@ copy.addEventListener("click", async () => {
     }
 
     const chunks = [];
-    const recorder = new MediaRecorder(stream, {
-      mimeType: mime,
-      videoBitsPerSecond: 7500000,
-    });
+    let recorder;
+    try {
+      recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8000000});
+    } catch {
+      stream.getTracks().forEach(track=>track.stop());
+      exportStatus.textContent="浏览器无法创建视频编码器，请检查录制支持";
+      return;
+    }
+    function lock(value) {
+      for(const el of document.querySelectorAll(".cinema-controls button:not(#reel-export),#reel-scrub,.card-export")){
+        el.disabled=value;
+      }
+    }
     const reel = REELS[activeIdx];
 
     recorder.ondataavailable = ev => {
       if (ev.data && ev.data.size > 0) chunks.push(ev.data);
     };
     recorder.onstop = () => {
+      stream.getTracks().forEach(track=>track.stop());
+      lock(false);
       const aborted = recording && recording.aborted;
       recording = null;
       exportBtn.classList.remove("recording");
@@ -295,7 +335,16 @@ copy.addEventListener("click", async () => {
     exportBtn.classList.add("recording");
     exportBtn.textContent = "停止录制 0%";
     exportStatus.textContent = `正在录制 ${reel.title}（12 秒）…`;
-    recorder.start(250);
+    try {
+      recorder.start(250);
+      recording.start=performance.now();
+      lock(true);
+    } catch {
+      recording=null;
+      stream.getTracks().forEach(track=>track.stop());
+      exportBtn.classList.remove("recording");exportBtn.textContent="导出 .webm";
+      exportStatus.textContent="编码器启动失败";
+    }
   }
 
   function stopRecording(aborted = false) {
@@ -358,11 +407,12 @@ copy.addEventListener("click", async () => {
     cleanMode = !cleanMode;
     cleanBtn.setAttribute("aria-pressed", String(cleanMode));
     cinemaHudTop.classList.toggle("hidden-hud", cleanMode);
+    if(orbitHint)orbitHint.hidden=cleanMode;
     renderCinemaFrame();
   });
 
   resetCamBtn.addEventListener("click", () => {
-    orbit = { yaw: 0, pitch: 0, zoom: 1.0 };
+    orbit = defaultView();
     updateCamResetUI();
     renderCinemaFrame();
   });
@@ -370,6 +420,8 @@ copy.addEventListener("click", async () => {
   exportBtn.addEventListener("click", () => startRecording(activeIdx));
 
   scrub.addEventListener("input", () => {
+    if(recording)return;
+    playing=false; playBtn.textContent="播放";
     simTime = Number(scrub.value);
     renderCinemaFrame();
   });
@@ -383,10 +435,44 @@ copy.addEventListener("click", async () => {
     });
   });
 
+  for(const btn of viewButtons)btn.onclick=()=>{
+    orbit=defaultView(btn.dataset.view);
+    updateCamResetUI();renderCinemaFrame();
+  };
+  function jog(sign) {
+    if(recording)return;
+    playing=false;
+    playBtn.textContent="播放";
+    simTime=Math.max(0,Math.min(DURATION,simTime+sign/30));
+    renderCinemaFrame();
+  }
+  document.querySelectorAll("[data-jog]").forEach(btn=>btn.onclick=()=>jog(+btn.dataset.jog));
+  document.querySelectorAll("[data-zoom]").forEach(btn=>btn.onclick=()=>{
+    orbit.zoom=Math.max(.68,Math.min(2.25,orbit.zoom+.15*Number(btn.dataset.zoom)));
+    updateCamResetUI();renderCinemaFrame();
+  });
+  cinemaViewport.addEventListener("keydown",ev=>{
+    if(recording)return;
+    switch(ev.key) {
+      case "ArrowLeft": orbit.yaw-=.15;break;
+      case "ArrowRight": orbit.yaw+=.15;break;
+      case "ArrowUp": orbit.pitch=Math.min(1.44,orbit.pitch+.1);break;
+      case "ArrowDown": orbit.pitch=Math.max(-.65,orbit.pitch-.1);break;
+      case "=":case "+":orbit.zoom=Math.min(2.25,orbit.zoom+.1);break;
+      case "-":orbit.zoom=Math.max(.68,orbit.zoom-.1);break;
+      case ",":jog(-1);return;
+      case ".":jog(1);return;
+      case "Home":resetCamBtn.click();break;
+      case " ":playBtn.click();break;
+      default:return;
+    }
+    ev.preventDefault();updateCamResetUI();renderCinemaFrame();
+  });
   let drag = null;
   cinemaViewport.addEventListener("pointerdown", ev => {
-    if (ev.button !== 0 && ev.pointerType === "mouse") return;
+    if (recording || ev.button !== 0 && ev.pointerType === "mouse") return;
     ev.preventDefault();
+    cinemaViewport.focus({preventScroll:true});
     const sel = window.getSelection();
     if (sel) sel.removeAllRanges();
     drag = { x: ev.clientX, y: ev.clientY, yaw: orbit.yaw, pitch: orbit.pitch };
@@ -397,8 +483,8 @@ copy.addEventListener("click", async () => {
   });
   cinemaViewport.addEventListener("pointermove", ev => {
     if (!drag) return;
-    orbit.yaw = Math.max(-1.1, Math.min(1.1, drag.yaw + (ev.clientX - drag.x) * 0.005));
-    orbit.pitch = Math.max(-0.85, Math.min(0.85, drag.pitch + (ev.clientY - drag.y) * 0.005));
+    orbit.yaw = drag.yaw + (ev.clientX - drag.x) * 5.6 / cinemaViewport.clientWidth;
+    orbit.pitch = Math.max(-0.65, Math.min(1.44, drag.pitch + (ev.clientY - drag.y) * 0.006));
     updateCamResetUI();
     if (!playing) renderCinemaFrame();
   });
@@ -410,14 +496,15 @@ copy.addEventListener("click", async () => {
   cinemaViewport.addEventListener("pointerup", endDrag);
   cinemaViewport.addEventListener("pointercancel", endDrag);
   cinemaViewport.addEventListener("dblclick", () => {
-    orbit = { yaw: 0, pitch: 0, zoom: 1.0 };
+    if(recording)return;
+    orbit = defaultView();
     updateCamResetUI();
     renderCinemaFrame();
   });
   cinemaViewport.addEventListener("wheel", ev => {
-    if (!ev.ctrlKey && !ev.shiftKey) return;
+    if (recording || (!ev.ctrlKey && !ev.shiftKey)) return;
     ev.preventDefault();
-    orbit.zoom = Math.max(0.95, Math.min(1.3, orbit.zoom - Math.sign(ev.deltaY) * 0.06));
+    orbit.zoom = Math.max(.68, Math.min(2.25, orbit.zoom - Math.sign(ev.deltaY) * .09));
     updateCamResetUI();
     if (!playing) renderCinemaFrame();
   }, { passive: false });
@@ -429,9 +516,16 @@ copy.addEventListener("click", async () => {
   }
   if (!playing) playBtn.textContent = "播放";
 
+  function sizeHero() {
+    const ratio=heroCanvas.clientWidth/Math.max(1,heroCanvas.clientHeight);
+    heroCanvas.width=Math.min(1600,Math.max(648,Math.round(heroCanvas.clientWidth*devicePixelRatio)));
+    heroCanvas.height=Math.min(1080,Math.round(heroCanvas.width/ratio));
+  }
+  sizeHero();
+  window.addEventListener("resize",()=>{sizeHero();renderHeroFrame();});
   setHeroScene(0, true);
   selectReel(0, false);
-  renderGalleryThumbnails();
+  setTimeout(renderGalleryThumbnails,450);
 
   if ("IntersectionObserver" in window) {
     const heroSec = document.querySelector("#vision");
@@ -439,19 +533,19 @@ copy.addEventListener("click", async () => {
     const io = new IntersectionObserver(entries => {
       for (const e of entries) {
         if (e.target === heroSec) heroVisible = e.isIntersecting;
-        if (e.target === reelSec) cinemaVisible = e.isIntersecting;
+        if (e.target === cinemaViewport) cinemaVisible = e.isIntersecting;
       }
     }, { threshold: 0.04 });
     if (heroSec) io.observe(heroSec);
-    if (reelSec) io.observe(reelSec);
+    if (reelSec) io.observe(cinemaViewport);
   }
 
   let lastStamp = performance.now();
   function tick(now) {
-    const dt = Math.min(0.05, Math.max(0, (now - lastStamp) / 1000));
+    const dt = Math.min(.15, Math.max(0, (now - lastStamp) / 1000));
     lastStamp = now;
 
-    if (heroVisible && heroPlaying && !recording) {
+    if (heroVisible && heroPlaying && !recording && !(cinemaVisible && playing)) {
       heroTime += dt;
       if (heroTime >= DURATION) {
         setHeroScene(heroIdx + 1, true);
@@ -462,7 +556,7 @@ copy.addEventListener("click", async () => {
 
     if (cinemaVisible || recording) {
       if (playing) {
-        const nextT = simTime + dt * rate;
+        const nextT = recording ? Math.max(0,(now-recording.start)/1000) : simTime + dt * rate;
         if (recording) {
           const pct = Math.min(100, Math.round((nextT / DURATION) * 100));
           exportBtn.textContent = `停止录制 ${pct}%`;
