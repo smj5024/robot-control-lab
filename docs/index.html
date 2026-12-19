@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#060e1a">
   <title>灵伴 · 魔方多面体磁吸精灵与开源控制实验室</title>
-  <meta name="description" content="掌上轻巧切角多面体魔方机器人：以 Beni 式灵动双轮足为基础形态，六面磁吸组合轮足、飞行翼、摄像头、表情屏与多机阵列，演示野外跟拍摔倒自爬起与飞越断崖。">
+  <meta name="description" content="掌上轻巧切角多面体魔方机器人：三组 3D 宣传引导动画模型演示轮式越野地行进、六面磁吸变形组装与空中悬浮拍摄，并开放开源运动控制实验室。">
   <script>
     // 兼容原实验室书签，包括从旧版矢量图打开的指定策略。
     function openLegacyLab() {
@@ -20,10 +20,11 @@
     openLegacyLab();
   </script>
   <link rel="stylesheet" href="spirit.css">
+  <script defer src="spirit-reels.js"></script>
   <script defer src="spirit.js"></script>
 </head>
 <body id="top">
-  <a class="skip" href="#lab">跳至控制实验室</a>
+  <a class="skip" href="#promo-reels">跳至三组宣传动画</a>
   <header class="mast">
     <div class="wrap navbar">
       <a class="identity" href="#top" aria-label="灵伴首页">
@@ -31,8 +32,8 @@
         灵伴 <span class="wordmark" lang="en">Robot Control Lab</span>
       </a>
       <nav id="navigation" aria-label="页面导航">
-        <a href="#vision">精灵构想</a>
-        <a href="#field-demo">摔倒爬起演示</a>
+        <a href="#vision">动态封面</a>
+        <a href="#promo-reels">三组宣传动画</a>
         <a href="#architecture">魔方磁吸构型</a>
         <a href="#lab">控制实验室</a>
         <a href="#roadmap">研发路线</a>
@@ -44,70 +45,176 @@
   </header>
 
   <main>
-    <section class="vision" id="vision" aria-label="开源仿真环境中的魔方精灵形态" aria-roledescription="轮播图">
+    <!-- 首屏：实时 3D 动态电影封面（三组主题同步循环，静态 WebP 作为瞬显海报与降级兜底） -->
+    <section class="vision" id="vision" aria-label="魔方精灵三组宣传动画动态封面" aria-roledescription="动态轮播">
       <div class="panorama">
-        <img src="art/lakeside.webp" width="1860" height="846" fetchpriority="high" alt="科幻开源物理仿真场中，掌上大小的切角多面体魔方精灵以 Beni 式轻巧双轮足基础形态压弯疾行，正面吸附表情显示屏与广角摄像头" class="shown">
-        <img src="art/sky.webp" width="1860" height="846" fetchpriority="low" alt="科幻仿真障碍场中，双轮足小精灵磕碰后依靠轮腿反撑自复位爬起，并在顶面磁吸一体式轻质双翼旋翼配件后轻盈飞越断层" aria-hidden="true">
-        <img src="art/team.webp" width="1860" height="846" fetchpriority="low" alt="科幻仿真网格平台上，多颗切角多面体魔方核心通过磁吸面贴面拼接成六轮足越障小列车，周围陈列可磁吸的轮足、飞行翼、摄像头与表情屏配件" aria-hidden="true">
+        <img src="art/lakeside.webp" width="1860" height="846" fetchpriority="high" alt="掌上切角多面体魔方精灵以轻巧双轮足形态在越野地形压弯疾行" class="shown">
+        <img src="art/team.webp" width="1860" height="846" fetchpriority="low" alt="多颗切角多面体魔方核心通过六面磁吸拼接成六轮足越障小列车，周围陈列可磁吸配件" aria-hidden="true">
+        <img src="art/sky.webp" width="1860" height="846" fetchpriority="low" alt="双轮足魔方在顶面磁吸一体式碳纤维双涵道飞行翼后轻盈腾空悬浮拍摄" aria-hidden="true">
+        <canvas id="hero-canvas" width="1280" height="720" aria-hidden="true"></canvas>
       </div>
       <div class="wrap composition">
         <div class="intro">
-          <p class="eyebrow">掌上多面体魔方 <span>／</span> 零变形轻巧架构 <span>／</span> 开源仿真数字孪生</p>
+          <div class="hero-kicker">
+            <p class="eyebrow">掌上多面体魔方 <span>／</span> 三组宣传动画原型 <span>／</span> 实时 3D 渲染</p>
+            <button type="button" class="live-pill" id="hero-motion-toggle" aria-pressed="true" title="暂停或恢复首屏 3D 动态背景">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span id="hero-motion-label">3D 动态封面运行中</span>
+            </button>
+          </div>
           <div aria-live="polite" aria-atomic="true">
-            <h1>小巧如精灵，六面皆可吸</h1>
-            <p class="caption">摒弃沉重复杂的变形关节，以 8 cm 级轻巧切角多面体为“魔方核心”。左右吸上弹簧连杆轮足，正面吸上摄像头与灵动表情屏，就是一只像 Beni 一样敏捷自平衡的随行小精灵。</p>
+            <h1>轮式越野，崎岖如履平地</h1>
+            <p class="caption">掌上 8 cm 切角魔方核心磁吸轻质弹簧连杆轮足，在碎石坡与岩坎上高速压弯疾行；无笨重折叠铰链，偶遇磕碰跌倒也能一撑即起、敏捷恢复自平衡。</p>
           </div>
           <div class="hero-actions">
-            <a class="primary" href="#field-demo">看野外摔倒爬起 → 飞起 <span aria-hidden="true">▶</span></a>
+            <a class="primary" href="#promo-reels" id="hero-watch-btn">进入三组动画视频剧场 <span aria-hidden="true">▶</span></a>
             <a class="ghost-btn" href="#architecture">六面磁吸构型</a>
           </div>
         </div>
         <div class="scene-controls">
-          <div class="frames" role="group" aria-label="切换仿真场形态">
-            <button type="button" aria-pressed="true"><img src="art/lakeside.webp" alt="">基础轮足态</button>
-            <button type="button" aria-pressed="false"><img src="art/sky.webp" alt="">爬起与飞起</button>
-            <button type="button" aria-pressed="false"><img src="art/team.webp" alt="">魔方多面组合</button>
+          <div class="frames" role="group" aria-label="切换动态宣传主题">
+            <button type="button" data-reel="0" aria-pressed="true">
+              <img src="art/lakeside.webp" alt="">
+              <span class="frame-meta"><b>01 · 轮式越野行进</b><small>主动悬架 · 摔倒自起</small></span>
+            </button>
+            <button type="button" data-reel="1" aria-pressed="false">
+              <img src="art/team.webp" alt="">
+              <span class="frame-meta"><b>02 · 魔方变形组装</b><small>六面磁吸 · 六轮合体</small></span>
+            </button>
+            <button type="button" data-reel="2" aria-pressed="false">
+              <img src="art/sky.webp" alt="">
+              <span class="frame-meta"><b>03 · 空中悬浮拍摄</b><small>涵道抗风 · 环绕跟拍</small></span>
+            </button>
           </div>
           <div class="arrows">
-            <button type="button" aria-label="上一张仿真图" data-step="-1">←</button>
-            <button type="button" aria-label="下一张仿真图" data-step="1">→</button>
+            <button type="button" aria-label="上一组宣传主题" data-step="-1">←</button>
+            <button type="button" aria-label="下一组宣传主题" data-step="1">→</button>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="field-demo" class="wrap block field-section">
+    <!-- 核心板块：三组宣传引导动画视频剧场（3D 实时电影模型 + 分镜跳转 + 交互视角 + 一键导出 WebM） -->
+    <section id="promo-reels" class="wrap block reels-section">
+      <div id="field-demo" aria-hidden="true"></div>
       <div class="arch-header">
         <div>
-          <p class="eyebrow">野外场景动态短片模拟 · 连续动作分解</p>
-          <h2>跟拍摔了一跤？自己撑地爬起来，遇崖直接飞过去</h2>
+          <p class="eyebrow">宣传引导初步模型 · 三组 3D 分镜动画短片</p>
+          <h2>从越野疾行、磁吸变形到悬浮航拍，一镜看懂百变魔方精灵</h2>
         </div>
-        <p class="lead">没有笨重的变形铰链，小机身摔倒也不易受损。在野外碎石山径跟拍时若被乱石绊倒，弹簧轮足反向撑地即可像 Beni 一样弹起自平衡；遇到断崖则由顶面磁吸的超轻双翼直接拉升飞越。</p>
+        <p class="lead">三组 12 秒实时 3D 分镜短片均基于同一套切角多面体物理比例建模，支持按幕跳转、自由拖拽微调机位，并可一键导出高清 <code>.webm</code> 视频素材用于后续宣传片剪辑与方案路演。</p>
       </div>
 
-      <div class="video-stage">
-        <div class="video-viewport">
-          <canvas id="field-canvas" width="1280" height="580" aria-label="野外山径跟拍连续动作演示：轮足疾行跟拍、绊石摔倒卸力、轮腿反撑自己爬起、顶面飞行翼接力飞越断崖"></canvas>
-          <div class="video-hud" aria-hidden="true">
-            <span class="hud-badge" id="hud-phase">01 · 野外轮足跟拍</span>
+      <!-- 三片切换导航条 -->
+      <div class="reel-tabs" role="tablist" aria-label="选择宣传动画短片">
+        <button type="button" role="tab" id="tab-offroad" data-reel-idx="0" aria-selected="true">
+          <span class="reel-code">REEL 01</span>
+          <strong>轮式越野地行进</strong>
+          <small>碎石坡悬架 · 跃障 · 自爬起</small>
+        </button>
+        <button type="button" role="tab" id="tab-assembly" data-reel-idx="1" aria-selected="false">
+          <span class="reel-code">REEL 02</span>
+          <strong>魔方变形组装</strong>
+          <small>六面分解 · 六轮列车 · 换飞翼</small>
+        </button>
+        <button type="button" role="tab" id="tab-hovercam" data-reel-idx="2" aria-selected="false">
+          <span class="reel-code">REEL 03</span>
+          <strong>空中悬浮拍摄</strong>
+          <small>涵道升空 · 抗风 · 环绕跟拍</small>
+        </button>
+      </div>
+
+      <!-- 16:9 影院主舞台 -->
+      <div class="cinema-stage">
+        <div class="cinema-viewport" id="cinema-viewport">
+          <canvas id="reel-canvas" width="1280" height="720" aria-label="魔方机器人三组 3D 宣传引导动画播放器"></canvas>
+          <div class="cinema-fallback" id="cinema-fallback" hidden>
+            <img src="art/lakeside.webp" alt="魔方机器人概念封面">
+            <p>当前浏览器未启用 WebGL，已自动回退展示高清概念图。</p>
+          </div>
+          <div class="cinema-hud-top" id="cinema-hud-top" aria-hidden="true">
             <div class="hud-metrics">
-              <span>机身俯仰 <b id="hud-pitch">+4°</b></span>
-              <span>轮腿扭矩 <b id="hud-torque">0.6 N·m</b></span>
-              <span>翼组升力 <b id="hud-lift">0.0 N</b></span>
+              <span><i id="metric-label-0">机身俯仰</i> <b id="metric-val-0">+8°</b></span>
+              <span><i id="metric-label-1">悬架压缩</i> <b id="metric-val-1">28%</b></span>
+              <span><i id="metric-label-2">轮毂扭矩</i> <b id="metric-val-2">0.85 N·m</b></span>
+            </div>
+            <span class="orbit-hint" id="orbit-hint">拖拽画面可微调 3D 机位 · 滚轮缩放</span>
+          </div>
+        </div>
+
+        <div class="cinema-controls">
+          <div class="cinema-row-main">
+            <button type="button" class="ctrl-btn ctrl-primary" id="reel-play" aria-label="暂停或播放宣传短片">暂停</button>
+            <div class="stage-pills" id="reel-acts" role="group" aria-label="跳转短片分镜">
+              <button type="button" data-act="0" aria-pressed="true">① 碎石疾行</button>
+              <button type="button" data-act="1" aria-pressed="false">② 冲坡跃障</button>
+              <button type="button" data-act="2" aria-pressed="false">③ 磕碰自爬起</button>
+              <button type="button" data-act="3" aria-pressed="false">④ 压弯巡航</button>
+            </div>
+            <div class="cinema-tools">
+              <button type="button" class="ctrl-btn" id="reel-rate" aria-label="切换播放倍速">1.0×</button>
+              <button type="button" class="ctrl-btn" id="reel-clean" aria-pressed="false" title="隐藏字幕和角标，查看纯净画面">纯净画面</button>
+              <button type="button" class="ctrl-btn" id="reel-reset-cam" hidden title="恢复默认电影自动运镜">恢复运镜</button>
+              <button type="button" class="ctrl-btn ctrl-export" id="reel-export" title="从头录制完整 12 秒高清 WebM 视频并下载">导出视频 (.webm)</button>
             </div>
           </div>
-        </div>
-        <div class="video-bar">
-          <button type="button" class="video-play" id="video-toggle" aria-label="暂停或播放野外演示">暂停</button>
-          <div class="stage-pills" role="group" aria-label="跳转动作阶段">
-            <button type="button" data-jump="0.9" aria-pressed="true">① 轮足跟拍</button>
-            <button type="button" data-jump="3.25" aria-pressed="false">② 绊石摔倒</button>
-            <button type="button" data-jump="4.68" aria-pressed="false">③ 撑地自爬起</button>
-            <button type="button" data-jump="7.35" aria-pressed="false">④ 升力翼飞起</button>
+          <div class="cinema-row-scrub">
+            <output id="reel-timecode" for="reel-scrub">00:00.0 / 00:12.0</output>
+            <input type="range" id="reel-scrub" min="0" max="12" step="0.02" value="0" aria-label="动画时间轴进度">
+            <span class="export-status" id="export-status" aria-live="polite"></span>
           </div>
-          <input type="range" id="video-scrub" min="0" max="9" step="0.02" value="0" aria-label="演示时间进度">
-          <button type="button" class="video-speed" id="video-rate" aria-label="切换慢放倍速">1.0×</button>
         </div>
+      </div>
+
+      <!-- 三组宣传引导短片总览三联画 -->
+      <div class="reel-gallery" aria-label="三组宣传动画预览清单">
+        <article class="reel-card is-active" data-card-idx="0">
+          <div class="reel-thumb">
+            <canvas class="thumb-canvas" data-thumb-idx="0" width="480" height="270" aria-hidden="true"></canvas>
+            <img src="art/lakeside.webp" alt="轮式越野地行进宣传短片剧照" class="thumb-fallback">
+            <span class="thumb-badge">REEL 01 · 12s</span>
+          </div>
+          <div class="reel-card-body">
+            <h3>轮式越野地行进</h3>
+            <p>演示单核双轮足在起伏碎石坡的左右独立弹簧吸振、陡坡跃障缓冲，以及遇凸石磕碰后的轮腿反撑自主爬起。</p>
+            <div class="reel-card-actions">
+              <button type="button" class="card-play" data-play-reel="0">在剧场播放 ▶</button>
+              <button type="button" class="card-export" data-export-reel="0">导出 .webm</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="reel-card" data-card-idx="1">
+          <div class="reel-thumb">
+            <canvas class="thumb-canvas" data-thumb-idx="1" width="480" height="270" aria-hidden="true"></canvas>
+            <img src="art/team.webp" alt="魔方变形组装宣传短片剧照" class="thumb-fallback">
+            <span class="thumb-badge">REEL 02 · 12s</span>
+          </div>
+          <div class="reel-card-body">
+            <h3>魔方变形组装</h3>
+            <p>完整展现六面磁吸核心爆炸分解、咔嗒磁吸成单机、三核面贴面级联为六轮越野列车，再快速换装顶面飞行翼。</p>
+            <div class="reel-card-actions">
+              <button type="button" class="card-play" data-play-reel="1">在剧场播放 ▶</button>
+              <button type="button" class="card-export" data-export-reel="1">导出 .webm</button>
+            </div>
+          </div>
+        </article>
+
+        <article class="reel-card" data-card-idx="2">
+          <div class="reel-thumb">
+            <canvas class="thumb-canvas" data-thumb-idx="2" width="480" height="270" aria-hidden="true"></canvas>
+            <img src="art/sky.webp" alt="空中悬浮拍摄宣传短片剧照" class="thumb-fallback">
+            <span class="thumb-badge">REEL 03 · 12s</span>
+          </div>
+          <div class="reel-card-body">
+            <h3>空中悬浮拍摄</h3>
+            <p>呈现碳纤维双涵道垂直升空、峡谷侧风差动稳姿、360° 低空环绕跟拍与同步机载 4K 防抖取景画中画。</p>
+            <div class="reel-card-actions">
+              <button type="button" class="card-play" data-play-reel="2">在剧场播放 ▶</button>
+              <button type="button" class="card-export" data-export-reel="2">导出 .webm</button>
+            </div>
+          </div>
+        </article>
       </div>
     </section>
 
@@ -117,12 +224,12 @@
           <p class="eyebrow">魔方多面体构型 · 零变形轻量化设计</p>
           <h2>砍掉一切变形冗余，像拧魔方一样六面自由磁吸</h2>
         </div>
-        <p class="lead">变形机构会显著增加死重与故障点。灵伴将电池、IMU 与算力浓缩进一颗约 80 mm 的切角立方多面体核心，六个面均为统一磁吸供电与高速总线接口——按任务吸上所需配件，不用的重量一克也不背。</p>
+        <p class="lead">变形机构会显著增加死重与故障点。项目将电池、IMU 与算力浓缩进一颗约 80 mm 的切角立方多面体核心，六个面均为统一磁吸供电与高速总线接口——按任务吸上所需配件，不用的重量一克也不背。</p>
       </div>
 
       <figure class="blueprint-card">
         <div class="blueprint-scroll">
-          <svg viewBox="0 0 1140 360" role="img" aria-label="灵伴魔方多面体模块化构型图：A 六面磁吸多面体核心与四大配件爆炸图、B Beni 式双轮足基础态与自爬起力矩、C 多颗魔方面贴面吸附多足组合态">
+          <svg viewBox="0 0 1140 360" role="img" aria-label="魔方多面体模块化构型图：A 六面磁吸多面体核心与四大配件爆炸图、B Beni 式双轮足基础态与自爬起力矩、C 多颗魔方面贴面吸附多足组合态">
             <defs>
               <pattern id="sim-grid" width="24" height="24" patternUnits="userSpaceOnUse">
                 <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#64d2ff14" stroke-width="1"/>
@@ -141,7 +248,6 @@
 
             <!-- Panel A: 6-Face Polyhedral Core & Magnetic Snap-On Accessories -->
             <text x="24" y="34" fill="#9de0d4" font-size="13" font-weight="700" letter-spacing="1">A · 切角多面体魔方核心（六面磁吸配件即扣即用）</text>
-            <!-- Top Snap-on One-Piece Flight Wing (No hinges!) -->
             <polygon points="122,74 274,74 264,84 132,84" fill="#17324b" stroke="#64d2ff" stroke-width="1.6"/>
             <ellipse cx="152" cy="79" rx="22" ry="6" fill="#091422" stroke="#d8ecff" stroke-width="1.4"/>
             <ellipse cx="244" cy="79" rx="22" ry="6" fill="#091422" stroke="#d8ecff" stroke-width="1.4"/>
@@ -149,13 +255,11 @@
             <line x1="198" y1="95" x2="198" y2="118" stroke="#64d2ff" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#arr-cyan)"/>
             <text x="198" y="61" text-anchor="middle" fill="#64d2ff" font-size="11">一体式超轻飞行翼配件（顶面磁吸 · 零折叠铰链）</text>
 
-            <!-- Central Chamfered Polyhedral Cube Core (80mm) -->
             <polygon points="168,124 228,124 238,134 238,186 228,196 168,196 158,186 158,134" fill="#dfe7f0" stroke="#7fb8d8" stroke-width="2"/>
             <circle cx="198" cy="160" r="19" fill="#142536" stroke="#ff9e5d" stroke-width="1.6"/>
             <circle cx="198" cy="160" r="4" fill="#ff9e5d"/>
             <text x="198" y="213" text-anchor="middle" fill="#eef4fa" font-size="11.5" font-weight="600">80 mm 魔方核心 (~260 g)</text>
 
-            <!-- Left & Right Snap-On Mini Wheel-Legs -->
             <line x1="112" y1="160" x2="152" y2="160" stroke="#64d2ff" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#arr-cyan)"/>
             <rect x="74" y="148" width="34" height="24" rx="5" fill="#182c40" stroke="#9ec5e6" stroke-width="1.5"/>
             <line x1="90" y1="172" x2="78" y2="206" stroke="#d8e6f3" stroke-width="3.5" stroke-linecap="round"/>
@@ -163,7 +267,6 @@
             <circle cx="92" cy="242" r="22" fill="#0d1823" stroke="#d8e6f3" stroke-width="2.5"/>
             <text x="90" y="280" text-anchor="middle" fill="#c2d2e0" font-size="11">磁吸弹簧轮足 ×2</text>
 
-            <!-- Right Snap-On Camera + Expression Screen -->
             <line x1="284" y1="150" x2="244" y2="150" stroke="#ff9e5d" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#arr-amber)"/>
             <rect x="288" y="128" width="68" height="44" rx="8" fill="#0e1b28" stroke="#9ec5e6" stroke-width="1.6"/>
             <circle cx="306" cy="150" r="7" fill="#071019" stroke="#64d2ff" stroke-width="1.5"/>
@@ -175,23 +278,19 @@
             <!-- Panel B: Beni-like Agile Base & Self-Righting Recovery -->
             <text x="414" y="34" fill="#9de0d4" font-size="13" font-weight="700" letter-spacing="1">B · Beni 式灵动双轮足基态与摔倒自爬起</text>
             <line x1="422" y1="286" x2="736" y2="286" stroke="#4d6882" stroke-width="1.5"/>
-            <!-- Ghost Tumbled Pose on left of Panel B -->
             <g opacity="0.48">
               <polygon points="452,226 496,216 506,256 462,266" fill="#cfdbe6" stroke="#64d2ff" stroke-width="1.4"/>
               <line x1="482" y1="248" x2="522" y2="270" stroke="#ff9e5d" stroke-width="3.2" stroke-linecap="round"/>
               <circle cx="526" cy="268" r="18" fill="#0d1823" stroke="#ff9e5d" stroke-width="2"/>
             </g>
-            <!-- Recovery arc arrow -->
             <path d="M 494 198 Q 542 132 598 152" fill="none" stroke="#ff9e5d" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#arr-amber)"/>
             <text x="536" y="132" text-anchor="middle" fill="#ff9e5d" font-size="11">轮腿反撑地面弹起复位</text>
 
-            <!-- Upright Agile Beni-proportioned Cube Robot on right of Panel B -->
             <polygon points="608,144 662,144 670,152 670,196 662,204 608,204 600,196 600,152" fill="#e3ebf3" stroke="#8bc4e2" stroke-width="1.8"/>
             <rect x="609" y="153" width="52" height="32" rx="7" fill="#0b1520" stroke="#64d2ff" stroke-width="1.3"/>
             <circle cx="622" cy="169" r="5" fill="#071019" stroke="#64d2ff" stroke-width="1.3"/>
             <rect x="635" y="163" width="6" height="11" rx="2.5" fill="#64d2ff"/>
             <rect x="646" y="163" width="6" height="11" rx="2.5" fill="#64d2ff"/>
-            <!-- Agile spring wheel-legs (oversized wheel-to-body ratio like Beni) -->
             <line x1="628" y1="204" x2="612" y2="232" stroke="#d8e6f3" stroke-width="4" stroke-linecap="round"/>
             <line x1="612" y1="232" x2="635" y2="256" stroke="#d8e6f3" stroke-width="4" stroke-linecap="round"/>
             <line x1="642" y1="204" x2="622" y2="236" stroke="#ff9e5d" stroke-width="2.2" stroke-dasharray="3 2"/>
@@ -203,24 +302,17 @@
             <!-- Panel C: Multi-Cube Face-to-Face Magnetic Lattice Combination -->
             <text x="784" y="34" fill="#9de0d4" font-size="13" font-weight="700" letter-spacing="1">C · 多颗魔方面贴面磁吸（串联多足与异构分工）</text>
             <line x1="786" y1="286" x2="1116" y2="286" stroke="#4d6882" stroke-width="1.5"/>
-            <!-- 3 Compact Cubes snapped face-to-face longitudinally -->
-            <!-- Cube 1 (Front: Camera + Expression Screen + Pair of Wheel-Legs) -->
             <polygon points="814,154 862,154 868,160 868,198 862,204 814,204 808,198 808,160" fill="#e3ebf3" stroke="#8bc4e2" stroke-width="1.7"/>
             <rect x="814" y="163" width="38" height="24" rx="5" fill="#0b1520" stroke="#64d2ff" stroke-width="1.2"/>
             <rect x="824" y="170" width="5" height="9" rx="2" fill="#64d2ff"/>
             <rect x="833" y="170" width="5" height="9" rx="2" fill="#64d2ff"/>
             <rect x="824" y="138" width="28" height="16" rx="4" fill="#15283c" stroke="#64d2ff" stroke-width="1.3"/>
             <circle cx="834" cy="146" r="4" fill="#64d2ff"/>
-            <!-- Magnetic interface seam 1-2 -->
             <rect x="868" y="166" width="8" height="26" rx="2" fill="#ff9e5d"/>
-            <!-- Cube 2 (Middle: Pair of Wheel-Legs + Top Sensor/Battery Tile) -->
             <polygon points="882,154 930,154 936,160 936,198 930,204 882,204 876,198 876,160" fill="#d5e0ec" stroke="#8bc4e2" stroke-width="1.7"/>
             <rect x="890" y="145" width="32" height="9" rx="2" fill="#1a344c" stroke="#9de0d4" stroke-width="1.2"/>
-            <!-- Magnetic interface seam 2-3 -->
             <rect x="936" y="166" width="8" height="26" rx="2" fill="#ff9e5d"/>
-            <!-- Cube 3 (Rear: Pair of Wheel-Legs + Optional Flight Booster / Payload) -->
             <polygon points="950,154 998,154 1004,160 1004,198 998,204 950,204 944,198 944,160" fill="#d5e0ec" stroke="#8bc4e2" stroke-width="1.7"/>
-            <!-- 3 pairs of nimble mini wheel-legs -->
             <line x1="838" y1="204" x2="826" y2="232" stroke="#d8e6f3" stroke-width="3.4" stroke-linecap="round"/>
             <line x1="826" y1="232" x2="838" y2="262" stroke="#d8e6f3" stroke-width="3.4" stroke-linecap="round"/>
             <circle cx="838" cy="262" r="23" fill="#0d1823" stroke="#e3ebf3" stroke-width="2.5"/>
@@ -233,7 +325,6 @@
             <line x1="962" y1="232" x2="974" y2="262" stroke="#d8e6f3" stroke-width="3.4" stroke-linecap="round"/>
             <circle cx="974" cy="262" r="23" fill="#0d1823" stroke="#e3ebf3" stroke-width="2.5"/>
 
-            <!-- Plus standalone cube stacking hint on far right -->
             <polygon points="1050,164 1086,164 1090,168 1090,198 1086,202 1050,202 1046,198 1046,168" fill="#172c40" stroke="#64d2ff" stroke-width="1.4" stroke-dasharray="4 2"/>
             <line x1="1040" y1="183" x2="1010" y2="183" stroke="#64d2ff" stroke-width="1.5" marker-end="url(#arr-cyan)"/>
             <text x="1068" y="220" text-anchor="middle" fill="#64d2ff" font-size="10.5">按需增减</text>
@@ -243,8 +334,8 @@
           </svg>
         </div>
         <figcaption class="blueprint-caption">
-          <span>图 · 灵伴“魔方多面体”六面磁吸模块化架构（无折叠变形冗余）</span>
-          <span>可左右滑动查看三栏构型 · 单体高机动跟拍 / 摔倒轮腿反撑自复位 / 多面体磁吸组合多足</span>
+          <span>图 · 魔方多面体六面磁吸模块化架构（无折叠变形冗余）</span>
+          <span>可左右滑动查看三栏构型 · 单体高机动越野 / 摔倒轮腿反撑自复位 / 多面体磁吸组合多足</span>
         </figcaption>
       </figure>
 
@@ -257,12 +348,12 @@
         <article class="spec-card">
           <span class="spec-num">02 ／ 基础形态与自爬起</span>
           <h3>Beni 式灵动轮足与反撑复位</h3>
-          <p>左右两面磁吸扣上轻质弹簧连杆轮足，正面吸上摄像头与表情屏，即成基础双轮足小精灵。高速跟拍即使被碎石绊倒，依靠小巧轻盈的机身与轮腿反向脉冲扭矩，一撑即可自己爬起恢复平衡。</p>
+          <p>左右两面磁吸扣上轻质弹簧连杆轮足，正面吸上摄像头与表情屏，即成基础双轮足小精灵。高速越野跟拍即使被碎石绊倒，依靠小巧轻盈的机身与轮腿反向脉冲扭矩，一撑即可自己爬起恢复平衡。</p>
         </article>
         <article class="spec-card">
           <span class="spec-num">03 ／ 即插即飞配件</span>
           <h3>一体式磁吸超轻飞行翼</h3>
-          <p>飞行能力由独立的一体式碳纤双翼涵道配件提供，直接磁吸扣在魔方顶面即可拉升飞越溪谷与断崖；纯地面跟拍时可随手取下，让双轮足基础态不背负任何多余飞行死重。</p>
+          <p>飞行能力由独立的一体式碳纤双翼涵道配件提供，直接磁吸扣在魔方顶面即可拉升悬浮拍摄或飞越断崖；纯地面跟拍时可随手取下，让双轮足基础态不背负任何多余飞行死重。</p>
         </article>
         <article class="spec-card">
           <span class="spec-num">04 ／ 魔方阵列组合</span>
@@ -373,7 +464,7 @@
       <ol class="milestones">
         <li><span class="state">已基线化</span><div><h3>通用运动控制内核</h3><p>用倒立摆、直流电机、差速小车和双旋翼比较传统控制与强化学习，统一 768 回合实验记录与独立复验方法。</p></div></li>
         <li><span class="state">原型试验</span><div><h3>三维多形态物理仿真</h3><p>已在 MuJoCo 短时测试轮式、四旋翼、四足和双足控制，并用轮式运动预测模型离线优选跟随参数。</p></div></li>
-        <li><span>硬件构想</span><div><h3>魔方多面体磁吸精灵</h3><p>打造轻巧的切角多面体主机与六面磁吸生态：单机双轮足敏捷跟拍、摔倒自爬起、磁吸双翼飞越障碍，以及多颗魔方互吸组合成多足机器人。</p></div></li>
+        <li><span>硬件构想</span><div><h3>魔方多面体磁吸精灵</h3><p>打造轻巧的切角多面体主机与六面磁吸生态：单机双轮足敏捷越野、摔倒自爬起、磁吸双翼悬浮拍摄，以及多颗魔方互吸组合成多足机器人。</p></div></li>
       </ol>
     </section>
 
