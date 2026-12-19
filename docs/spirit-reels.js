@@ -138,7 +138,7 @@
       (f.speed*.08).toFixed(2)+" m/s"];
     if(index===1){
       const n=f.cores.filter(c=>c.attach>=1).length;
-      return [n+" / 3",n*2+" / 6",f.wing===0?"双涵道":f.camera===0?"云台":"待装"];
+      return [n+" / 3",n*2+" / 6",f.wing===0?"云台 + 飞翼":f.camera===0?"云台":"待装"];
     }
     const gap=min(...f.wheels.map(w=>min(w.air,w.y-M.R-M.water)));
     return [Math.round(gap*80)+" mm",angle(f.roll),

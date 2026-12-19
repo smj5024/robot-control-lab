@@ -43,25 +43,53 @@
     return (1-u-v)*height(mode,a,b)+u*height(mode,a+d,b)+v*height(mode,a,b+d);
   }
 
+  const halfTread=.118;
+  const strips=new Map();
+  // 胎面在每个横截面上是圆弧。固定 x 时，横向最高点只可能在
+  // 胎边、网格横线或对角线上。缓存两条轮迹所覆盖的这些线段。
+  function treadStrip(i,z) {
+    const key=2*i+(z>0?1:0);
+    if(strips.has(key))return strips.get(key);
+    const segments=[],left=z-halfTread,right=z+halfTread;
+    const a=i/10,b=(i+1)/10;
+    function add(x0,z0,x1,z1) {
+      if(x1-x0<1e-9)return;
+      const h=surface(0,x0,z0);
+      const slope=(surface(0,x1,z1)-h)/(x1-x0);
+      const offset=R*slope/hypot(1,slope);
+      segments.push({x0,x1,z0,h,slope,offset,dz:(z1-z0)/(x1-x0)});
+    }
+    for(const edge of [left,right]){
+      const cut=(i+1+Math.floor(10*edge))/10-edge;
+      add(a,edge,cut,edge);
+      add(cut,edge,b,edge);
+    }
+    for(let j=Math.ceil(left*10);j<=right*10;j++)add(a,j/10,b,j/10);
+    for(let j=Math.floor(left*10);j<=Math.floor(right*10);j++){
+      const diag=(i+j+1)/10;
+      const x0=max(a,diag-right),x1=min(b,diag-left);
+      add(x0,diag-x0,x1,diag-x1);
+    }
+    strips.set(key,segments);
+    return segments;
+  }
+
   function support(x,z) {
-    let y=-Infinity, touch=x;
-    // 水平截面在每个方格内分两段。每段求圆与直线的切点，再限制在该段端点内。
-    const cut=1-(z*10-Math.floor(z*10));
-    let a=Math.floor((x-R)*10)/10, ha=surface(0,a,z);
-    for(let i=Math.floor((x-R)*10);i<=Math.floor((x+R)*10);i++) {
-      for(const b of [(i+cut)/10,(i+1)/10]) {
-        const hb=surface(0,b,z);
-        if(b>a+1e-9 && b>x-R && a<x+R){
-          const slope=(hb-ha)/(b-a);
-          const dx=clamp(R*slope/hypot(1,slope),a-x,b-x);
-          const candidate=ha+slope*(x+dx-a)+Math.sqrt(max(0,R*R-dx*dx));
-          if(candidate>y){y=candidate;touch=x+dx;}
+    let y=-Infinity,touch=x,touchZ=z;
+    for(let i=Math.floor((x-R)*10);i<=Math.floor((x+R)*10);i++){
+      for(const line of treadStrip(i,z)){
+        if(line.x1<=x-R || line.x0>=x+R)continue;
+        const px=clamp(x+line.offset,line.x0,line.x1);
+        const arc=Math.sqrt(max(0,R*R-(px-x)**2));
+        const top=line.h+line.slope*(px-line.x0)+arc;
+        if(top>y){
+          y=top;
+          touch=px;
+          touchZ=line.z0+line.dz*(px-line.x0);
         }
-        a=b;
-        ha=hb;
       }
     }
-    return {y,touch};
+    return {y,touch,touchZ};
   }
   function path(t) {
     if(t<5.45) return -11+2.36*t;
@@ -78,7 +106,7 @@
     for(let k=-120;k<=HZ*D;k++){
       const t=k/HZ, x=path(t);
       const wheels=springs.map((s,i)=>{
-        const {y,touch}=support(x,i?Z:-Z);
+        const {y,touch,touchZ}=support(x,i?Z:-Z);
         // 只在离开树根后进入抛物段，落地由地形截断。慢镜头使用演示时间。
         const dt=t-3.06;
         if(k===Math.round(3.06*HZ))s.launch=y;
@@ -94,7 +122,7 @@
         s.v+=force/HZ;
         s.h+=s.v/HZ;
         const sprung=clamp(s.h,axle-.2,axle+.105);
-        return {y:axle,hub:sprung,spin:s.spin,touch,air};
+        return {y:axle,hub:sprung,spin:s.spin,touch,touchZ,air};
       });
       if(k>=0)series.push(wheels);
       lastX=x;
@@ -182,7 +210,9 @@
         }))};
     });
     return {cores,wing:1-fade(9,10.86,t),camera:1-fade(3.04,4.17,t),
-      scanner:1-fade(6.88,7.77,t),rpm:fade(10.94,12,t),phase:51*integratedRamp(t,10.94,12)};
+      // 从工作台远侧横移到轴线上，再下降。俯视时也能连续追踪。
+      cameraSlide:1-fade(1.72,3.04,t),wingSlide:1-fade(7.38,9,t),
+      rpm:fade(10.94,12,t),phase:51*integratedRamp(t,10.94,12)};
   }
   function flight(t) {
     const cruise=fade(3.65,10.44,t);
@@ -198,9 +228,12 @@
     const roll=(-.29*wind+.055*sin(t*3))*up;
     const wheels=[-1,1].map(side=>{
       const dx=-.14-.47*fold, dy=-.676+.62*fold;
-      const wx=x+dx*cos(pitch)-dy*sin(pitch), wz=z+side*Z;
+      // 与机身 ZXY 旋转一致，收轮时保持轮轴相对机身的对称位置。
+      const h=dy*cos(roll)-side*Z*sin(roll);
+      const wx=x+dx*cos(pitch)-h*sin(pitch);
+      const wz=z+dy*sin(roll)+side*Z*cos(roll);
       const ground=surface(2,wx,wz);
-      const wy=max(ground+R,y+dx*sin(pitch)+dy*cos(pitch)-side*Z*sin(roll));
+      const wy=max(ground+R,y+dx*sin(pitch)+h*cos(pitch));
       return {x:wx,y:wy,z:wz,air:max(0,wy-ground-R),spin:-up*2};
     });
     return {x,y,z,wheels,pitch,roll,up,thrust,wind,fold,phase};

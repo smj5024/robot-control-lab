@@ -6,6 +6,21 @@ permissions:
   contents: read
 
 jobs:
+  cubini:
+    name: Cubini 3D motion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate the three Cubini scenes
+        run: |
+          node --version
+          for file in docs/cubini-*.js docs/spirit*.js; do
+            node --check "$file"
+          done
+          node tools/check_cubini_motion.cjs docs/cubini-motion.js
+
   check:
     runs-on: ubuntu-latest
     strategy:

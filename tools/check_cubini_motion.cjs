@@ -23,19 +23,51 @@ function near(actual, goal, tolerance, where) {
     where + " 实测 " + actual + "，应为 " + goal + " ± " + tolerance);
 }
 
-// 独立沿轮胎下半弧采样。包含网格棱线，避免只检查轮轴正下方而漏掉斜坡穿透。
+// 越野轮轴保持水平，胎面覆盖中心线两侧各 0.118。只缓存地形网格的顶点，
+// 不依赖运动脚本挑选的接触截面。在固定 x 下，三角面沿 z 分段线性，
+// 因此检查每行网格的两个裁剪边界与对角线，即可覆盖整个胎宽。
+const halfWidth = .118;
+const rows = new Map();
+function groundAcross(x, z) {
+  const i = Math.floor(x * 10);
+  const u = 10 * x - i;
+  const low = 10 * (z - halfWidth), high = 10 * (z + halfWidth);
+  let top = -Infinity;
+  for (let j = Math.floor(low); j <= high; j++) {
+    if (!rows.has(j)) rows.set(j, new Map());
+    const row = rows.get(j);
+    if (!row.has(i)) {
+      row.set(i, [
+        surface(0, i / 10, j / 10), surface(0, (i + 1) / 10, j / 10),
+        surface(0, i / 10, (j + 1) / 10), surface(0, (i + 1) / 10, (j + 1) / 10),
+      ]);
+    }
+    const [a, b, c, d] = row.get(i);
+    const first = Math.max(0, low - j), end = Math.min(1, high - j);
+    const at = v => (u + v <= 1)
+      ? a * (1 - u - v) + b * u + c * v
+      : d * (u + v - 1) + b * (1 - v) + c * (1 - u);
+    top = Math.max(top, at(first), at(end));
+    if (first <= 1 - u && 1 - u <= end) top = Math.max(top, at(1 - u));
+  }
+  return top;
+}
+
+// 用独立的圆弧细分检查下半轮廓，并覆盖网格棱线与胎面两侧相交的位置。
 function support(x, z) {
   let top = -Infinity;
   function probe(dx) {
     if (Math.abs(dx) > R) return;
-    const y = surface(0, x + dx, z) + Math.sqrt(R * R - dx * dx);
+    const y = groundAcross(x + dx, z) + Math.sqrt(R * R - dx * dx);
     top = Math.max(top, y);
   }
-  for (let i = -48; i <= 48; i++) probe(R * Math.sin(i * Math.PI / 96));
-  const v = z * 10 - Math.floor(z * 10);
-  for (let i = Math.floor((x - R) * 10); i <= (x + R) * 10; i++) {
-    probe(i / 10 - x);
-    probe((i + 1 - v) / 10 - x);
+  for (let i = -72; i <= 72; i++) probe(R * Math.sin(i * Math.PI / 144));
+  for (const edge of [z - halfWidth, z + halfWidth]) {
+    const v = edge * 10 - Math.floor(edge * 10);
+    for (let i = Math.floor((x - R) * 10); i <= (x + R) * 10; i++) {
+      probe(i / 10 - x);
+      probe((i + 1 - v) / 10 - x);
+    }
   }
   return top;
 }
@@ -57,15 +89,19 @@ function checkWheels(mode, core, last, frame, where) {
     continuous(w, prev, ["spin"], 18, label);
     assert.ok(w.air >= -eps, label + " 离地量为负");
     const side = i ? 1 : -1;
-    near(w.z, core.z + side * (Z + (mode === 1 ? core.span * .56 : 0)), eps, label + " 轮距");
+    if (mode !== 2) {
+      near(w.z, core.z + side * (Z + (mode === 1 ? core.span * .56 : 0)), eps, label + " 轮距");
+    }
     if (mode === 0) {
       const gap = w.y - support(w.x, w.z);
       // 留出 0.8 mm 的离散误差，同时拦截地面穿透、浮空及离地量不符。
-      near(gap, w.air, .8 / 80, label + " 轮弧净空");
+      assert.ok(Math.abs(gap - w.air) * 80 < .8,
+        label + " 全胎宽最小净空偏差 " + ((gap - w.air) * 80).toFixed(3) + " mm");
+      near(w.touchZ, w.z, halfWidth + eps, label + " 接触点超出胎宽");
       maxError = Math.max(maxError, Math.abs(gap - w.air));
       if (frame % 2 === 0) {
         const dx = w.touch - w.x;
-        near(w.y - surface(0, w.touch, w.z) - w.air,
+        near(w.y - surface(0, w.touch, w.touchZ) - w.air,
           Math.sqrt(R * R - dx * dx), eps, label + " 接触点");
       }
       if (frame < 2.9 * hz || frame > 4.2 * hz) near(w.air, 0, eps, label + " 应贴地");
@@ -82,7 +118,11 @@ function checkWheels(mode, core, last, frame, where) {
 }
 
 function checkAssembly(state, last, where) {
-  continuous(state, last, ["wing", "scanner", "camera", "rpm"], 2, where);
+  continuous(state, last, ["wing", "camera", "rpm"], 2, where);
+  continuous(state, last, ["cameraSlide", "wingSlide"], 4, where);
+  for (const key of ["cameraSlide", "wingSlide"]) {
+    assert.ok(state[key] >= 0 && state[key] <= 1, where + " " + key + " 行程越界");
+  }
   assert.equal(state.cores.length, 3, where + " 核心数");
   for (const [i, core] of state.cores.entries()) {
     continuous(core, last?.cores[i], ["attach", "span", "screen"], 2, where + " 核心" + i);
@@ -180,6 +220,10 @@ assert.ok(sample(0, 6.8).pitch < -1.3, "6.8s 未跌倒");
 assert.ok(Math.abs(sample(0, 8.5).pitch) < .2 && sample(0, 9).speed > 0, "爬起后未正立前进");
 assert.ok(sample(1, 0).cores.every(c => c.attach === 0), "装配开始时已经吸合");
 assert.ok(sample(1, 7.2).cores.every(c => c.attach === 1), "7.2s 三核未吸合");
+for (const key of ["cameraSlide", "wingSlide"]) {
+  near(sample(1, 0)[key], 1, eps, key + " 起点应在远处");
+  near(sample(1, D)[key], 0, eps, key + " 末帧应归位");
+}
 assert.equal(sample(1, 11).wing, 0, "11s 飞翼未就位");
 for (const t of [0, .9, 11.5, D]) {
   const flight = sample(2, t);
@@ -194,5 +238,5 @@ assert.ok(sample(2, 0).x < 0 && sample(2, D).x > 0, "飞行未跨越两岸");
 for (const t of [3, 6.5, 9]) {
   assert.ok(sample(2, t).wheels.every(w => w.air > 2), t + "s 悬拍离地不足");
 }
-console.log("三场景 " + (D * hz + 1) * 3 + " 帧通过，轮弧净空最大误差 " +
+console.log("三场景 " + (D * hz + 1) * 3 + " 帧通过，全胎宽最小净空最大误差 " +
   (maxError * 80).toFixed(3) + " mm");

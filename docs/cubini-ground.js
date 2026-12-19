@@ -201,7 +201,7 @@
         pads[3*i](f.x,f.z,2.24,2.24,max(0,.55-.28*h));
         f.wheels.forEach((w,j)=>{
           const x=w.touch??w.x;
-          pads[3*i+1+j](x,w.z,.77,.53,.85*max(0,1-3*w.air));
+          pads[3*i+1+j](x,w.touchZ??w.z,.77,.53,.85*max(0,1-3*w.air));
         });
         if(chips){
           for(let j=0;j<chips.count;j++){

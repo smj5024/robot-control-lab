@@ -181,29 +181,45 @@
     circle(6,(c,s)=>b.axle(graphite,ink,c*.16,s*.16,.088,.014,.009,8));
     return b.build();
   }
-  // 连杆与弹簧以局部 Y 为长度方向。关节中心由世界坐标确定。
-  function link() {
+  // 三级套筒的外管、中套和活塞杆各自定长。局部 +Y 沿肩轴指向轮轴。
+  function legSection(which) {
     const b=new Part();
-    b.box(alloy,0xa0b2bc,0,.5,0,.127,1,.064);
-    b.box(graphite,slate,0,.48,.033,.074,.66,.012);
-    b.box(enamel,copper,0,.6,.042,.022,.22,.006);
-    b.axle(alloy,0x78868f,0,1,.09,.061,.142,20);
-    b.axle(graphite,slate,0,.82,.052,.044,.086,20);
-    for(const y of [0,1]){
-      b.axle(alloy,silver,0,y,0,.093,.074,18);
-      b.axle(graphite,slate,0,y,.045,.059,.035,18);
-      b.axle(alloy,0x8a98aa,0,y,.064,.034,.014,6);
+    const rod=(m,c,r,h,y)=>b.add(new T.CylinderGeometry(r,r,h,18),m,c,0,y,0);
+    if(which===1){
+      rod(alloy,0xb1c2d0,.051,.356,0);
+      rod(graphite,slate,.057,.033,.161);
+    }else{
+      const upper=which===0;
+      rod(upper ? graphite : alloy,upper ? slate : silver,upper ? .069 : .037,.362,upper ? .181 : -.181);
+      if(upper){
+        rod(alloy,0xa2b2c0,.075,.064,.315);
+        rod(enamel,copper,.076,.016,.332);
+        b.box(alloy,silver,0,.166,.065,.066,.19,.013);
+      }else{
+        // 下座固定在轮端，偏置销连接避震器，随轮腿摆动。
+        b.box(alloy,0xa2b3c2,-.062,-.115,0,.168,.056,.058);
+        b.axle(graphite,slate,-.132,-.115,.017,.047,.086,18);
+        b.axle(alloy,silver,-.132,-.115,.062,.025,.014,6);
+        b.axle(alloy,0x78868f,0,0,.102,.061,.205,20);
+      }
+      b.axle(alloy,silver,0,0,0,.092,.074,20);
+      b.axle(graphite,slate,0,0,.042,.059,.027,18);
+      b.axle(alloy,0x8a98aa,0,0,.059,.034,.012,6);
     }
+    return b.build();
+  }
+  function springSeat(sign){
+    const b=new Part();
+    b.add(new T.CylinderGeometry(.072,.072,.034,18),graphite,ink,0,.045*sign,0);
+    b.add(new T.CylinderGeometry(.044,.044,.048,16),alloy,silver,0,.017*sign,0);
+    b.add(new T.SphereGeometry(.038,14,8),graphite,slate);
     return b.build();
   }
   function shock(){
     const b=new Part();
-    b.add(new T.CylinderGeometry(.038,.038,1,12),alloy,0x9aa9b3,0,.5,0);
-    for(const y of [.17,.83])
-      b.add(new T.CylinderGeometry(.082,.082,.077,18),graphite,ink,0,y,0);
     const curve=new T.CatmullRomCurve3(Array.from({length:81},(_,i)=>
-      new V(.066*cos(i*PI/5),.18+i*.008,.066*sin(i*PI/5))));
-    b.add(new T.TubeGeometry(curve,95,.014,6,false),enamel,copper);
+      new V(.056*cos(i*PI/5),i/80,.056*sin(i*PI/5))));
+    b.add(new T.TubeGeometry(curve,96,.012,6,false),enamel,copper);
     return b.build();
   }
   function camera() {
@@ -247,17 +263,24 @@
     b.add(new T.SphereGeometry(.109,16,10),alloy,0x697f92);
     return b.build();
   }
-  function span(node,x,y,x2,y2,z,side) {
-    const v=new V(x2-x,y2-y,0);
-    node.position.set(x,y,z);
-    node.scale.set(1,v.length(),side);
-    node.rotation.z=Math.atan2(-v.x,v.y);
+  // 由两个真实销轴中心确定杆轴，沿轮轴投影定向，避免滚转时端点脱开。
+  const axisZ=new V(0,0,1), axisY=new V(0,1,0);
+  const basis=new T.Matrix4(), q=new T.Quaternion();
+  function align(a,b,axle){
+    const y=b.clone().sub(a).normalize();
+    const x=y.clone().cross(axle).normalize();
+    return q.setFromRotationMatrix(basis.makeBasis(x,y,x.clone().cross(y)));
+  }
+  function pose(node,p,rotation){
+    node.position.copy(p);
+    node.quaternion.copy(rotation);
   }
   let parts;
   class Robot {
     constructor(kind) {
       if(!parts)parts={case:blank(),plate:plate(),screen:screen(),eyes:expression(),wheel:wheel(),
-        shoulder:shoulder(),bar:link(),shock:shock(),wing:wing(),rotor:rotor(),camera:camera()};
+        shoulder:shoulder(),bar:legSection(0),sleeve:legSection(1),piston:legSection(2),
+        top:springSeat(1),bottom:springSeat(-1),shock:shock(),wing:wing(),rotor:rotor(),camera:camera()};
       this.group=new T.Group();
       this.body=parts.case.clone();
       this.group.add(this.body);
@@ -274,10 +297,11 @@
         this.screen.add(this.eyes);
         this.body.add(this.screen);
       }
-      this.legs=[-1,1].map(()=>{
+      this.legs=[-1,1].map(side=>{
         const leg={};
-        for(const key of ["shoulder","wheel","bar","shock"]){
+        for(const key of ["shoulder","wheel","bar","sleeve","piston","top","bottom","shock"]){
           leg[key]=parts[key].clone();
+          leg[key].scale.z=side;
           this.group.add(leg[key]);
         }
         return leg;
@@ -324,10 +348,11 @@
         this.eyes.scale.y=blink*(1-.91*fall);
       }
       const rig=mode===1;
-      this.wing.visible=mode===2 || (rig && this.kind===1 && t>8.53);
+      this.wing.visible=mode===2 || (rig && this.kind===1);
       if(this.wing.visible){
         const separation=rig?assembly.wing*2.75:0;
         this.wing.position.y=.517+separation;
+        this.wing.position.z=rig?-8*(assembly.wingSlide??0):0;
         this.wing.rotation.y=rig?assembly.wing*.61:0;
         const speed=rig?assembly.rpm:state.thrust;
         const phase=rig?assembly.phase:state.phase;
@@ -340,9 +365,10 @@
           }
         });
       }
-      this.pod.visible=rig && this.kind===0 && t>=2.89;
+      this.pod.visible=rig && this.kind===0;
       if(this.pod.visible) {
         this.pod.position.y=.515+assembly.camera*2.9;
+        this.pod.position.z=-7*(assembly.cameraSlide??0);
         this.pod.rotation.y=.43*sin(1.7*t);
       }
       this.legs.forEach((leg,i)=>{
@@ -350,18 +376,29 @@
         const shift=(state.span||0)*.56;
         const p=new V(0,0,side*(.564+shift)).applyQuaternion(this.body.quaternion);
         p.add(this.body.position);
-        leg.shoulder.position.copy(p);
-        leg.shoulder.quaternion.copy(this.body.quaternion);
-        leg.shoulder.scale.z=side;
+        const bodyQ=this.body.quaternion;
+        pose(leg.shoulder,p,bodyQ);
+        // 越野时轮轴保持水平；飞行时先跟随机身，再叠加轮胎自转。
         leg.wheel.position.set(w.x,w.y,w.z);
-        leg.wheel.scale.z=side;
-        leg.wheel.rotation.z=w.spin;
-        const zLink=w.z-side*.208;
-        span(leg.bar,p.x,p.y,w.x,w.y,zLink,side);
-        // 弹簧上座在轮轴前侧，随俯仰旋转。下座在摇臂长度的 82% 处。
-        const angle=pitch-.18;
-        span(leg.shock,p.x+.164*cos(angle),p.y+.164*sin(angle),
-          M.blend(p.x,w.x,.82),M.blend(p.y,w.y,.82),zLink+side*.055,side);
+        if(mode===2)leg.wheel.quaternion.copy(bodyQ);
+        else leg.wheel.quaternion.identity();
+        leg.wheel.rotateZ(w.spin);
+        const axle=axisZ.clone().applyQuaternion(leg.wheel.quaternion);
+        const upper=new V(0,0,.105*side).applyQuaternion(bodyQ).add(p);
+        const lower=leg.wheel.position.clone().addScaledVector(axle,-.204*side);
+        const armQ=align(upper,lower,axle);
+        pose(leg.bar,upper,armQ);
+        pose(leg.sleeve,upper.clone().lerp(lower,.5),armQ);
+        pose(leg.piston,lower,armQ);
+        const top=new V(.164,-.03,.127*side).applyQuaternion(bodyQ).add(p);
+        const bottom=new V(-.132,-.115,.017*side).applyQuaternion(armQ).add(lower);
+        const shockQ=align(top,bottom,axle);
+        pose(leg.top,top,shockQ);
+        pose(leg.bottom,bottom,shockQ);
+        const direction=axisY.clone().applyQuaternion(shockQ);
+        pose(leg.shock,top.clone().addScaledVector(direction,.055),shockQ);
+        // 只改变弹簧节距，弹簧座、套筒和活塞均保持原始尺寸。
+        leg.shock.scale.y=max(.001,top.distanceTo(bottom)-.11);
       });
     }
   }

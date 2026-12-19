@@ -128,13 +128,18 @@ copy.addEventListener("click", async () => {
     document.querySelector(".cinema-controls").hidden=true;
     document.querySelector(".cinema-controls").style.display="none";
     const choose=i=>{
-      photos.forEach((img,j)=>img.classList.toggle("shown",i===j));
+      photos.forEach((img,j)=>{
+        img.classList.toggle("shown",i===j);
+        img.setAttribute("aria-hidden",String(i!==j));
+      });
+      reelCards.forEach((card,j)=>card.classList.toggle("is-active",i===j));
       heroBtns.forEach((b,j)=>b.setAttribute("aria-pressed",i===j));
       reelTabs.forEach((b,j)=>b.setAttribute("aria-selected",i===j));
       heroHeading.textContent=REELS[i].heroHeading;
       heroCaption.textContent=REELS[i].heroCaption;
       fallback.querySelector("img").src=photos[i].src;
     };
+    choose(0);
     heroBtns.forEach((b,i)=>b.onclick=()=>choose(i));
     reelTabs.forEach((b,i)=>b.onclick=()=>choose(i));
     document.querySelectorAll(".reel-card-actions,.arrows").forEach(el=>el.style.display="none");
