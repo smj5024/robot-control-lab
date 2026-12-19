@@ -1,4 +1,4 @@
-# 灵伴运动控制实验室
+# Cubini 运动控制实验室
 
 这里比较四种机器人的运动控制方法。想验证一个控制思路，可以先用经典控制建立
 基线，再在相同的初态和外界输入下比较学习策略。每个回合都保存真实状态、
@@ -165,7 +165,7 @@ python -m robot_control_lab.world_model --out runs/my-world.json
 
 | 想做什么 | 入口 |
 | --- | --- |
-| 看灵伴的设计构想，动手调试倒立摆 | [灵伴首页](docs/index.html) · [倒立摆交互实验室](docs/lab.html) |
+| 看 Cubini 的设计构想，动手调试倒立摆 | [Cubini 首页](docs/index.html) · [倒立摆交互实验室](docs/lab.html) |
 | 看懂一拍内从观测到推力，再到下一拍反馈的过程 | [控制闭环总图（可放大）](docs/control-loop.svg) · [项目架构与三种控制策略](docs/architecture.md) |
 | 理解 PPO 怎么学、学好后怎样给小车施力 | [PPO 的训练和控制](controllers/rl/README.md#ppo-如何学会施力) |
 | 看公式、增益和小车为何要先反向推动 | [串级 PID 设计](controllers/traditional/README.md) |

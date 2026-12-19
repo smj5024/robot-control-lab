@@ -85,9 +85,9 @@ copy.addEventListener("click", async () => {
   }
 });
 
-/* -------------------- 首屏动态封面 + 三组 3D 宣传引导动画剧场 -------------------- */
-(function initHomepageReels() {
-  const engine = window.SpiritReels;
+/* -------------------- 首屏动态封面 + 三组实景融合宣传动画剧场 -------------------- */
+(function initCubiniHomepageReels() {
+  const api = window.SpiritReels;
   const photos = [...document.querySelectorAll(".panorama img")];
   const heroBtns = [...document.querySelectorAll(".frames button")];
   const heroHeading = document.querySelector(".vision h1");
@@ -101,7 +101,6 @@ copy.addEventListener("click", async () => {
   const reelCards = [...document.querySelectorAll(".reel-card")];
   const reelCanvas = document.querySelector("#reel-canvas");
   const cinemaViewport = document.querySelector("#cinema-viewport");
-  const cinemaFallback = document.querySelector("#cinema-fallback");
   const cinemaHudTop = document.querySelector("#cinema-hud-top");
   const orbitHint = document.querySelector("#orbit-hint");
   const playBtn = document.querySelector("#reel-play");
@@ -116,26 +115,17 @@ copy.addEventListener("click", async () => {
   const metricLabels = [0, 1, 2].map(i => document.querySelector(`#metric-label-${i}`));
   const metricVals = [0, 1, 2].map(i => document.querySelector(`#metric-val-${i}`));
 
-  if (!engine || !reelCanvas) return;
+  if (!api || !reelCanvas) return;
 
-  const { DURATION, REELS, SharedCubeRenderer, drawCinematicOverlay, pickVideoMime } = engine;
+  const { DURATION, REELS, CinematicReelEngine, pickVideoMime } = api;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  // 创建唯一的共享离屏 WebGL 渲染核心，零上下文泄露
-  let renderer = null;
-  try {
-    renderer = new SharedCubeRenderer(1280, 720);
-  } catch (err) {
-    console.warn("WebGL renderer init failed:", err);
-  }
-
-  const webglReady = Boolean(renderer && renderer.ready);
+  const engine = new CinematicReelEngine();
   const heroCtx = heroCanvas ? heroCanvas.getContext("2d") : null;
   const reelCtx = reelCanvas.getContext("2d");
 
   let heroIdx = 0;
-  let heroTime = 0.4;
-  let heroPlaying = !reducedMotion && webglReady;
+  let heroTime = 0.2;
+  let heroPlaying = !reducedMotion;
 
   let activeIdx = 0;
   let simTime = 0.0;
@@ -144,16 +134,18 @@ copy.addEventListener("click", async () => {
   let cleanMode = false;
   let orbit = { yaw: 0, pitch: 0, zoom: 1.0 };
 
-  // 视口可见性追踪（滚出屏幕自动暂停对应渲染以节省 GPU）
   let heroVisible = true;
   let cinemaVisible = true;
-
-  // 录制状态
   let recording = null;
 
   function formatTime(sec) {
     const s = Math.max(0, Math.min(DURATION, sec));
     return `00:${s.toFixed(1).padStart(4, "0")}`;
+  }
+
+  function updateCamResetUI() {
+    const moved = Math.abs(orbit.yaw) > 0.01 || Math.abs(orbit.pitch) > 0.01 || Math.abs(orbit.zoom - 1) > 0.01;
+    resetCamBtn.hidden = !moved;
   }
 
   function setHeroScene(index, syncTime = true) {
@@ -168,8 +160,8 @@ copy.addEventListener("click", async () => {
     });
     if (heroHeading) heroHeading.textContent = reel.heroHeading;
     if (heroCaption) heroCaption.textContent = reel.heroCaption;
-    if (syncTime) heroTime = 0.4;
-    if (webglReady && heroCtx) renderHeroFrame();
+    if (syncTime) heroTime = 0.2;
+    renderHeroFrame();
   }
 
   function selectReel(index, autoPlay = false) {
@@ -186,14 +178,9 @@ copy.addEventListener("click", async () => {
     reel.metricLabels.forEach((lbl, i) => {
       if (metricLabels[i]) metricLabels[i].textContent = lbl;
     });
-    reel.acts.forEach((act, i) => {
-      if (actButtons[i]) actButtons[i].textContent = act.label;
+    reel.shots.forEach((shot, i) => {
+      if (actButtons[i]) actButtons[i].textContent = shot.label;
     });
-
-    if (cinemaFallback && !webglReady) {
-      const img = cinemaFallback.querySelector("img");
-      if (img) img.src = reel.poster;
-    }
 
     if (autoPlay) {
       playing = true;
@@ -203,28 +190,17 @@ copy.addEventListener("click", async () => {
     renderCinemaFrame();
   }
 
-  function updateCamResetUI() {
-    const moved = Math.abs(orbit.yaw) > 0.01 || Math.abs(orbit.pitch) > 0.01 || Math.abs(orbit.zoom - 1) > 0.01;
-    resetCamBtn.hidden = !moved;
-  }
-
   function renderHeroFrame() {
-    if (!webglReady || !heroCtx) return;
-    const reel = REELS[heroIdx];
-    // 首屏将画面视线略向左平移（panX < 0），让 3D 主体稳稳落在右侧 65% 黄金视觉位，彻底避让左侧大标题
-    const heroOrbit = { yaw: -0.16, pitch: -0.02, zoom: 1.08, panX: -0.78 };
-    const info = renderer.renderReel(reel.id, heroTime, heroOrbit);
-    heroCtx.drawImage(renderer.canvas, 0, 0, heroCanvas.width, heroCanvas.height);
-    drawCinematicOverlay(heroCtx, heroCanvas.width, heroCanvas.height, reel, info, heroTime, { isHero: true });
+    if (!heroCtx) return;
+    engine.renderToCanvas(heroCtx, heroCanvas.width, heroCanvas.height, heroIdx, heroTime, { isHero: true });
+    heroCanvas.classList.add("active");
   }
 
   function renderCinemaFrame() {
-    const reel = REELS[activeIdx];
-    if (!webglReady) return;
-    const info = renderer.renderReel(reel.id, simTime, orbit);
-    reelCtx.drawImage(renderer.canvas, 0, 0, reelCanvas.width, reelCanvas.height);
-    drawCinematicOverlay(reelCtx, reelCanvas.width, reelCanvas.height, reel, info, simTime, { clean: cleanMode });
-
+    const info = engine.renderToCanvas(reelCtx, reelCanvas.width, reelCanvas.height, activeIdx, simTime, {
+      clean: cleanMode,
+      orbit,
+    });
     if (info) {
       actButtons.forEach((btn, idx) => btn.setAttribute("aria-pressed", String(idx === info.actIdx)));
       info.metrics.forEach((val, idx) => {
@@ -235,28 +211,14 @@ copy.addEventListener("click", async () => {
     scrub.value = simTime.toFixed(2);
   }
 
-  // 为底部三联画缩略图一次性渲染高清 3D 静态精选关键帧
-  function renderGalleryThumbnails() {
-    if (!webglReady) return;
-    const sampleTimes = [4.15, 7.6, 7.2];
-    document.querySelectorAll(".thumb-canvas").forEach(thumb => {
-      const idx = Number(thumb.dataset.thumbIdx);
-      const reel = REELS[idx];
-      if (!reel) return;
-      const tCtx = thumb.getContext("2d");
-      const info = renderer.renderReel(reel.id, sampleTimes[idx], { yaw: 0, pitch: 0, zoom: 1 });
-      tCtx.drawImage(renderer.canvas, 0, 0, thumb.width, thumb.height);
-      drawCinematicOverlay(tCtx, thumb.width, thumb.height, reel, info, sampleTimes[idx], { isHero: true });
-      thumb.classList.add("ready");
-    });
-  }
+  // 图片异步加载完成时即时刷新首屏与剧场帧，防止暂停态黑帧
+  engine.onAssetLoaded = () => {
+    renderHeroFrame();
+    renderCinemaFrame();
+  };
 
-  /* -------------------- 一键录制导出 .webm 高清宣传短片 -------------------- */
+  /* -------------------- 一键录制导出 .webm 高清宣传片 -------------------- */
   function startRecording(reelIdx = activeIdx) {
-    if (!webglReady) {
-      exportStatus.textContent = "当前环境未启用 WebGL，暂无法录制视频";
-      return;
-    }
     const mime = pickVideoMime();
     if (!mime || typeof reelCanvas.captureStream !== "function") {
       exportStatus.textContent = "当前浏览器不支持 MediaRecorder，建议使用最新版 Edge / Chrome 导出";
@@ -268,7 +230,6 @@ copy.addEventListener("click", async () => {
     }
     if (reelIdx !== activeIdx) selectReel(reelIdx, false);
 
-    // 恢复标准导演运镜与 1.0x 原速，从第 0 秒完整录到第 12 秒
     orbit = { yaw: 0, pitch: 0, zoom: 1.0 };
     updateCamResetUI();
     rate = 1.0;
@@ -278,11 +239,18 @@ copy.addEventListener("click", async () => {
     playBtn.textContent = "暂停";
     renderCinemaFrame();
 
+    let stream;
+    try {
+      stream = reelCanvas.captureStream(30);
+    } catch {
+      exportStatus.textContent = "浏览器限制 file:// 直接录屏，请通过官网或本地 http.server 打开后再导出 .webm";
+      return;
+    }
+
     const chunks = [];
-    const stream = reelCanvas.captureStream(30);
     const recorder = new MediaRecorder(stream, {
       mimeType: mime,
-      videoBitsPerSecond: 6000000,
+      videoBitsPerSecond: 7500000,
     });
     const reel = REELS[activeIdx];
 
@@ -313,7 +281,7 @@ copy.addEventListener("click", async () => {
     recording = { recorder, aborted: false };
     exportBtn.classList.add("recording");
     exportBtn.textContent = "停止录制 0%";
-    exportStatus.textContent = `正在录制 ${reel.code}（12 秒完整成片）…`;
+    exportStatus.textContent = `正在录制 ${reel.code}（12 秒高清成片）…`;
     recorder.start(250);
   }
 
@@ -325,7 +293,7 @@ copy.addEventListener("click", async () => {
     }
   }
 
-  /* -------------------- 事件绑定 -------------------- */
+  /* -------------------- 交互事件绑定 -------------------- */
   heroBtns.forEach(btn => {
     btn.addEventListener("click", () => setHeroScene(Number(btn.dataset.reel)));
   });
@@ -337,10 +305,9 @@ copy.addEventListener("click", async () => {
   }
   if (heroMotionToggle) {
     heroMotionToggle.addEventListener("click", () => {
-      if (!webglReady) return;
       heroPlaying = !heroPlaying;
       heroMotionToggle.setAttribute("aria-pressed", String(heroPlaying));
-      heroMotionLabel.textContent = heroPlaying ? "3D 动态封面运行中" : "已暂停动态封面";
+      heroMotionLabel.textContent = heroPlaying ? "实景动态封面运行中" : "已暂停动态封面";
     });
   }
 
@@ -396,14 +363,14 @@ copy.addEventListener("click", async () => {
 
   actButtons.forEach((btn, idx) => {
     btn.addEventListener("click", () => {
-      const act = REELS[activeIdx].acts[idx];
-      if (!act) return;
-      simTime = act.jump;
+      const shot = REELS[activeIdx].shots[idx];
+      if (!shot) return;
+      simTime = shot.jump;
       renderCinemaFrame();
     });
   });
 
-  // 鼠标/触控拖拽微调 3D 视角与滚轮缩放（彻底屏蔽文本误选中）
+  // 拖拽微调电影构图焦点与缩放（彻底屏蔽文本选中）
   let drag = null;
   cinemaViewport.addEventListener("pointerdown", ev => {
     if (ev.button !== 0 && ev.pointerType === "mouse") return;
@@ -418,8 +385,8 @@ copy.addEventListener("click", async () => {
   });
   cinemaViewport.addEventListener("pointermove", ev => {
     if (!drag) return;
-    orbit.yaw = drag.yaw + (ev.clientX - drag.x) * 0.0065;
-    orbit.pitch = Math.max(-0.55, Math.min(0.45, drag.pitch + (ev.clientY - drag.y) * 0.005));
+    orbit.yaw = Math.max(-1.1, Math.min(1.1, drag.yaw + (ev.clientX - drag.x) * 0.005));
+    orbit.pitch = Math.max(-0.85, Math.min(0.85, drag.pitch + (ev.clientY - drag.y) * 0.005));
     updateCamResetUI();
     if (!playing) renderCinemaFrame();
   });
@@ -438,27 +405,17 @@ copy.addEventListener("click", async () => {
   cinemaViewport.addEventListener("wheel", ev => {
     if (!ev.ctrlKey && !ev.shiftKey) return;
     ev.preventDefault();
-    orbit.zoom = Math.max(0.68, Math.min(1.5, orbit.zoom + Math.sign(ev.deltaY) * 0.08));
+    orbit.zoom = Math.max(0.95, Math.min(1.35, orbit.zoom - Math.sign(ev.deltaY) * 0.06));
     updateCamResetUI();
     if (!playing) renderCinemaFrame();
   }, { passive: false });
 
-  /* -------------------- 初始化降级状态与主动画循环 -------------------- */
-  if (!webglReady) {
-    reelCanvas.hidden = true;
-    if (cinemaFallback) cinemaFallback.hidden = false;
-    if (heroMotionToggle) heroMotionToggle.hidden = true;
-    playBtn.disabled = true;
-    exportBtn.disabled = true;
-  } else {
-    if (heroCanvas) heroCanvas.classList.add("active");
-    if (!heroPlaying && heroMotionToggle) {
-      heroMotionToggle.setAttribute("aria-pressed", "false");
-      heroMotionLabel.textContent = "已暂停动态封面";
-    }
-    if (!playing) playBtn.textContent = "播放";
-    renderGalleryThumbnails();
+  /* -------------------- 初始化与主播放循环 -------------------- */
+  if (!heroPlaying && heroMotionToggle) {
+    heroMotionToggle.setAttribute("aria-pressed", "false");
+    heroMotionLabel.textContent = "已暂停动态封面";
   }
+  if (!playing) playBtn.textContent = "播放";
 
   setHeroScene(0, true);
   selectReel(0, false);
@@ -481,36 +438,32 @@ copy.addEventListener("click", async () => {
     const dt = Math.min(0.05, Math.max(0, (now - lastStamp) / 1000));
     lastStamp = now;
 
-    if (webglReady) {
-      // 1. 首屏动态封面渲染（12 秒完整播完后自动丝滑切到下一组宣传主题）
-      if (heroVisible && heroPlaying && !recording) {
-        heroTime += dt * 0.9;
-        if (heroTime >= DURATION) {
-          setHeroScene(heroIdx + 1, true);
-        } else {
-          renderHeroFrame();
-        }
+    if (heroVisible && heroPlaying && !recording) {
+      heroTime += dt;
+      if (heroTime >= DURATION) {
+        setHeroScene(heroIdx + 1, true);
+      } else {
+        renderHeroFrame();
       }
+    }
 
-      // 2. 主剧场渲染
-      if (cinemaVisible || recording) {
-        if (playing) {
-          const nextT = simTime + dt * rate;
-          if (recording) {
-            const pct = Math.min(100, Math.round((nextT / DURATION) * 100));
-            exportBtn.textContent = `停止录制 ${pct}%`;
-            if (nextT >= DURATION) {
-              simTime = DURATION - 0.01;
-              renderCinemaFrame();
-              stopRecording(false);
-            } else {
-              simTime = nextT;
-              renderCinemaFrame();
-            }
+    if (cinemaVisible || recording) {
+      if (playing) {
+        const nextT = simTime + dt * rate;
+        if (recording) {
+          const pct = Math.min(100, Math.round((nextT / DURATION) * 100));
+          exportBtn.textContent = `停止录制 ${pct}%`;
+          if (nextT >= DURATION) {
+            simTime = DURATION - 0.01;
+            renderCinemaFrame();
+            stopRecording(false);
           } else {
-            simTime = nextT % DURATION;
+            simTime = nextT;
             renderCinemaFrame();
           }
+        } else {
+          simTime = nextT % DURATION;
+          renderCinemaFrame();
         }
       }
     }

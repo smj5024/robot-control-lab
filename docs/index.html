@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#060e1a">
-  <title>灵伴 · 魔方多面体磁吸精灵与开源控制实验室</title>
-  <meta name="description" content="掌上轻巧切角多面体魔方机器人：三组 3D 宣传引导动画模型演示轮式越野地行进、六面磁吸变形组装与空中悬浮拍摄，并开放开源运动控制实验室。">
+  <title>Cubini · 魔方多面体磁吸精灵与开源控制实验室</title>
+  <meta name="description" content="Cubini 掌上切角多面体魔方智能精灵：三组实景融合宣传动画短片演示草地灌木林越野行进、六面磁吸变形组装与山谷空中悬浮拍摄，并开放开源运动控制实验室。">
   <script>
     // 兼容原实验室书签，包括从旧版矢量图打开的指定策略。
     function openLegacyLab() {
@@ -27,9 +27,9 @@
   <a class="skip" href="#promo-reels">跳至三组宣传动画</a>
   <header class="mast">
     <div class="wrap navbar">
-      <a class="identity" href="#top" aria-label="灵伴首页">
+      <a class="identity" href="#top" aria-label="Cubini 首页">
         <span class="logo" aria-hidden="true"></span>
-        灵伴 <span class="wordmark" lang="en">Robot Control Lab</span>
+        <span lang="en">Cubini</span> <span class="wordmark" lang="en">Robot Control Lab</span>
       </a>
       <nav id="navigation" aria-label="页面导航">
         <a href="#vision">动态封面</a>
@@ -45,45 +45,45 @@
   </header>
 
   <main>
-    <!-- 首屏：实时 3D 动态电影封面（三组主题同步循环，静态 WebP 作为瞬显海报与降级兜底） -->
-    <section class="vision" id="vision" aria-label="魔方精灵三组宣传动画动态封面" aria-roledescription="动态轮播">
+    <!-- 首屏：实景融合动态电影封面（三组实景短片自动轮播） -->
+    <section class="vision" id="vision" aria-label="Cubini 三组实景宣传动画动态封面" aria-roledescription="动态轮播">
       <div class="panorama">
-        <img src="art/lakeside.webp" width="1860" height="846" fetchpriority="high" alt="掌上切角多面体魔方精灵以轻巧双轮足形态在越野地形压弯疾行" class="shown">
-        <img src="art/team.webp" width="1860" height="846" fetchpriority="low" alt="多颗切角多面体魔方核心通过六面磁吸拼接成六轮足越障小列车，周围陈列可磁吸配件" aria-hidden="true">
-        <img src="art/sky.webp" width="1860" height="846" fetchpriority="low" alt="双轮足魔方在顶面磁吸一体式碳纤维双涵道飞行翼后轻盈腾空悬浮拍摄" aria-hidden="true">
+        <img src="art/reels/offroad-1.webp" width="1280" height="720" fetchpriority="high" alt="Cubini 切角魔方双轮足精灵在真实森林草地灌木林碎石小径高速越野行进" class="shown">
+        <img src="art/reels/assembly-3.webp" width="1280" height="720" fetchpriority="low" alt="三颗 Cubini 魔方核心在户外森林木桌上通过六面磁吸拼接成六轮全地形越野小列车" aria-hidden="true">
+        <img src="art/reels/hovercam-4.webp" width="1280" height="720" fetchpriority="low" alt="Cubini 魔方精灵顶面磁吸碳纤维双涵道飞行翼，在日落山林湖畔上空悬停拍摄" aria-hidden="true">
         <canvas id="hero-canvas" width="1280" height="720" aria-hidden="true"></canvas>
       </div>
       <div class="wrap composition">
         <div class="intro">
           <div class="hero-kicker">
-            <p class="eyebrow">掌上多面体魔方 <span>／</span> 三组宣传动画原型 <span>／</span> 实时 3D 渲染</p>
-            <button type="button" class="live-pill" id="hero-motion-toggle" aria-pressed="true" title="暂停或恢复首屏 3D 动态背景">
+            <p class="eyebrow"><span lang="en">Cubini</span> 魔方智能精灵 <span>／</span> 三组实景融合宣传片原型</p>
+            <button type="button" class="live-pill" id="hero-motion-toggle" aria-pressed="true" title="暂停或恢复首屏实景动态背景">
               <span class="live-dot" aria-hidden="true"></span>
-              <span id="hero-motion-label">3D 动态封面运行中</span>
+              <span id="hero-motion-label">实景动态封面运行中</span>
             </button>
           </div>
           <div aria-live="polite" aria-atomic="true">
-            <h1>轮式越野，崎岖如履平地</h1>
-            <p class="caption">掌上 8 cm 切角魔方核心磁吸轻质弹簧连杆轮足，在碎石坡与岩坎上高速压弯疾行；无笨重折叠铰链，偶遇磕碰跌倒也能一撑即起、敏捷恢复自平衡。</p>
+            <h1>草地灌木，崎岖如履平地</h1>
+            <p class="caption">掌上 8 cm 钛银切角魔方 Cubini 磁吸高阻尼弹簧越野轮足，在真实的森林草地、碎石小径与灌木坡坎间敏捷疾行；舍弃沉重变形铰链，磕碰摔倒也能一撑即起。</p>
           </div>
           <div class="hero-actions">
-            <a class="primary" href="#promo-reels" id="hero-watch-btn">进入三组动画视频剧场 <span aria-hidden="true">▶</span></a>
+            <a class="primary" href="#promo-reels" id="hero-watch-btn">进入三组宣传动画剧场 <span aria-hidden="true">▶</span></a>
             <a class="ghost-btn" href="#architecture">六面磁吸构型</a>
           </div>
         </div>
         <div class="scene-controls">
-          <div class="frames" role="group" aria-label="切换动态宣传主题">
+          <div class="frames" role="group" aria-label="切换实景动态宣传主题">
             <button type="button" data-reel="0" aria-pressed="true">
-              <img src="art/lakeside.webp" alt="">
-              <span class="frame-meta"><b>01 · 轮式越野行进</b><small>主动悬架 · 摔倒自起</small></span>
+              <img src="art/reels/offroad-1.webp" alt="">
+              <span class="frame-meta"><b>01 · 草地越野行进</b><small>灌木草径 · 跃障自起</small></span>
             </button>
             <button type="button" data-reel="1" aria-pressed="false">
-              <img src="art/team.webp" alt="">
+              <img src="art/reels/assembly-3.webp" alt="">
               <span class="frame-meta"><b>02 · 魔方变形组装</b><small>六面磁吸 · 六轮合体</small></span>
             </button>
             <button type="button" data-reel="2" aria-pressed="false">
-              <img src="art/sky.webp" alt="">
-              <span class="frame-meta"><b>03 · 空中悬浮拍摄</b><small>涵道抗风 · 环绕跟拍</small></span>
+              <img src="art/reels/hovercam-4.webp" alt="">
+              <span class="frame-meta"><b>03 · 空中悬浮拍摄</b><small>山谷抗风 · 环绕跟拍</small></span>
             </button>
           </div>
           <div class="arrows">
@@ -94,51 +94,47 @@
       </div>
     </section>
 
-    <!-- 核心板块：三组宣传引导动画视频剧场（3D 实时电影模型 + 分镜跳转 + 交互视角 + 一键导出 WebM） -->
+    <!-- 核心板块：Cubini 三组实景融合宣传引导动画剧场 -->
     <section id="promo-reels" class="wrap block reels-section">
       <div id="field-demo" aria-hidden="true"></div>
       <div class="arch-header">
         <div>
-          <p class="eyebrow">宣传引导初步模型 · 三组 3D 分镜动画短片</p>
-          <h2>从越野疾行、磁吸变形到悬浮航拍，一镜看懂百变魔方精灵</h2>
+          <p class="eyebrow"><span lang="en">Cubini</span> 宣传引导初步模型 · 三组实景融合动画短片</p>
+          <h2>从草地灌木林越野、精密磁吸组装到山谷悬浮跟拍</h2>
         </div>
-        <p class="lead">三组 12 秒实时 3D 分镜短片均基于同一套切角多面体物理比例建模，支持按幕跳转、自由拖拽微调机位，并可一键导出高清 <code>.webm</code> 视频素材用于后续宣传片剪辑与方案路演。</p>
+        <p class="lead">三组 12 秒宣传短片严格还原 Cubini 拉丝钛银切角魔方与碳纤维双涵道工业造型，融入真实的森林草地、研发工作台与夕阳山谷实景，叠加 AR 科技感知层与机载 4K 图传画中画，支持一键导出高清 <code>.webm</code> 视频素材。</p>
       </div>
 
       <!-- 三片切换导航条 -->
-      <div class="reel-tabs" role="tablist" aria-label="选择宣传动画短片">
+      <div class="reel-tabs" role="tablist" aria-label="选择 Cubini 宣传动画短片">
         <button type="button" role="tab" id="tab-offroad" data-reel-idx="0" aria-selected="true">
           <span class="reel-code">REEL 01</span>
-          <strong>轮式越野地行进</strong>
-          <small>碎石坡悬架 · 跃障 · 自爬起</small>
+          <strong>草地灌木林 · 轮式越野行进</strong>
+          <small>林间草径 · 树根跃障 · 灌木自爬起</small>
         </button>
         <button type="button" role="tab" id="tab-assembly" data-reel-idx="1" aria-selected="false">
           <span class="reel-code">REEL 02</span>
-          <strong>魔方变形组装</strong>
-          <small>六面分解 · 六轮列车 · 换飞翼</small>
+          <strong>精密磁吸 · 魔方变形组装</strong>
+          <small>工作台分解 · 单机唤醒 · 户外六轮列车</small>
         </button>
         <button type="button" role="tab" id="tab-hovercam" data-reel-idx="2" aria-selected="false">
           <span class="reel-code">REEL 03</span>
-          <strong>空中悬浮拍摄</strong>
-          <small>涵道升空 · 抗风 · 环绕跟拍</small>
+          <strong>林间山谷 · 空中悬浮拍摄</strong>
+          <small>草地垂直升空 · 抗风 · 环绕 4K 跟拍</small>
         </button>
       </div>
 
       <!-- 16:9 影院主舞台 -->
       <div class="cinema-stage">
         <div class="cinema-viewport" id="cinema-viewport">
-          <canvas id="reel-canvas" width="1280" height="720" aria-label="魔方机器人三组 3D 宣传引导动画播放器"></canvas>
-          <div class="cinema-fallback" id="cinema-fallback" hidden>
-            <img src="art/lakeside.webp" alt="魔方机器人概念封面">
-            <p>当前浏览器未启用 WebGL，已自动回退展示高清概念图。</p>
-          </div>
+          <canvas id="reel-canvas" width="1280" height="720" aria-label="Cubini 三组实景融合宣传引导动画播放器"></canvas>
           <div class="cinema-hud-top" id="cinema-hud-top" aria-hidden="true">
             <div class="hud-metrics">
               <span><i id="metric-label-0">机身俯仰</i> <b id="metric-val-0">+8°</b></span>
               <span><i id="metric-label-1">悬架压缩</i> <b id="metric-val-1">28%</b></span>
-              <span><i id="metric-label-2">轮毂扭矩</i> <b id="metric-val-2">0.85 N·m</b></span>
+              <span><i id="metric-label-2">轮毂扭矩</i> <b id="metric-val-2">0.95 N·m</b></span>
             </div>
-            <span class="orbit-hint" id="orbit-hint">拖拽画面可微调 3D 机位 · 滚轮缩放</span>
+            <span class="orbit-hint" id="orbit-hint">拖拽画面可微调构图焦点 · 双击复原</span>
           </div>
         </div>
 
@@ -146,10 +142,10 @@
           <div class="cinema-row-main">
             <button type="button" class="ctrl-btn ctrl-primary" id="reel-play" aria-label="暂停或播放宣传短片">暂停</button>
             <div class="stage-pills" id="reel-acts" role="group" aria-label="跳转短片分镜">
-              <button type="button" data-act="0" aria-pressed="true">① 碎石疾行</button>
-              <button type="button" data-act="1" aria-pressed="false">② 冲坡跃障</button>
-              <button type="button" data-act="2" aria-pressed="false">③ 磕碰自爬起</button>
-              <button type="button" data-act="3" aria-pressed="false">④ 压弯巡航</button>
+              <button type="button" data-act="0" aria-pressed="true">① 草径疾行</button>
+              <button type="button" data-act="1" aria-pressed="false">② 树根跃障</button>
+              <button type="button" data-act="2" aria-pressed="false">③ 灌木自爬起</button>
+              <button type="button" data-act="3" aria-pressed="false">④ 夕阳跟拍</button>
             </div>
             <div class="cinema-tools">
               <button type="button" class="ctrl-btn" id="reel-rate" aria-label="切换播放倍速">1.0×</button>
@@ -170,13 +166,12 @@
       <div class="reel-gallery" aria-label="三组宣传动画预览清单">
         <article class="reel-card is-active" data-card-idx="0">
           <div class="reel-thumb">
-            <canvas class="thumb-canvas" data-thumb-idx="0" width="480" height="270" aria-hidden="true"></canvas>
-            <img src="art/lakeside.webp" alt="轮式越野地行进宣传短片剧照" class="thumb-fallback">
+            <img src="art/reels/offroad-2.webp" width="1280" height="720" loading="lazy" alt="Cubini 在森林草地灌木林跃过树根坡坎" class="thumb-still">
             <span class="thumb-badge">REEL 01 · 12s</span>
           </div>
           <div class="reel-card-body">
-            <h3>轮式越野地行进</h3>
-            <p>演示单核双轮足在起伏碎石坡的左右独立弹簧吸振、陡坡跃障缓冲，以及遇凸石磕碰后的轮腿反撑自主爬起。</p>
+            <h3>草地灌木林 · 轮式越野</h3>
+            <p>实景呈现 Cubini 在林间泥土草径的高速压弯吸振、青苔树根坡坎飞跃、灌木草丛磕碰反撑自爬起与夕阳跟拍。</p>
             <div class="reel-card-actions">
               <button type="button" class="card-play" data-play-reel="0">在剧场播放 ▶</button>
               <button type="button" class="card-export" data-export-reel="0">导出 .webm</button>
@@ -186,13 +181,12 @@
 
         <article class="reel-card" data-card-idx="1">
           <div class="reel-thumb">
-            <canvas class="thumb-canvas" data-thumb-idx="1" width="480" height="270" aria-hidden="true"></canvas>
-            <img src="art/team.webp" alt="魔方变形组装宣传短片剧照" class="thumb-fallback">
+            <img src="art/reels/assembly-1.webp" width="1280" height="720" loading="lazy" alt="Cubini 在研发工作台上六面磁吸精密分解展示" class="thumb-still">
             <span class="thumb-badge">REEL 02 · 12s</span>
           </div>
           <div class="reel-card-body">
-            <h3>魔方变形组装</h3>
-            <p>完整展现六面磁吸核心爆炸分解、咔嗒磁吸成单机、三核面贴面级联为六轮越野列车，再快速换装顶面飞行翼。</p>
+            <h3>精密磁吸 · 魔方变形组装</h3>
+            <p>从研发工作台的六面镀金磁吸核心分解与单机咔嗒唤醒，延展至户外原木桌三核六轮列车合体与草地快装飞翼。</p>
             <div class="reel-card-actions">
               <button type="button" class="card-play" data-play-reel="1">在剧场播放 ▶</button>
               <button type="button" class="card-export" data-export-reel="1">导出 .webm</button>
@@ -202,13 +196,12 @@
 
         <article class="reel-card" data-card-idx="2">
           <div class="reel-thumb">
-            <canvas class="thumb-canvas" data-thumb-idx="2" width="480" height="270" aria-hidden="true"></canvas>
-            <img src="art/sky.webp" alt="空中悬浮拍摄宣传短片剧照" class="thumb-fallback">
+            <img src="art/reels/hovercam-3.webp" width="1280" height="720" loading="lazy" alt="Cubini 在金色山谷草地低空环绕跟拍户外跑者" class="thumb-still">
             <span class="thumb-badge">REEL 03 · 12s</span>
           </div>
           <div class="reel-card-body">
-            <h3>空中悬浮拍摄</h3>
-            <p>呈现碳纤维双涵道垂直升空、峡谷侧风差动稳姿、360° 低空环绕跟拍与同步机载 4K 防抖取景画中画。</p>
+            <h3>林间山谷 · 空中悬浮拍摄</h3>
+            <p>还原野花草地双涵道气流起飞、林间阵风稳姿、黄金时刻山谷低空环绕跟拍与同步 4K 防抖机载画中画。</p>
             <div class="reel-card-actions">
               <button type="button" class="card-play" data-play-reel="2">在剧场播放 ▶</button>
               <button type="button" class="card-export" data-export-reel="2">导出 .webm</button>
@@ -221,15 +214,15 @@
     <section id="architecture" class="wrap block architecture">
       <div class="arch-header">
         <div>
-          <p class="eyebrow">魔方多面体构型 · 零变形轻量化设计</p>
+          <p class="eyebrow"><span lang="en">Cubini</span> 魔方多面体构型 · 零变形轻量化设计</p>
           <h2>砍掉一切变形冗余，像拧魔方一样六面自由磁吸</h2>
         </div>
-        <p class="lead">变形机构会显著增加死重与故障点。项目将电池、IMU 与算力浓缩进一颗约 80 mm 的切角立方多面体核心，六个面均为统一磁吸供电与高速总线接口——按任务吸上所需配件，不用的重量一克也不背。</p>
+        <p class="lead">变形机构会显著增加死重与故障点。Cubini 将电池、IMU 与算力浓缩进一颗约 80 mm 的切角立方多面体核心，六个面均为统一磁吸供电与高速总线接口——按任务吸上所需配件，不用的重量一克也不背。</p>
       </div>
 
       <figure class="blueprint-card">
         <div class="blueprint-scroll">
-          <svg viewBox="0 0 1140 360" role="img" aria-label="魔方多面体模块化构型图：A 六面磁吸多面体核心与四大配件爆炸图、B Beni 式双轮足基础态与自爬起力矩、C 多颗魔方面贴面吸附多足组合态">
+          <svg viewBox="0 0 1140 360" role="img" aria-label="Cubini 魔方多面体模块化构型图：A 六面磁吸多面体核心与四大配件爆炸图、B Beni 式双轮足基础态与自爬起力矩、C 多颗魔方面贴面吸附多足组合态">
             <defs>
               <pattern id="sim-grid" width="24" height="24" patternUnits="userSpaceOnUse">
                 <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#64d2ff14" stroke-width="1"/>
@@ -258,7 +251,7 @@
             <polygon points="168,124 228,124 238,134 238,186 228,196 168,196 158,186 158,134" fill="#dfe7f0" stroke="#7fb8d8" stroke-width="2"/>
             <circle cx="198" cy="160" r="19" fill="#142536" stroke="#ff9e5d" stroke-width="1.6"/>
             <circle cx="198" cy="160" r="4" fill="#ff9e5d"/>
-            <text x="198" y="213" text-anchor="middle" fill="#eef4fa" font-size="11.5" font-weight="600">80 mm 魔方核心 (~260 g)</text>
+            <text x="198" y="213" text-anchor="middle" fill="#eef4fa" font-size="11.5" font-weight="600">80 mm Cubini 核心 (~260 g)</text>
 
             <line x1="112" y1="160" x2="152" y2="160" stroke="#64d2ff" stroke-width="1.5" stroke-dasharray="3 2" marker-end="url(#arr-cyan)"/>
             <rect x="74" y="148" width="34" height="24" rx="5" fill="#182c40" stroke="#9ec5e6" stroke-width="1.5"/>
@@ -275,8 +268,8 @@
             <text x="322" y="191" text-anchor="middle" fill="#c2d2e0" font-size="11">磁吸镜头 + 表情屏</text>
             <text x="198" y="324" text-anchor="middle" fill="#9fb3c6" font-size="11">六个标准切角平面均内置环形强磁 + 防呆定位槽 + 镀金 Pogo-Pin</text>
 
-            <!-- Panel B: Beni-like Agile Base & Self-Righting Recovery -->
-            <text x="414" y="34" fill="#9de0d4" font-size="13" font-weight="700" letter-spacing="1">B · Beni 式灵动双轮足基态与摔倒自爬起</text>
+            <!-- Panel B: Agile Base & Self-Righting Recovery -->
+            <text x="414" y="34" fill="#9de0d4" font-size="13" font-weight="700" letter-spacing="1">B · 灵动双轮足基态与野外摔倒自爬起</text>
             <line x1="422" y1="286" x2="736" y2="286" stroke="#4d6882" stroke-width="1.5"/>
             <g opacity="0.48">
               <polygon points="452,226 496,216 506,256 462,266" fill="#cfdbe6" stroke="#64d2ff" stroke-width="1.4"/>
@@ -334,8 +327,8 @@
           </svg>
         </div>
         <figcaption class="blueprint-caption">
-          <span>图 · 魔方多面体六面磁吸模块化架构（无折叠变形冗余）</span>
-          <span>可左右滑动查看三栏构型 · 单体高机动越野 / 摔倒轮腿反撑自复位 / 多面体磁吸组合多足</span>
+          <span>图 · Cubini 魔方多面体六面磁吸模块化架构（无折叠变形冗余）</span>
+          <span>可左右滑动查看三栏构型 · 单体草地越野 / 摔倒轮腿反撑自复位 / 多面体磁吸组合多足</span>
         </figcaption>
       </figure>
 
@@ -343,22 +336,22 @@
         <article class="spec-card">
           <span class="spec-num">01 ／ 多面体魔方核心</span>
           <h3>8 cm 轻巧切角六面体</h3>
-          <p>彻底舍弃沉重易损的折叠变形机构。单颗魔方核心仅巴掌大小，内含电池、六轴 IMU 与算力；前、后、左、右、上、下六个标准面均集成强磁阵列、防呆锥槽与镀金供电总线触点。</p>
+          <p>彻底舍弃沉重易损的折叠变形机构。单颗 Cubini 核心仅巴掌大小，内含电池、六轴 IMU 与算力；六个标准面均集成强磁阵列、防呆锥槽与镀金供电总线触点。</p>
         </article>
         <article class="spec-card">
           <span class="spec-num">02 ／ 基础形态与自爬起</span>
-          <h3>Beni 式灵动轮足与反撑复位</h3>
-          <p>左右两面磁吸扣上轻质弹簧连杆轮足，正面吸上摄像头与表情屏，即成基础双轮足小精灵。高速越野跟拍即使被碎石绊倒，依靠小巧轻盈的机身与轮腿反向脉冲扭矩，一撑即可自己爬起恢复平衡。</p>
+          <h3>灵动轮足与野外反撑复位</h3>
+          <p>左右两面磁吸扣上轻质弹簧连杆轮足，正面吸上摄像头与表情屏，即成基础双轮足精灵。草地灌木高速越野即使被石块树根绊倒，依靠轮腿脉冲反撑也能自己爬起恢复平衡。</p>
         </article>
         <article class="spec-card">
           <span class="spec-num">03 ／ 即插即飞配件</span>
-          <h3>一体式磁吸超轻飞行翼</h3>
-          <p>飞行能力由独立的一体式碳纤双翼涵道配件提供，直接磁吸扣在魔方顶面即可拉升悬浮拍摄或飞越断崖；纯地面跟拍时可随手取下，让双轮足基础态不背负任何多余飞行死重。</p>
+          <h3>一体式磁吸碳纤双涵道翼</h3>
+          <p>飞行能力由独立的一体式斜纹碳纤双涵道配件提供，直接磁吸扣在 Cubini 顶面即可垂直升空悬浮跟拍；纯地面越野时可随手取下，不背负任何多余飞行死重。</p>
         </article>
         <article class="spec-card">
           <span class="spec-num">04 ／ 魔方阵列组合</span>
-          <h3>多面体互吸拼成多足机器人</h3>
-          <p>每颗魔方的任意空闲面都能直接吸附另一颗魔方核心：两颗或三颗前后磁吸锁紧，立刻从单机双轮足变成四轮足或六轮足越障小列车；前颗吸镜头与表情屏，后颗分担动力或电池。</p>
+          <h3>多面体互吸拼成多足列车</h3>
+          <p>每颗 Cubini 的任意空闲面都能直接吸附另一颗魔方核心：两颗或三颗前后磁吸锁紧，立刻从单机双轮足变成四轮足或六轮足越障小列车；前颗吸云台镜头，后颗扩展动力与电池。</p>
         </article>
       </div>
     </section>
@@ -366,7 +359,7 @@
     <section id="lab" class="wrap block">
       <p class="eyebrow">开源仿真底座 · 运动控制基准</p>
       <h2>控制实验室</h2>
-      <p class="lead">小精灵摔倒后怎么稳住机身、轮毂遇到陡坡怎么控速、吸附双翼后怎么抗侧风？用四个开源物理简化模型对照不同控制算法。</p>
+      <p class="lead">Cubini 摔倒后怎么稳住机身、轮毂遇到林间陡坡怎么控速、吸附双涵道翼后怎么抗侧风？用四个开源物理简化模型对照不同控制算法。</p>
       <div class="models" role="group" aria-label="选择实验模型">
         <button type="button" aria-controls="cartpole" aria-pressed="true">倒立摆</button>
         <button type="button" aria-controls="motor" aria-pressed="false">直流电机</button>
@@ -410,8 +403,8 @@
       <div class="study" id="rover" hidden>
         <article>
           <span class="state">仿真结果 · lab-v2.2</span>
-          <h3>人一拐弯，小精灵镜头能平顺跟上吗？</h3>
-          <p>通过左右轮速差改变朝向，让双轮足小精灵跟随移动目标。分别观察它能否守住跟拍距离，转弯时又会不会突然加速导致画面抖动。</p>
+          <h3>人一拐弯，Cubini 镜头能平顺跟上吗？</h3>
+          <p>通过左右轮速差改变朝向，让双轮足 Cubini 跟随移动目标。分别观察它能否守住跟拍距离，转弯时又会不会突然加速导致画面抖动。</p>
           <p class="note">纯追踪、位姿反馈各通过 24/24。PPO 和 SAC 共 144 次均超时。</p>
           <a class="text-link" href="https://github.com/smj5024/robot-control-lab/blob/main/docs/experiments/benchmark-v2.md">查看四模型对照报告 ↗</a>
         </article>
@@ -425,7 +418,7 @@
         <article>
           <span class="state">仿真结果 · lab-v2.2</span>
           <h3>吸附飞行翼升空后，侧风吹来怎么稳住？</h3>
-          <p>顶面磁吸双翼旋翼同增推力可带动小魔方垂直飞起，推力差则会引起横滚倾斜。验证轻质飞行模块在抵抗侧风的同时守住空中拍摄机位。</p>
+          <p>顶面磁吸双涵道旋翼同增推力可带动 Cubini 垂直飞起，推力差则会引起横滚倾斜。验证轻质飞行模块在抵抗山谷侧风的同时守住空中拍摄机位。</p>
           <p class="note">串级 PID 和 LQR 各通过 24/24。三个 PPO 种子分别通过 0、6、0 个工况，三个 SAC 均未通过。</p>
           <a class="text-link" href="https://github.com/smj5024/robot-control-lab/blob/main/docs/experiments/benchmark-v2.md">查看四模型对照报告 ↗</a>
         </article>
@@ -449,7 +442,7 @@
         <h2>“跟拍时再平稳一点”</h2>
         <p class="lead">9 组候选经过仿真。选中方案的转向角加速度均方根降低 10.78%，位置误差增加 2.88%。画面稳定性还需要实拍检验。</p>
         <ol class="process">
-          <li><h3>找出抖动的时刻</h3><p>对照小精灵的速度、转向和目标轨迹，定位突然加速或急转的路段。</p></li>
+          <li><h3>找出抖动的时刻</h3><p>对照 Cubini 的速度、转向和目标轨迹，定位突然加速或急转的路段。</p></li>
           <li><h3>试跑候选参数</h3><p>调整位置、航向或横向增益，再沿同一路径重跑。每组参数都在相同的 24 个工况下测试。</p></li>
           <li><h3>衡量平稳的代价</h3><p>成功率和越界表现不能变差，跟踪误差相对增幅不超过 5%。达标后再提交人工确认。</p></li>
         </ol>
@@ -458,13 +451,13 @@
 
     <section class="wrap block roadmap" id="roadmap">
       <div>
-        <p class="eyebrow">从开源仿真到掌上精灵</p>
+        <p class="eyebrow">从开源仿真到掌上智能精灵</p>
         <h2>研发路线</h2>
       </div>
       <ol class="milestones">
         <li><span class="state">已基线化</span><div><h3>通用运动控制内核</h3><p>用倒立摆、直流电机、差速小车和双旋翼比较传统控制与强化学习，统一 768 回合实验记录与独立复验方法。</p></div></li>
         <li><span class="state">原型试验</span><div><h3>三维多形态物理仿真</h3><p>已在 MuJoCo 短时测试轮式、四旋翼、四足和双足控制，并用轮式运动预测模型离线优选跟随参数。</p></div></li>
-        <li><span>硬件构想</span><div><h3>魔方多面体磁吸精灵</h3><p>打造轻巧的切角多面体主机与六面磁吸生态：单机双轮足敏捷越野、摔倒自爬起、磁吸双翼悬浮拍摄，以及多颗魔方互吸组合成多足机器人。</p></div></li>
+        <li><span>硬件构想</span><div><h3>Cubini 魔方多面体磁吸精灵</h3><p>打造轻巧的切角多面体主机与六面磁吸生态：单机双轮足草地越野、摔倒自爬起、磁吸双涵道悬浮拍摄，以及多颗魔方互吸组合成多足机器人。</p></div></li>
       </ol>
     </section>
 
@@ -481,7 +474,7 @@
     </section>
   </main>
   <footer class="wrap">
-    <a class="identity" href="#top"><span class="logo" aria-hidden="true"></span>灵伴 <span class="wordmark" lang="en">Robot Control Lab</span></a>
+    <a class="identity" href="#top"><span class="logo" aria-hidden="true"></span><span lang="en">Cubini</span> <span class="wordmark" lang="en">Robot Control Lab</span></a>
     <a href="#top">回到顶部 ↑</a>
   </footer>
 </body>

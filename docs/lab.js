@@ -260,7 +260,7 @@
     document.querySelector(".progress i").style.width = 20*n+"%";
     $("prev").disabled=n===1;
     $("next").innerHTML = n===5 ? "回到开头 <span>↺</span>" : "下一页 <span>→</span>";
-    document.title=$("title"+n).textContent+" · 灵伴控制实验室";
+    document.title=$("title"+n).textContent+" · Cubini 控制实验室";
     if (n===2 && classic) describe(policy);
     if (n===3) choose(classic ? policy : method, true);
     if ((n===4 || n===5) && learning) LabLearning.setMethod(policy);
