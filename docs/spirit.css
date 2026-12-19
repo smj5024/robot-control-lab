@@ -191,7 +191,8 @@ h1 { font-size: clamp(40px, 4.4vw, 80px); letter-spacing: -.04em; line-height: 1
 }
 .frames button[aria-pressed=true] img { outline: 2px solid var(--cyan); outline-offset: 2px; filter: none; }
 .arrows { gap: 12px; }
-.arrows button { width: 46px; height: 46px; border: 1px solid #ffffff7a; border-radius: 50%; font-size: 22px; background: #08142066; }
+.arrows button { width: 46px; height: 46px; border: 1px solid #ffffff7a; border-radius: 50%; font-size: 20px; background: #08142066; }
+#hero-motion-toggle { font-size: 13px; letter-spacing: 1px; }
 
 .block { padding-block: clamp(64px, 6.8vw, 116px); }
 .block .eyebrow { color: var(--accent); letter-spacing: .09em; }
@@ -419,16 +420,16 @@ body.is-dragging {
   background: #07111d;
   overflow: hidden;
 }
-.thumb-still {
+.thumb-canvas, .thumb-fallback {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform .45s ease;
 }
-.reel-card:hover .thumb-still { transform: scale(1.045); }
+.thumb-canvas { z-index: 2; opacity: 0; transition: opacity .45s ease; }
+.thumb-canvas.ready { opacity: 1; }
 .thumb-badge {
   position: absolute;
   left: 12px;

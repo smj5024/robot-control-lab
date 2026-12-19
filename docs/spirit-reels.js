@@ -1,17 +1,15 @@
 "use strict";
 
 /*
- * Cubini 电影级实景融合宣传动画引擎（零外部依赖 · 1280×720 60fps 影视后期合成）
+ * Cubini 骨骼与刚体驱动 · 实景融合真运动动画引擎（零外部依赖 · 1280×720 60fps）
  *
- * 将三组共 12 张照片级实景分镜（草地灌木林越野、实景工业桌面/户外磁吸组装、山谷草地悬浮拍摄）
- * 与真实电影运镜、胶片转场、环境粒子（草屑/浮尘/丁达尔光晕/下洗气流）、克制的 AR 科技叠层
- * （LiDAR 地形扫描、反撑力矩矢量、磁吸总线电光、实景裁切机载 4K 防抖取景画中画）实时合成，
- * 并支持一键录制导出高清 .webm 宣传短片。
+ * 采用「纯净实拍级自然/工作室空镜 + 透明去绿边高精度 CNC 零件贴图 + 刚体与连杆正向运动学」：
+ *   01 offroad  — 草地灌木林轮式越野（车轮实转、弹簧吸振、树根抛物线跃障、撞石翻倒 90° 后轮腿反撑爬起）
+ *   02 assembly — 固定三脚架工作台磁吸变形组装（零背景晃动！配件真实飞入咔嗒吸合、三核滚入六轮列车、飞翼降落悬浮预热）
+ *   03 hovercam — 黄金山谷空中悬浮拍摄（涵道高速旋转卷起气流草叶、垂直离地收腿、阵风逆风稳姿、跨谷低空跟拍 + 4K 机载画中画）
  */
-(function initCubiniReels(global) {
+(function initCubiniRigReels(global) {
   const DURATION = 12.0;
-  const SHOT_DUR = 3.0;
-  const XFADE = 0.45; // 镜头间电影级柔和光晕转场时长（秒）
 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const lerp = (a, b, u) => a + (b - a) * clamp(u, 0, 1);
@@ -19,178 +17,117 @@
     const x = clamp(u, 0, 1);
     return x * x * (3 - 2 * x);
   };
-  const easeOut = u => {
+  const smoother = u => {
     const x = clamp(u, 0, 1);
-    return 1 - Math.pow(1 - x, 3);
+    return x * x * x * (x * (x * 6 - 15) + 10);
+  };
+  const easeOutBack = u => {
+    const x = clamp(u, 0, 1);
+    const c1 = 1.65;
+    const c3 = c1 + 1;
+    return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
   };
 
-  /* -------------------- 三组宣传片完整导演分镜剧本 -------------------- */
+  /* -------------------- 资产清单（全部位于 docs/art/rig/） -------------------- */
+  const ASSET_MAP = {
+    bgForest: "art/rig/bg-forest.webp",
+    bgStudio: "art/rig/bg-studio.webp",
+    bgValley: "art/rig/bg-valley.webp",
+    coreFront: "art/rig/part-core-front.webp",
+    corePlain: "art/rig/part-core-plain.webp",
+    screen: "art/rig/part-screen.webp",
+    wheel: "art/rig/part-wheel.webp",
+    leg: "art/rig/part-leg.webp",
+    wing: "art/rig/part-wing.webp",
+    gimbal: "art/rig/part-gimbal.webp",
+    lidar: "art/rig/part-lidar.webp",
+    rock: "art/rig/part-rock.webp",
+  };
+
+  /* -------------------- 三组全场景演示元信息 -------------------- */
   const REELS = [
     {
       id: "offroad",
-      code: "REEL 01",
-      fileName: "cubini-reel-01-offroad.webm",
-      title: "草地灌木林 · 轮式越野行进",
-      shortLabel: "草地越野行进",
-      tagline: "林间草径主动悬架 · 树根坡坎腾跃 · 灌木自爬起 · 夕阳草坡跟拍",
-      poster: "art/reels/offroad-1.webp",
+      code: "01",
+      fileName: "cubini-offroad.webm",
+      title: "草地灌木林 · 轮式越野",
+      shortLabel: "草地越野",
+      poster: "art/rig/bg-forest.webp",
       heroHeading: "草地灌木，崎岖如履平地",
-      heroCaption: "掌上 8 cm 钛银切角魔方 Cubini 磁吸高阻尼弹簧越野轮足，在真实的森林草地、碎石小径与灌木坡坎间敏捷疾行；舍弃沉重变形铰链，磕碰摔倒也能一撑即起。",
+      heroCaption: "掌上 8 cm 钛银切角魔方 Cubini 磁吸高阻尼弹簧越野轮足，在真实的森林草地、树根与灌木碎石小径间敏捷疾行；舍弃笨重折叠铰链，磕碰摔倒也能一撑即起。",
       metricLabels: ["机身俯仰", "悬架压缩", "轮毂扭矩"],
-      shots: [
-        {
-          src: "art/reels/offroad-1.webp",
-          jump: 0.25,
-          label: "① 草径疾行",
-          badge: "01 · 森林草径 · 主动弹簧悬架",
-          subtitle: "Cubini 双弹簧连杆轮足紧咬林间泥土与碎石，左右独立吸振疾驰穿越灌木草径。",
-          cam: { s0: 1.04, s1: 1.14, x0: 0.015, x1: -0.02, y0: 0.01, y1: -0.01, shake: 1.0, rot: -0.006 },
-          metrics: u => [`+${Math.round(7 + Math.sin(u * 12) * 3)}°`, `${Math.round(28 + Math.sin(u * 16) * 14)}%`, `${(0.95 + Math.abs(Math.sin(u * 10)) * 0.35).toFixed(2)} N·m`],
-        },
-        {
-          src: "art/reels/offroad-2.webp",
-          jump: 3.35,
-          label: "② 树根跃障",
-          badge: "02 · 树根坡坎 · 凌空缓冲飞跃",
-          subtitle: "冲上青苔树根坡坎轻盈腾空，空中实时微调轮腿姿态，准备以高阻尼弹簧稳稳着陆。",
-          cam: { s0: 1.02, s1: 1.13, x0: -0.02, x1: 0.015, y0: 0.015, y1: -0.015, shake: 0.35, rot: 0.008 },
-          metrics: u => [`+${Math.round(14 - u * 10)}°`, `${Math.round(52 - Math.sin(u * Math.PI) * 28)}%`, `${(0.32 + u * 0.9).toFixed(2)} N·m`],
-        },
-        {
-          src: "art/reels/offroad-3.webp",
-          jump: 6.35,
-          label: "③ 灌木自爬起",
-          badge: "03 · 零铰链抗摔 · 轮腿反撑复位",
-          subtitle: "紧凑刚性魔方不怕摔倒；草丛磕碰倾倒后，轮腿瞬间发力反撑地面弹起恢复自平衡。",
-          cam: { s0: 1.12, s1: 1.03, x0: 0.01, x1: -0.01, y0: 0.02, y1: -0.01, shake: 0.6, rot: -0.012 },
-          metrics: u => [`+${Math.round(lerp(38, 6, smooth(u)))}°`, `${Math.round(lerp(84, 30, smooth(u)))}%`, `${lerp(2.75, 0.85, smooth(u)).toFixed(2)} N·m`],
-        },
-        {
-          src: "art/reels/offroad-4.webp",
-          jump: 9.35,
-          label: "④ 夕阳跟拍",
-          badge: "04 · 夕阳草坡 · 智能视觉随行",
-          subtitle: "重回金色林间小道压弯巡航，前置广角镜头持续锁稳前方徒步者，输出丝滑跟拍画面。",
-          cam: { s0: 1.03, s1: 1.13, x0: -0.015, x1: 0.02, y0: 0.01, y1: -0.01, shake: 0.55, rot: 0.004 },
-          metrics: u => [`+${Math.round(5 + Math.cos(u * 9) * 2)}°`, `${Math.round(24 + Math.sin(u * 12) * 8)}%`, `${(0.88 + Math.sin(u * 8) * 0.16).toFixed(2)} N·m`],
-        },
+      acts: [
+        { jump: 0.4, label: "① 草径疾行", badge: "草径疾行 · 主动弹簧悬架", subtitle: "双弹簧越野轮足紧咬林间泥土与碎石高速滚转，随地面起伏实时吸振。" },
+        { jump: 3.4, label: "② 树根跃障", badge: "树根跃障 · 抛物线凌空缓冲", subtitle: "冲上青苔树根土坡凌空跃起，落地瞬间螺旋弹簧深压缓冲并稳住车身。" },
+        { jump: 6.3, label: "③ 磕碰自爬起", badge: "零铰链抗摔 · 轮腿反撑复位", subtitle: "撞石侧翻也不怕受损：双弹簧轮腿前探撑地爆发脉冲扭矩，一跃翻正恢复平衡。" },
+        { jump: 9.6, label: "④ 林间冲刺", badge: "平衡恢复 · 林间草径巡航", subtitle: "重回倒立摆直立平衡，前倾加速穿行于阳光草地灌木小径。" },
       ],
     },
     {
       id: "assembly",
-      code: "REEL 02",
-      fileName: "cubini-reel-02-assembly.webm",
-      title: "精密磁吸 · 魔方变形组装",
-      shortLabel: "魔方变形组装",
-      tagline: "六面磁吸分解 · 咔嗒单机苏醒 · 户外六轮列车 · 草地快装双涵道飞翼",
-      poster: "art/reels/assembly-3.webp",
+      code: "02",
+      fileName: "cubini-assembly.webm",
+      title: "工作台实景 · 魔方磁吸组装",
+      shortLabel: "磁吸组装",
+      poster: "art/rig/bg-studio.webp",
       heroHeading: "六面皆可吸，像魔方一样自由组装",
-      heroCaption: "告别沉重易损的折叠变形机构，Cubini 六个切角面均集成环形强磁与镀金 Pogo-Pin 总线——桌面即扣成单机，户外三核秒拼六轮越野列车，顶面一键吸装碳纤维飞行翼。",
+      heroCaption: "告别沉重易损的折叠变形机构，Cubini 六个切角面均内置环形强磁与镀金总线——轮足与镜头屏咔嗒即装，多核面贴面合体六轮越野列车，顶面一键吸装双涵道飞翼。",
       metricLabels: ["已吸合模块", "磁吸总线", "当前构型"],
-      shots: [
-        {
-          src: "art/reels/assembly-1.webp",
-          jump: 0.25,
-          label: "① 六面分解",
-          badge: "01 · 核心解剖 · 六面镀金磁吸环",
-          subtitle: "电池、IMU 与算力浓缩于 80 mm 切角魔方核心，六面标准磁吸与镀金触点按需拓展配件。",
-          cam: { s0: 1.03, s1: 1.12, x0: -0.012, x1: 0.015, y0: 0.01, y1: -0.01, shake: 0.0, rot: 0.004 },
-          metrics: () => ["1 核心 + 4 配件", "Pogo 12-Pin", "精密分解态"],
-        },
-        {
-          src: "art/reels/assembly-2.webp",
-          jump: 3.35,
-          label: "② 咔嗒成型",
-          badge: "02 · 磁吸快扣 · 毫秒供电唤醒",
-          subtitle: "弹簧轮足与正面黑晶屏精准吸合锁紧，24V 供电与高速总线瞬间联通，像素双眸点亮苏醒。",
-          cam: { s0: 1.12, s1: 1.03, x0: 0.018, x1: -0.012, y0: 0.0, y1: 0.0, shake: 0.15, rot: -0.005 },
-          metrics: u => [u > 0.35 ? "4 / 4 已锁紧" : "磁吸对位中…", "24V · CAN OK", "单机双轮足"],
-        },
-        {
-          src: "art/reels/assembly-3.webp",
-          jump: 6.35,
-          label: "③ 六轮合体",
-          badge: "03 · 三核级联 · 户外六轮越野列车",
-          subtitle: "三颗 Cubini 面贴面直接磁吸拼接，云台相机与扩展雷达自动级联，秒变六轮越障列车。",
-          cam: { s0: 1.02, s1: 1.12, x0: -0.02, x1: 0.018, y0: 0.01, y1: -0.01, shake: 0.0, rot: 0.004 },
-          metrics: () => ["3 核心 · 6 轮足", "三机总线同步", "六轮越障列车"],
-        },
-        {
-          src: "art/reels/assembly-4.webp",
-          jump: 9.35,
-          label: "④ 换装飞翼",
-          badge: "04 · 形态跃迁 · 顶面快装双涵道翼",
-          subtitle: "户外草地随时吸上一体式碳纤维双涵道飞行翼，纯地面行进时一秒取下、零死重负担。",
-          cam: { s0: 1.04, s1: 1.13, x0: 0.01, x1: -0.01, y0: 0.018, y1: -0.016, shake: 0.08, rot: -0.004 },
-          metrics: u => [u > 0.45 ? "双涵道翼已锁紧" : "顶面磁吸对接", "飞控已接管", "空地切换态"],
-        },
+      acts: [
+        { jump: 0.4, label: "① 六面分解", badge: "核心解剖 · 六面镀金磁吸环", subtitle: "正面黑晶屏、双弹簧越野轮足与碳纤维飞行翼依次浮入对位，展示六面统一磁吸架构。" },
+        { jump: 3.2, label: "② 咔嗒成型", badge: "磁吸快扣 · 单机轮足唤醒", subtitle: "屏幕与左右弹簧轮足沿磁力线高速吸合锁紧，毫秒供电通联，点阵双眸亮起并稳稳立起。" },
+        { jump: 6.2, label: "③ 六轮合体", badge: "多核级联 · 六轮越野列车", subtitle: "两颗扩展魔方核心滚轮驶入面贴面锁紧，顶置云台与雷达降落吸合，六轮同步驱动前行。" },
+        { jump: 9.5, label: "④ 换装飞翼", badge: "形态跃迁 · 吸装双涵道飞翼", subtitle: "后核脱扣退开，碳纤维双涵道翼垂直降落锁紧顶面，双桨加速带动机身轻盈离地悬浮。" },
       ],
     },
     {
       id: "hovercam",
-      code: "REEL 03",
-      fileName: "cubini-reel-03-hovercam.webm",
+      code: "03",
+      fileName: "cubini-hovercam.webm",
       title: "林间山谷 · 空中悬浮拍摄",
-      shortLabel: "空中悬浮拍摄",
-      tagline: "草地涵道垂直升空 · 林间抗风稳姿 · 山谷环绕跟拍 + 4K 图传 · 晚霞定格",
-      poster: "art/reels/hovercam-4.webp",
+      shortLabel: "空中悬拍",
+      poster: "art/rig/bg-valley.webp",
       heroHeading: "一键腾空悬停，随身智能航拍精灵",
-      heroCaption: "顶面碳纤维双涵道飞行翼瞬间卷起聚焦气流垂直升空，在林间山谷稳健抗风、低空环绕跟拍真实户外探索者，实时输出电影级 4K 防抖画面。",
-      metricLabels: ["悬停高度", "双翼总升力", "追踪锁焦"],
-      shots: [
-        {
-          src: "art/reels/hovercam-1.webp",
-          jump: 0.25,
-          label: "① 草地升空",
-          badge: "01 · 垂直起飞 · 野花草地气流升腾",
-          subtitle: "碳纤维双涵道旋翼骤然拉升，强劲下洗气流拂动野花青草与蒲公英，双轮足优雅收拢离地。",
-          cam: { s0: 1.08, s1: 1.02, x0: 0.0, x1: 0.0, y0: 0.025, y1: -0.02, shake: 0.35, rot: 0.005 },
-          metrics: u => [`${lerp(0.2, 1.4, smooth(u)).toFixed(1)} m`, `${lerp(6.4, 9.6, smooth(u)).toFixed(1)} N`, "TAKEOFF"],
-        },
-        {
-          src: "art/reels/hovercam-2.webp",
-          jump: 3.35,
-          label: "② 林间抗风",
-          badge: "02 · 微风悬停 · 双涵道差动稳姿",
-          subtitle: "悬停于树冠与林间草坡之上，左右旋翼毫秒级差动配平抵抗林间阵风，机载视野纹丝不动。",
-          cam: { s0: 1.03, s1: 1.12, x0: -0.015, x1: 0.015, y0: 0.008, y1: -0.008, shake: 0.12, rot: -0.005 },
-          metrics: u => [`${(2.1 + Math.sin(u * 5) * 0.08).toFixed(1)} m`, `${(8.9 + Math.sin(u * 8) * 0.4).toFixed(1)} N`, "EIS LOCK"],
-        },
-        {
-          src: "art/reels/hovercam-3.webp",
-          jump: 6.35,
-          label: "③ 环绕跟拍",
-          badge: "03 · 低空环绕 · 4K 智能构图跟拍",
-          subtitle: "黄金时刻低空侧倾环绕跟拍山谷跑者，右下角同步回传防抖 4K 实时取景锁定画面。",
-          cam: { s0: 1.02, s1: 1.12, x0: 0.018, x1: -0.018, y0: -0.008, y1: 0.01, shake: 0.1, rot: 0.005 },
-          metrics: u => [`${(2.6 + Math.sin(u * 4) * 0.12).toFixed(1)} m`, `${(9.3 + Math.cos(u * 7) * 0.25).toFixed(1)} N`, "LOCK 99.6%"],
-        },
-        {
-          src: "art/reels/hovercam-4.webp",
-          jump: 9.35,
-          label: "④ 晚霞定格",
-          badge: "04 · 拉升渐远 · 日落山海悬停致意",
-          subtitle: "拉升至暮色森林山脊与远湖晚霞之上定格悬停，Cubini 随身智能精灵随时准备下一程出发。",
-          cam: { s0: 1.12, s1: 1.01, x0: 0.02, x1: -0.012, y0: -0.012, y1: 0.01, shake: 0.06, rot: 0.0 },
-          metrics: u => [`${lerp(3.2, 6.8, smooth(u)).toFixed(1)} m`, "9.0 N", "HOLD · 4K60"],
-        },
+      heroCaption: "顶面一体式碳纤维双涵道飞行翼瞬间卷起聚焦气流垂直起飞，在林间山谷逆风稳姿、低空巡航跟拍，实时回传电影级 4K 防抖视野。",
+      metricLabels: ["悬停高度", "双翼升力", "追踪状态"],
+      acts: [
+        { jump: 0.4, label: "① 草地升空", badge: "垂直起飞 · 双涵道气流升腾", subtitle: "双涵道螺旋桨骤然提速吹动野花青草，Cubini 平稳垂直离地并收拢双轮足。" },
+        { jump: 3.2, label: "② 阵风稳姿", badge: "山谷阵风 · 差动推力抗扰", subtitle: "面对林间阵风斜袭，车身迅速逆风压倾并差动补偿推力，毫秒级拉回悬停原位。" },
+        { jump: 6.3, label: "③ 跨谷跟拍", badge: "低空巡航 · 4K 智能跟拍", subtitle: "沿平滑低空航线飞越林间草甸锁定目标路径，右下角同步回传防抖 4K 机载视野。" },
+        { jump: 9.6, label: "④ 暮色悬停", badge: "拉升定格 · 晚霞山谷悬停", subtitle: "轻盈爬升至暮色山湖上空回正悬停，点阵蓝眼微亮眨眼致意。" },
       ],
     },
   ];
 
-  /* -------------------- 确定性环境粒子池（浮尘 / 草屑 / 蒲公英 / 电磁微粒） -------------------- */
-  const PARTICLES = Array.from({ length: 46 }, (_, i) => {
-    const hash = n => {
+  /* -------------------- 确定性粒子池与草叶前景 -------------------- */
+  const PARTICLES = Array.from({ length: 44 }, (_, i) => {
+    const h = n => {
       const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
       return s - Math.floor(s);
     };
     return {
-      x: hash(i * 3 + 1),
-      y: hash(i * 3 + 2),
-      size: 1.4 + hash(i * 3 + 3) * 3.4,
-      speed: 0.12 + hash(i * 7 + 4) * 0.34,
-      phase: hash(i * 11 + 5) * Math.PI * 2,
-      drift: (hash(i * 13 + 6) - 0.5) * 0.25,
+      seed: h(i * 5 + 1),
+      x: h(i * 5 + 2),
+      y: h(i * 5 + 3),
+      size: 1.5 + h(i * 5 + 4) * 3.8,
+      phase: h(i * 5 + 5) * Math.PI * 2,
+    };
+  });
+
+  // 越野小径最前景草叶（让 Cubini 真实穿过草丛产生前景自然遮挡）
+  const GRASS_BLADES = Array.from({ length: 34 }, (_, i) => {
+    const h = n => {
+      const s = Math.sin(n * 91.7 + 17.3) * 43758.5453;
+      return s - Math.floor(s);
+    };
+    return {
+      x: (i / 33) * 1.04 - 0.02 + (h(i * 3 + 1) - 0.5) * 0.03,
+      height: 36 + h(i * 3 + 2) * 68,
+      lean: (h(i * 3 + 3) - 0.5) * 34,
+      width: 3.5 + h(i * 7 + 4) * 5.2,
+      hue: 78 + h(i * 9 + 5) * 32,
+      light: 16 + h(i * 11 + 6) * 14,
+      phase: h(i * 13 + 7) * Math.PI * 2,
     };
   });
 
@@ -204,384 +141,1010 @@
     ctx.closePath();
   }
 
-  /* -------------------- 电影级实景融合合成引擎 -------------------- */
-  class CinematicReelEngine {
+  /* -------------------- 骨骼驱动实景融合动画引擎 -------------------- */
+  class CubiniRigEngine {
     constructor() {
-      this.images = new Map();
-      this.ready = true;
+      this.assets = {};
       this.onAssetLoaded = null;
-      this._preloadAll();
-    }
-
-    _preloadAll() {
-      for (const reel of REELS) {
-        for (const shot of reel.shots) {
-          if (this.images.has(shot.src)) continue;
-          const img = new Image();
-          img.decoding = "async";
-          img.onload = () => {
-            if (typeof this.onAssetLoaded === "function") this.onAssetLoaded();
-          };
-          img.src = shot.src;
-          this.images.set(shot.src, img);
-        }
+      for (const [key, src] of Object.entries(ASSET_MAP)) {
+        const img = new Image();
+        img.decoding = "async";
+        img.onload = () => {
+          if (typeof this.onAssetLoaded === "function") this.onAssetLoaded();
+        };
+        img.src = src;
+        this.assets[key] = img;
       }
     }
 
-    _getImage(src) {
-      const img = this.images.get(src);
-      return img && img.complete && img.naturalWidth > 0 ? img : null;
+    _img(key) {
+      const im = this.assets[key];
+      return im && im.complete && im.naturalWidth > 0 ? im : null;
     }
 
-    // 按电影机参数绘制单张高精实景底片（支持平滑缩放、平移、微倾与用户视差微调）
-    _drawPlate(ctx, w, h, img, shot, u, t, alpha, orbit, isHero) {
-      if (!img || alpha <= 0.005) return;
-      const c = shot.cam;
-      const su = smooth(u);
-      const userZoom = orbit ? clamp(orbit.zoom ?? 1, 0.9, 1.38) : 1.0;
-      const scale = lerp(c.s0, c.s1, su) * userZoom * (isHero ? 1.03 : 1.0);
-
-      // 物理拟真追拍微震（越野路面微颠簸 / 航拍柔和空气呼吸）
-      const shk = (c.shake || 0) * (isHero ? 0.55 : 1.0);
-      const vibX = shk * (Math.sin(t * 21) * 1.4 + Math.cos(t * 37) * 0.8);
-      const vibY = shk * (Math.cos(t * 25) * 1.9 + Math.sin(t * 43) * 1.0);
-
-      // 镜头平移 + 首屏偏右微构图 + 用户拖拽视差
-      const basePanX = lerp(c.x0, c.x1, su) + (isHero ? 0.045 : 0);
-      const basePanY = lerp(c.y0, c.y1, su);
-      const dragX = orbit ? clamp(-(orbit.yaw || 0) * 0.08, -0.09, 0.09) : 0;
-      const dragY = orbit ? clamp(-(orbit.pitch || 0) * 0.08, -0.07, 0.07) : 0;
-
-      const drawW = w * scale;
-      const drawH = h * scale;
-      const maxShiftX = Math.max(0, (drawW - w) * 0.5);
-      const maxShiftY = Math.max(0, (drawH - h) * 0.5);
-      const tx = clamp((basePanX + dragX) * w, -maxShiftX, maxShiftX) + vibX;
-      const ty = clamp((basePanY + dragY) * h, -maxShiftY, maxShiftY) + vibY;
-      const rot = (c.rot || 0) * (su - 0.5);
+    /* ---------- 精密绘制正面透视贴合的发光像素点阵双眸 ---------- */
+    _drawPixelEyes(ctx, S, eyeCfg, t) {
+      if (!eyeCfg || eyeCfg.power <= 0.02) return;
+      const blinkAuto = Math.pow(Math.max(0, Math.sin(t * 0.9 + (eyeCfg.phase || 0))), 42);
+      const blink = clamp(Math.max(blinkAuto, eyeCfg.blink || 0), 0, 0.92);
+      const expr = eyeCfg.expr || "normal"; // normal | focus | dizzy | happy | track
+      const power = clamp(eyeCfg.power ?? 1, 0, 1);
 
       ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.translate(w * 0.5 + tx, h * 0.5 + ty);
-      if (Math.abs(rot) > 1e-4) ctx.rotate(rot);
-      ctx.drawImage(img, -drawW * 0.5, -drawH * 0.5, drawW, drawH);
+      // 严丝合缝对齐 part-core-front.webp 正面黑晶玻璃屏的 3D 微透视平面
+      ctx.translate(S * 0.235, S * 0.095);
+      ctx.transform(0.84, -0.22, 0.0, 0.94, 0, 0);
+      ctx.globalAlpha = power;
+
+      const color = expr === "dizzy" ? "#ff9e5d" : expr === "track" ? "#5ef2d6" : "#6ce0ff";
+      const glow = expr === "dizzy" ? "rgba(255,158,93,0.48)" : "rgba(108,224,255,0.52)";
+
+      if (expr === "dizzy") {
+        // 摔倒时的 > < 惊讶微表情
+        ctx.strokeStyle = color;
+        ctx.shadowColor = glow;
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = Math.max(2.6, S * 0.022);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        const ex = S * 0.095, eh = S * 0.068, ew = S * 0.055;
+        ctx.beginPath();
+        ctx.moveTo(-ex - ew * 0.5, -eh * 0.65); ctx.lineTo(-ex + ew * 0.5, 0); ctx.lineTo(-ex - ew * 0.5, eh * 0.65);
+        ctx.moveTo(ex + ew * 0.5, -eh * 0.65); ctx.lineTo(ex - ew * 0.5, 0); ctx.lineTo(ex + ew * 0.5, eh * 0.65);
+        ctx.stroke();
+      } else {
+        const lookX = (eyeCfg.lookX || 0) * S * 0.04;
+        const lookY = (eyeCfg.lookY || 0) * S * 0.03;
+        const eyeW = S * 0.082;
+        const eyeH = S * (expr === "focus" ? 0.11 : 0.14) * (1 - blink * 0.88);
+        const gap = S * 0.092;
+
+        // 柔和像素光晕底
+        ctx.fillStyle = glow;
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          ctx.ellipse(side * gap + lookX, lookY, eyeW * 0.72, Math.max(3, eyeH * 0.7), 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 精细像素点阵 LED 双眸（还原原图点阵质感）
+        ctx.fillStyle = color;
+        const cols = 6, rows = Math.max(2, Math.round(9 * (1 - blink * 0.82)));
+        const stepX = eyeW / cols;
+        const stepY = Math.max(2.2, eyeH / rows);
+        const dotR = Math.max(1.0, Math.min(stepX, stepY) * 0.34);
+
+        for (const side of [-1, 1]) {
+          const cx = side * gap + lookX;
+          const cy = lookY;
+          for (let r = 0; r < rows; r++) {
+            const ny = ((r + 0.5) / rows) * 2 - 1;
+            for (let c = 0; c < cols; c++) {
+              const nx = ((c + 0.5) / cols) * 2 - 1;
+              // 圆角超椭圆裁切点阵
+              if (Math.pow(Math.abs(nx), 2.8) + Math.pow(Math.abs(ny), 2.8) > 1.02) continue;
+              // focus 用力微眯眼斜切顶角
+              if (expr === "focus" && ny < -0.25 && side * nx < 0.25 && ny < -0.25 - side * nx * 0.6) continue;
+              const px = cx + nx * (eyeW * 0.48);
+              const py = cy + ny * (eyeH * 0.48);
+              ctx.beginPath();
+              ctx.arc(px, py, dotR, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+      }
       ctx.restore();
     }
 
-    // 针对每个分镜精准融合的环境动态粒子 + 克制高级的 AR 科技视觉层
-    _drawShotFX(ctx, w, h, reelId, shotIdx, u, t, alpha, isHero) {
-      if (alpha <= 0.04) return;
-      ctx.save();
-      ctx.globalAlpha = alpha;
+    /* ---------- 精密绘制单侧弹簧连杆 + 真实 360° 旋转越野车轮 ---------- */
+    _drawWheelLegUnit(ctx, hipX, hipY, S, cfg, isFar) {
+      const legImg = this._img("leg");
+      const wheelImg = this._img("wheel");
+      if (!legImg || !wheelImg) return;
 
-      /* ----- 1. 自然环境光斑 / 丁达尔微尘 / 草屑 / 扬尘 ----- */
-      if (reelId === "offroad") {
-        // 林间金色阳光尘粒与草屑飘飞
-        for (let i = 0; i < 28; i++) {
-          const p = PARTICLES[i];
-          const px = ((p.x - t * p.speed * 0.42 + 2) % 1) * w;
-          const py = ((p.y + Math.sin(t * 2.2 + p.phase) * 0.04 + t * 0.05) % 1) * h;
-          const isDust = i < 14;
-          ctx.fillStyle = isDust
-            ? `rgba(255, 224, 168, ${(0.22 + 0.25 * Math.sin(t * 3 + p.phase)).toFixed(2)})`
-            : `rgba(176, 152, 114, 0.38)`;
+      const comp = clamp(cfg.comp ?? 0.22, 0, 1); // 0 伸展 .. 1 深压缩
+      const swing = cfg.swing ?? 0;               // 髋部摆角（弧度）
+      const spin = cfg.spin ?? 0;                 // 车轮转角（弧度，正值顺时针向右滚！）
+      const detachX = (cfg.detachX || 0) * S;
+      const detachY = (cfg.detachY || 0) * S;
+      const scaleK = isFar ? 0.90 : 1.0;
+
+      // 连杆视觉尺寸
+      const legW = S * 0.62 * scaleK;
+      const legH = legW * (legImg.naturalHeight / legImg.naturalWidth);
+      // 髋座在 legImg 中的归一化锚点 (0.24, 0.22)，轮轴头在 (0.84, 0.84)
+      const pivX = legW * 0.24;
+      const pivY = legH * 0.22;
+      const rawDx = legW * (0.84 - 0.24);
+      const rawDy = legH * (0.84 - 0.22);
+
+      // 弹簧压缩时腿沿轴向真实缩短；基准顺时针偏置 +0.62 rad 抵消原图 46° 前倾，让轮胎稳落侧面正下方绝不挡脸！
+      const lenScale = lerp(1.04, 0.78, comp);
+      const effAngle = 0.62 + swing + comp * 0.14;
+
+      // 轮轴在父坐标系中的精确位置
+      const lx = rawDx * lenScale;
+      const ly = rawDy * lenScale;
+      const ca = Math.cos(effAngle), sa = Math.sin(effAngle);
+      const axleX = hipX + detachX + (lx * ca - ly * sa);
+      const axleY = hipY + detachY + (lx * sa + ly * ca);
+
+      const wheelD = S * 0.68 * scaleK;
+
+      ctx.save();
+      if (isFar) ctx.filter = "brightness(0.76)";
+
+      // 远侧轮先画轮胎再画连杆；近侧轮先画连杆再画轮胎（真实遮挡关系）
+      const drawWheel = () => {
+        ctx.save();
+        ctx.translate(axleX, axleY);
+        ctx.rotate(spin);
+        ctx.drawImage(wheelImg, -wheelD * 0.5, -wheelD * 0.5, wheelD, wheelD);
+        ctx.restore();
+      };
+
+      const drawLeg = () => {
+        ctx.save();
+        ctx.translate(hipX + detachX, hipY + detachY);
+        ctx.rotate(effAngle);
+        ctx.scale(lenScale, lenScale);
+        ctx.drawImage(legImg, -pivX, -pivY, legW, legH);
+        ctx.restore();
+      };
+
+      if (isFar) {
+        drawWheel();
+        drawLeg();
+      } else {
+        drawLeg();
+        drawWheel();
+      }
+      ctx.restore();
+
+      return { axleX, axleY, wheelR: wheelD * 0.5 };
+    }
+
+    /* ---------- 精密绘制顶面碳纤维双涵道飞行翼 + 真实高速旋转双桨 ---------- */
+    _drawDuctedWing(ctx, topX, topY, S, cfg, t) {
+      const wingImg = this._img("wing");
+      if (!wingImg) return;
+      const liftOff = (cfg.offsetY || 0) * S;
+      const power = clamp(cfg.power ?? 0, 0, 1);
+      const tilt = cfg.tilt || 0;
+      const wingW = S * 1.48;
+      const wingH = wingW * (wingImg.naturalHeight / wingImg.naturalWidth);
+
+      ctx.save();
+      ctx.translate(topX, topY + liftOff);
+      ctx.rotate(tilt);
+
+      // 碳纤维双涵道翼实体（磁吸底座中心位于 (0.50, 0.72)）
+      ctx.drawImage(wingImg, -wingW * 0.50, -wingH * 0.72, wingW, wingH);
+
+      // 左右涵道内高速旋转的动态桨影 + 下洗空气气流波纹
+      const ducts = [
+        { x: -wingW * 0.325, y: -wingH * 0.24, rx: wingW * 0.145, ry: wingH * 0.17, rot: 0.08 },
+        { x:  wingW * 0.345, y: -wingH * 0.12, rx: wingW * 0.145, ry: wingH * 0.17, rot: -0.05 },
+      ];
+
+      if (power > 0.04) {
+        for (let di = 0; di < ducts.length; di++) {
+          const d = ducts[di];
+          const dir = di === 0 ? 1 : -1;
+          // 高速旋转半透明动态模糊桨叶光盘
+          ctx.save();
+          ctx.translate(d.x, d.y);
+          ctx.rotate(d.rot);
+          const blurG = ctx.createRadialGradient(0, 0, 2, 0, 0, d.rx);
+          blurG.addColorStop(0, `rgba(170, 235, 255, ${(0.28 * power).toFixed(2)})`);
+          blurG.addColorStop(0.65, `rgba(110, 210, 245, ${(0.24 * power).toFixed(2)})`);
+          blurG.addColorStop(1, "rgba(110, 210, 245, 0)");
+          ctx.fillStyle = blurG;
           ctx.beginPath();
-          ctx.ellipse(px, py, p.size * (isDust ? 1.0 : 1.5), p.size * 0.65, t * 2 + p.phase, 0, Math.PI * 2);
+          ctx.ellipse(0, 0, d.rx, d.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 动态旋转闪动高光桨条（清晰肉眼可见在飞速旋转！）
+          const ang = t * (14 + power * 36) * dir;
+          ctx.strokeStyle = `rgba(220, 246, 255, ${(0.62 * power).toFixed(2)})`;
+          ctx.lineWidth = 2.0;
+          for (let b = 0; b < 3; b++) {
+            const a = ang + (b * Math.PI * 2) / 3;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * d.rx * 0.18, Math.sin(a) * d.ry * 0.18);
+            ctx.lineTo(Math.cos(a) * d.rx * 0.92, Math.sin(a) * d.ry * 0.92);
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // 柔和向下流动的气流涡流环
+          for (let k = 0; k < 3; k++) {
+            const p = (t * (1.6 + power * 1.4) + k / 3 + di * 0.18) % 1.0;
+            const wy = d.y + 16 + p * S * 1.05;
+            const wrx = d.rx * lerp(0.85, 1.45, p);
+            const wry = d.ry * lerp(0.75, 1.15, p);
+            const wa = Math.sin(p * Math.PI) * 0.42 * power;
+            ctx.strokeStyle = `rgba(190, 242, 255, ${wa.toFixed(2)})`;
+            ctx.lineWidth = 1.7;
+            ctx.beginPath();
+            ctx.ellipse(d.x, wy, wrx, wry, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    /* ---------- 绘制一整台（或部分组装）具备真实关节运动学的 Cubini ---------- */
+    _drawCubini(ctx, cfg, t) {
+      const S = cfg.size || 195;
+      const coreKey = cfg.hasFrontScreen ? "coreFront" : "corePlain";
+      const coreImg = this._img(coreKey);
+      if (!coreImg) return;
+      const coreW = S;
+      const coreH = coreW * (coreImg.naturalHeight / coreImg.naturalWidth);
+
+      // 1. 地面 / 桌面真实接触软阴影（与机身离地高度物理联动！）
+      if (cfg.groundY !== undefined) {
+        const dist = Math.max(0, cfg.groundY - cfg.y);
+        const hNorm = clamp((dist - S * 0.6) / (S * 2.2), 0, 1);
+        const shW = S * lerp(0.92, 1.48, hNorm);
+        const shH = S * lerp(0.19, 0.28, hNorm);
+        const shA = lerp(0.56, 0.14, hNorm);
+        ctx.save();
+        const sg = ctx.createRadialGradient(cfg.x, cfg.groundY, 4, cfg.x, cfg.groundY, shW);
+        sg.addColorStop(0, `rgba(6, 10, 14, ${shA.toFixed(2)})`);
+        sg.addColorStop(0.65, `rgba(6, 10, 14, ${(shA * 0.45).toFixed(2)})`);
+        sg.addColorStop(1, "rgba(6, 10, 14, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.ellipse(cfg.x, cfg.groundY, shW, shH, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.translate(cfg.x, cfg.y);
+      ctx.rotate(cfg.rot || 0);
+
+      // 2. 远侧弹簧轮足（位于机身背后，带轻微景深压暗）
+      if (cfg.farLeg) {
+        this._drawWheelLegUnit(ctx, S * 0.14, -S * 0.04, S, cfg.farLeg, true);
+      }
+
+      // 3. 切角多面体魔方机身核心
+      ctx.drawImage(coreImg, -coreW * 0.5, -coreH * 0.5, coreW, coreH);
+
+      // 4. 独立拆下的黑晶表情屏（组装动画飞入贴合阶段）
+      if (cfg.detachedScreen) {
+        const scImg = this._img("screen");
+        if (scImg) {
+          const scW = S * 0.58;
+          const scH = scW * (scImg.naturalHeight / scImg.naturalWidth);
+          const dx = S * 0.21 + (cfg.detachedScreen.offsetX || 0) * S;
+          const dy = S * 0.09 + (cfg.detachedScreen.offsetY || 0) * S;
+          ctx.drawImage(scImg, dx - scW * 0.5, dy - scH * 0.5, scW, scH);
+        }
+      }
+
+      // 5. 正面动态发光像素点阵双眸（会眨眼、看方向、随摔倒/唤醒变表情！）
+      if (cfg.hasFrontScreen && cfg.eyes) {
+        this._drawPixelEyes(ctx, S, cfg.eyes, t);
+      }
+
+      // 6. 顶面扩展配件（云台相机 / 扩展雷达 / 双涵道飞行翼）
+      if (cfg.gimbal) {
+        const gImg = this._img("gimbal");
+        if (gImg) {
+          const gw = S * 0.46;
+          const gh = gw * (gImg.naturalHeight / gImg.naturalWidth);
+          ctx.save();
+          ctx.translate(0, -S * 0.29 + (cfg.gimbal.offsetY || 0) * S);
+          ctx.rotate(cfg.gimbal.nod || 0);
+          ctx.drawImage(gImg, -gw * 0.48, -gh * 0.88, gw, gh);
+          ctx.restore();
+        }
+      }
+      if (cfg.lidar) {
+        const lImg = this._img("lidar");
+        if (lImg) {
+          const lw = S * 0.52;
+          const lh = lw * (lImg.naturalHeight / lImg.naturalWidth);
+          ctx.drawImage(lImg, -lw * 0.5, -S * 0.29 + (cfg.lidar.offsetY || 0) * S - lh * 0.82, lw, lh);
+        }
+      }
+      if (cfg.wing) {
+        this._drawDuctedWing(ctx, 0, -S * 0.29, S, cfg.wing, t);
+      }
+
+      // 7. 近侧弹簧连杆 + 360° 旋转越野车轮（位于机身最前方）
+      if (cfg.nearLeg) {
+        this._drawWheelLegUnit(ctx, -S * 0.25, S * 0.055, S, cfg.nearLeg, false);
+      }
+
+      // 8. 磁吸锁紧 / 脉冲反撑科技光环特效
+      if (cfg.pulse && cfg.pulse.alpha > 0.02) {
+        const p = cfg.pulse;
+        ctx.save();
+        ctx.translate((p.x || 0) * S, (p.y || 0) * S);
+        ctx.strokeStyle = p.color || "#64d2ff";
+        ctx.globalAlpha = clamp(p.alpha, 0, 1);
+        ctx.lineWidth = p.width || 2.6;
+        if (p.dashed) ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.rx * S, p.ry * S, p.rot || 0, p.a0 ?? 0, p.a1 ?? Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    /* ---------- 真实感前景草叶层（随微风摇摆并响应机器人经过的物理压弯！） ---------- */
+    _drawForegroundGrass(ctx, w, h, robotX, robotY, windBoost, t) {
+      ctx.save();
+      for (const b of GRASS_BLADES) {
+        const bx = b.x * w;
+        const by = h + 8;
+        // 机器人靠近或涵道下洗气流吹过时，草叶产生真实物理倒伏！
+        const dx = bx - robotX;
+        const proximity = Math.exp(-(dx * dx) / (150 * 150)) * clamp(1 - Math.max(0, h * 0.72 - robotY) / 260, 0, 1);
+        const push = proximity * Math.sign(dx || 1) * (42 + windBoost * 55);
+        const sway = Math.sin(t * (2.6 + windBoost * 5.0) + b.phase) * (8 + windBoost * 18);
+        const tipX = bx + b.lean + sway + push;
+        const tipY = by - b.height * (1 - proximity * 0.26);
+
+        ctx.strokeStyle = `hsla(${b.hue}, 38%, ${b.light}%, 0.78)`;
+        ctx.lineWidth = b.width;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(bx, by);
+        ctx.quadraticCurveTo(bx + (tipX - bx) * 0.45, by - b.height * 0.55, tipX, tipY);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    /* ==================== 短片 01：草地灌木林 · 轮式越野行进 ==================== */
+    _renderOffroad(ctx, w, h, t, options) {
+      const bg = this._img("bgForest");
+      const rockImg = this._img("rock");
+      const isHero = Boolean(options.isHero);
+      const orbit = options.orbit;
+
+      // 地面高度函数（贴合 bg-forest.webp 底部真实泥土碎石树根小径 y ≈ 0.79*h）
+      const groundAt = x => {
+        const bump = Math.sin(x * 0.015) * 7 + Math.cos(x * 0.031) * 4;
+        const rootRamp = -22 * Math.exp(-Math.pow((x - w * 0.46) / 70, 2));
+        return h * 0.805 + bump + rootRamp;
+      };
+
+      // 1. 绘制森林草地灌木林背景（仅随机器人极柔和缓慢横移，绝不生硬乱抖）
+      const bgPan = clamp(lerp(18, -28, t / DURATION) + (orbit ? -orbit.yaw * 36 : 0), -44, 44);
+      const bgScale = 1.07 * (orbit ? clamp(orbit.zoom ?? 1, 0.96, 1.28) : 1.0);
+      if (bg) {
+        const bw = w * bgScale, bh = h * bgScale;
+        ctx.drawImage(bg, (w - bw) * 0.5 + bgPan, (h - bh) * 0.5, bw, bh);
+      }
+
+      // 2. 放置第 3 幕绊脚凸石（融入泥土路面并带真实接触阴影）
+      const rockX = w * 0.58 + bgPan;
+      const rockGround = groundAt(rockX);
+      if (rockImg) {
+        const rw = 112, rh = rw * (rockImg.naturalHeight / rockImg.naturalWidth);
+        ctx.save();
+        const rsg = ctx.createRadialGradient(rockX, rockGround + 4, 6, rockX, rockGround + 4, rw * 0.58);
+        rsg.addColorStop(0, "rgba(8,10,8,0.62)");
+        rsg.addColorStop(1, "rgba(8,10,8,0)");
+        ctx.fillStyle = rsg;
+        ctx.beginPath();
+        ctx.ellipse(rockX, rockGround + 4, rw * 0.56, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.drawImage(rockImg, rockX - rw * 0.5, rockGround - rh * 0.74, rw, rh);
+        ctx.restore();
+      }
+
+      // 3. 计算 Cubini 真实越野物理状态（12 秒完整连续动作）
+      const S = isHero ? 196 : 176;
+      const wheelOffsetBase = S * 0.74;
+      let rx, ry, rot, compN, compF, swingN, swingF, spin, expr, torque, actIdx;
+      let pulse = null;
+      let dirtKick = 0;
+
+      if (t < 3.2) {
+        // 第 1 幕：林间泥土草径高速疾行，轮子真转，弹簧随颠簸高频吸振
+        const u = t / 3.2;
+        rx = lerp(w * 0.14, w * 0.42, smooth(u));
+        const gY = groundAt(rx);
+        compN = clamp(0.28 + Math.sin(t * 17) * 0.16, 0.05, 0.85);
+        compF = clamp(0.28 + Math.cos(t * 17) * 0.16, 0.05, 0.85);
+        ry = gY - wheelOffsetBase + (compN + compF) * 14;
+        rot = 0.10 + Math.sin(t * 11) * 0.03;
+        swingN = 0.02; swingF = 0.02;
+        spin = rx * 0.042;
+        expr = "focus";
+        torque = 0.95 + Math.abs(Math.sin(t * 10)) * 0.35;
+        dirtKick = 1.0;
+        actIdx = 0;
+      } else if (t < 6.0) {
+        // 第 2 幕：青苔树根坡坎真实抛物线腾空跃障 → 落地高阻尼深压缓冲！
+        const u = (t - 3.2) / 2.8;
+        rx = lerp(w * 0.42, rockX - 58, u);
+        const gY = groundAt(rx);
+        if (u < 0.18) {
+          const k = u / 0.18;
+          compN = compF = lerp(0.3, 0.82, Math.sin(k * Math.PI));
+          ry = gY - wheelOffsetBase + compN * 20;
+          rot = lerp(0.10, -0.18, k);
+          swingN = swingF = lerp(0.02, 0.28, k);
+          torque = 1.85;
+          dirtKick = 1.2;
+        } else if (u < 0.72) {
+          const k = (u - 0.18) / 0.54;
+          const arc = Math.sin(k * Math.PI) * 148;
+          ry = gY - wheelOffsetBase - arc;
+          rot = lerp(-0.22, 0.14, smooth(k));
+          compN = compF = lerp(0.08, 0.52, Math.sin(k * Math.PI));
+          swingN = swingF = lerp(0.22, 0.42, Math.sin(k * Math.PI)); // 空中微向后收腿
+          torque = 0.28;
+          dirtKick = 0.2;
+        } else {
+          const k = (u - 0.72) / 0.28;
+          const damp = Math.exp(-k * 5.2) * Math.sin(k * 10);
+          compN = compF = clamp(0.32 + Math.max(0, damp) * 0.68, 0.1, 0.98);
+          ry = gY - wheelOffsetBase + compN * 22;
+          rot = 0.11 - damp * 0.14;
+          swingN = swingF = 0.02;
+          torque = 1.45;
+          dirtKick = 1.3 * (1 - k);
+        }
+        spin = rx * 0.044;
+        expr = u > 0.18 && u < 0.72 ? "normal" : "focus";
+        actIdx = 1;
+      } else if (t < 9.2) {
+        // 第 3 幕：撞上林间凸石 → 越过石块向前翻滚 85° 摔倒在石块前方 → 轮腿撑地脉冲反撑爬起！
+        const u = (t - 6.0) / 3.2;
+        const fallX = rockX + 138; // 落在石块右前方空地，石块完整保留在身后清晰可见
+        const riseX = rockX + 215; // 弹起落点彻底远离石块不踩穿
+        if (u < 0.34) {
+          const k = u / 0.34;
+          rx = lerp(rockX - 58, fallX, smooth(k));
+          const gY = groundAt(rx);
+          const hop = Math.sin(k * Math.PI) * 82;
+          ry = lerp(gY - wheelOffsetBase, gY - S * 0.44, smooth(k)) - hop;
+          rot = lerp(0.11, 1.44, smoother(k));
+          compN = compF = lerp(0.3, 0.65, k);
+          swingN = swingF = lerp(0.02, 0.45, k);
+          spin = (rockX - 58) * 0.044 + k * 2.8;
+          expr = "dizzy";
+          torque = 0.20;
+          dirtKick = k > 0.7 ? 1.4 : 0.4;
+        } else if (u < 0.50) {
+          const k = (u - 0.34) / 0.16;
+          rx = fallX;
+          const gY = groundAt(rx);
+          ry = gY - S * 0.44;
+          rot = 1.44 - Math.sin(k * Math.PI) * 0.05;
+          compN = compF = lerp(0.65, 0.88, smooth(k));
+          swingN = swingF = lerp(0.45, -0.45, smooth(k)); // 轮腿真实向前下摆抵住泥土
+          spin = (rockX - 58) * 0.044 + 2.8;
+          expr = "dizzy";
+          torque = lerp(0.3, 1.6, k);
+        } else {
+          const k = (u - 0.50) / 0.50;
+          const popK = clamp(k / 0.65, 0, 1);
+          rx = lerp(fallX, riseX, smooth(k));
+          const gY = groundAt(rx);
+          const pop = Math.sin(popK * Math.PI) * 76;
+          ry = lerp(gY - S * 0.44, gY - wheelOffsetBase, smooth(popK)) - pop;
+          rot = lerp(1.44, 0.06, easeOutBack(clamp(k / 0.72, 0, 1)));
+          compN = compF = lerp(0.88, 0.26, smooth(k));
+          swingN = swingF = lerp(-0.45, 0.02, smooth(k));
+          spin = (rockX - 58) * 0.044 + 2.8 + k * 4.4;
+          expr = k < 0.45 ? "focus" : "normal";
+          torque = lerp(2.85, 0.80, k);
+          dirtKick = k < 0.4 ? 1.5 : 0.4;
+          if (k < 0.62) {
+            pulse = {
+              x: 0, y: 0.05, rx: 0.65 + k * 0.55, ry: 0.65 + k * 0.55,
+              a0: -Math.PI * 0.85, a1: -Math.PI * 0.12,
+              alpha: Math.sin((k / 0.62) * Math.PI) * 0.88,
+              color: "#ff9e5d", width: 3.0, dashed: true,
+            };
+          }
+        }
+        actIdx = 2;
+      } else {
+        // 第 4 幕：恢复平衡，加速冲刺驶出林间阳光小径
+        const u = (t - 9.2) / 2.8;
+        rx = lerp(rockX + 215, w * 0.94, smooth(u));
+        const gY = groundAt(rx);
+        compN = clamp(0.26 + Math.sin(t * 18) * 0.14, 0.06, 0.82);
+        compF = clamp(0.26 + Math.cos(t * 18) * 0.14, 0.06, 0.82);
+        ry = gY - wheelOffsetBase + compN * 14;
+        rot = 0.12 + Math.sin(t * 12) * 0.025;
+        swingN = swingF = 0.02;
+        spin = (rockX - 58) * 0.044 + 7.2 + u * 12;
+        expr = "normal";
+        torque = 1.05;
+        dirtKick = 1.1;
+        actIdx = 3;
+      }
+
+      // 首屏自动右移构图，彻底避让左侧大标题
+      const heroShiftX = isHero ? clamp(w * 0.66 - rx, -60, 260) : 0;
+      const drawX = rx + heroShiftX;
+      const gYDraw = groundAt(rx);
+
+      // 4. 车轮后方甩起的真实泥土碎屑与林间阳光微尘
+      if (dirtKick > 0.1) {
+        ctx.save();
+        for (let i = 0; i < 16; i++) {
+          const p = PARTICLES[i];
+          const age = (t * 2.2 + p.seed) % 1.0;
+          const dx = drawX - S * 0.25 - age * (95 + p.seed * 65);
+          const dy = gYDraw - 6 - Math.sin(age * Math.PI) * (36 + p.seed * 38);
+          ctx.fillStyle = i % 3 === 0
+            ? `rgba(116, 152, 74, ${(0.55 * (1 - age) * dirtKick).toFixed(2)})`
+            : `rgba(132, 102, 72, ${(0.62 * (1 - age) * dirtKick).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.ellipse(dx, dy, p.size * 1.1, p.size * 0.7, age * 6, 0, Math.PI * 2);
           ctx.fill();
         }
-        // 林间温暖丁达尔斜射阳光（柔光叠加）
+        ctx.restore();
+      }
+
+      // 5. 第 1 幕泥土路面激光雷达地形扫描细波
+      if (!isHero && actIdx === 0) {
+        const sp = (t * 0.65) % 1.0;
+        const sx = drawX + S * 0.45 + sp * 220;
+        const sy = gYDraw - 4;
+        ctx.save();
+        ctx.strokeStyle = `rgba(100, 214, 255, ${(Math.sin(sp * Math.PI) * 0.58).toFixed(2)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, 32 + sp * 55, 8 + sp * 10, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 6. 绘制骨骼驱动的真运动 Cubini 机器人！
+      this._drawCubini(ctx, {
+        x: drawX,
+        y: ry,
+        rot,
+        size: S,
+        hasFrontScreen: true,
+        groundY: gYDraw + 6,
+        eyes: { power: 1, expr, lookX: 0.45, lookY: 0 },
+        nearLeg: { comp: compN, swing: swingN, spin },
+        farLeg: { comp: compF, swing: swingF, spin },
+        pulse,
+      }, t);
+
+      // 7. 最前景真实感风吹青草遮挡层（Cubini 从草叶后方真实穿过，草叶遇车轮自然倒伏！）
+      this._drawForegroundGrass(ctx, w, h, drawX, ry, 0.25, t);
+
+      const deg = Math.round((rot * 180) / Math.PI);
+      return {
+        actIdx,
+        metrics: [
+          `${deg >= 0 ? "+" : ""}${deg}°`,
+          `${Math.round(((compN + compF) * 0.5) * 100)}%`,
+          `${torque.toFixed(2)} N·m`,
+        ],
+      };
+    }
+
+    /* ==================== 短片 02：固定工作台 · 魔方磁吸变形组装（零背景晃动！） ==================== */
+    _renderAssembly(ctx, w, h, t, options) {
+      const bg = this._img("bgStudio");
+      const isHero = Boolean(options.isHero);
+      const orbit = options.orbit;
+
+      // 1. 100% 沉稳固定的真实研发工作室岩板工作台（三脚架固定机位，绝不晃动！）
+      const panX = orbit ? clamp(-orbit.yaw * 32, -45, 45) : 0;
+      const panY = orbit ? clamp(-orbit.pitch * 22, -28, 28) : 0;
+      const zoom = orbit ? clamp(orbit.zoom ?? 1, 0.96, 1.28) : 1.0;
+      if (bg) {
+        const bw = w * zoom, bh = h * zoom;
+        ctx.drawImage(bg, (w - bw) * 0.5 + panX, (h - bh) * 0.5 + panY, bw, bh);
+      }
+
+      const deskY = h * 0.78 + panY;
+      const cx = (isHero ? w * 0.65 : w * 0.52) + panX;
+      const S = isHero ? 192 : 176;
+      let actIdx, m0, m1, m2;
+
+      if (t < 2.8) {
+        // 第 1 幕：六面磁吸核心居中悬浮，屏/左右轮足/碳纤双涵道翼从四周真实平滑飞入爆炸对位！
+        const u = t / 2.8;
+        const enter = smooth(clamp(u / 0.55, 0, 1));
+        const exp = lerp(1.55, 0.85, enter);
+        const hoverY = deskY - S * 1.12 + Math.sin(t * 3.0) * 6;
+
+        // 精致磁力引导虚线（零件与核心之间实时相连）
+        ctx.save();
+        ctx.strokeStyle = "rgba(100, 214, 255, 0.52)";
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 6]);
+        ctx.lineDashOffset = -(t * 42) % 24;
+        ctx.beginPath();
+        ctx.moveTo(cx, hoverY - S * 0.28); ctx.lineTo(cx, hoverY - S * (0.28 + exp * 0.68));
+        ctx.moveTo(cx - S * 0.25, hoverY + S * 0.05); ctx.lineTo(cx - S * (0.25 + exp * 0.82), hoverY + S * 0.05);
+        ctx.moveTo(cx + S * 0.18, hoverY + S * 0.08); ctx.lineTo(cx + S * (0.18 + exp * 0.82), hoverY + S * 0.08);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+
+        this._drawCubini(ctx, {
+          x: cx,
+          y: hoverY,
+          size: S,
+          hasFrontScreen: false,
+          groundY: deskY,
+          detachedScreen: { offsetX: exp * 0.92, offsetY: 0.16 },
+          nearLeg: { comp: 0.2, swing: 0.02, spin: t * 1.2, detachX: -exp * 0.92, detachY: 0.06 },
+          farLeg: { comp: 0.2, swing: 0.02, spin: t * 1.2, detachX: exp * 0.95, detachY: -0.26 },
+          wing: { offsetY: -exp * 0.72, power: 0.0 },
+        }, t);
+
+        actIdx = 0; m0 = "1 核心 + 4 配件"; m1 = "磁力对位中"; m2 = "爆炸分解态";
+      } else if (t < 5.8) {
+        // 第 2 幕：屏幕与左右弹簧轮足真实高速飞向核心“咔嗒”磁吸锁紧 → 点阵蓝眼亮起 → 落地站立自平衡！
+        const u = (t - 2.8) / 3.0;
+        const wingOut = smooth(clamp(u / 0.26, 0, 1));
+        const scrSnap = 1 - smooth(clamp((u - 0.05) / 0.28, 0, 1));
+        const legSnap = 1 - smooth(clamp((u - 0.22) / 0.30, 0, 1));
+        const locked = u >= 0.52;
+        const standDrop = smooth(clamp((u - 0.56) / 0.26, 0, 1));
+        const landBounce = u > 0.78 ? Math.exp(-(u - 0.78) * 14) * Math.sin((u - 0.78) * 32) : 0;
+        const balanceWiggle = u > 0.84 ? Math.sin((u - 0.84) * 24) * 0.07 : 0;
+
+        const hoverY = deskY - S * 1.12;
+        const standY = deskY - S * 0.75;
+        const ry = lerp(hoverY, standY, standDrop) + Math.max(0, landBounce) * 16;
+        const snapPulse = u > 0.48 && u < 0.74 ? Math.sin(((u - 0.48) / 0.26) * Math.PI) : 0;
+        const eyeWake = smooth(clamp((u - 0.50) / 0.20, 0, 1));
+
+        this._drawCubini(ctx, {
+          x: cx + balanceWiggle * 35,
+          y: ry,
+          rot: balanceWiggle * 0.8,
+          size: S,
+          hasFrontScreen: scrSnap < 0.05,
+          groundY: deskY,
+          detachedScreen: scrSnap >= 0.05 ? { offsetX: scrSnap * 0.88, offsetY: 0.12 * scrSnap } : null,
+          eyes: { power: eyeWake, expr: "normal", blink: u > 0.66 && u < 0.74 ? 0.9 : 0 },
+          nearLeg: { comp: 0.22 + Math.max(0, landBounce) * 0.55, swing: 0.02, spin: balanceWiggle * 2.5, detachX: -legSnap * 0.88, detachY: legSnap * 0.06 },
+          farLeg: { comp: 0.22 + Math.max(0, landBounce) * 0.55, swing: 0.02, spin: balanceWiggle * 2.5, detachX: legSnap * 0.88, detachY: -legSnap * 0.22 },
+          wing: wingOut < 0.98 ? { offsetY: -0.72 - wingOut * 2.2, power: 0.0 } : null,
+          pulse: snapPulse > 0.02 ? {
+            x: -0.25, y: 0.05, rx: 0.18 + (1 - snapPulse) * 0.42, ry: 0.26 + (1 - snapPulse) * 0.5,
+            alpha: snapPulse * 0.92, color: "#64d2ff", width: 2.8,
+          } : null,
+        }, t);
+
+        actIdx = 1;
+        m0 = locked ? "4 / 4 已锁紧" : "配件吸合中…";
+        m1 = locked ? "24V · CAN 联通" : "握手检测";
+        m2 = "单机双轮足";
+      } else if (t < 9.2) {
+        // 第 3 幕：单机滚轮右移让位，第 2、3 颗带轮魔方核心从左侧真实滚动驶入桌面，面贴面无缝咬合 + 云台/雷达降落吸合 + 六轮齐转前行！
+        const u = (t - 5.8) / 3.4;
+        const spread = smooth(clamp(u / 0.25, 0, 1));
+        const dock2 = smooth(clamp((u - 0.12) / 0.30, 0, 1));
+        const dock3 = smooth(clamp((u - 0.28) / 0.30, 0, 1));
+        const topDrop = 1 - smooth(clamp((u - 0.55) / 0.20, 0, 1));
+        const drive = smooth(clamp((u - 0.74) / 0.26, 0, 1)) * 100;
+
+        const TSize = S * 0.86;
+        const spacing = TSize * 0.76; // 严丝合缝面贴面咬合！
+        const leadBaseX = cx + lerp(0, TSize * 0.78, spread) + drive;
+        const x1 = leadBaseX;
+        const x2 = lerp(-TSize * 1.1, x1 - spacing, dock2);
+        const x3 = lerp(-TSize * 2.2, x1 - spacing * 2, dock3);
+        const trainY = deskY - TSize * 0.74;
+
+        const spin1 = (x1 - cx) * 0.045;
+        const spin2 = x2 * 0.045;
+        const spin3 = x3 * 0.045;
+        const p2 = u > 0.38 && u < 0.56 ? Math.sin(((u - 0.38) / 0.18) * Math.PI) : 0;
+        const p3 = u > 0.54 && u < 0.72 ? Math.sin(((u - 0.54) / 0.18) * Math.PI) : 0;
+
+        this._drawCubini(ctx, {
+          x: x3, y: trainY - 6, size: TSize, hasFrontScreen: false, groundY: deskY - 6,
+          nearLeg: { comp: 0.24, swing: 0.02, spin: spin3 },
+          farLeg: { comp: 0.24, swing: 0.02, spin: spin3 },
+          lidar: u > 0.45 ? { offsetY: -topDrop * 1.8 } : null,
+        }, t);
+
+        this._drawCubini(ctx, {
+          x: x2, y: trainY - 3, size: TSize, hasFrontScreen: false, groundY: deskY - 3,
+          nearLeg: { comp: 0.24, swing: 0.02, spin: spin2 },
+          farLeg: { comp: 0.24, swing: 0.02, spin: spin2 },
+          pulse: p3 > 0.02 ? {
+            x: -0.38, y: 0.04, rx: 0.16 + (1 - p3) * 0.32, ry: 0.32 + (1 - p3) * 0.36,
+            alpha: p3 * 0.9, color: "#ff9e5d", width: 2.8,
+          } : null,
+        }, t);
+
+        this._drawCubini(ctx, {
+          x: x1, y: trainY, size: TSize, hasFrontScreen: true, groundY: deskY,
+          eyes: { power: 1, expr: "focus", lookX: 0.35 },
+          nearLeg: { comp: 0.24, swing: 0.02, spin: spin1 },
+          farLeg: { comp: 0.24, swing: 0.02, spin: spin1 },
+          gimbal: u > 0.45 ? { offsetY: -topDrop * 1.8, nod: Math.sin(t * 3) * 0.06 } : null,
+          pulse: p2 > 0.02 ? {
+            x: -0.38, y: 0.04, rx: 0.16 + (1 - p2) * 0.32, ry: 0.32 + (1 - p2) * 0.36,
+            alpha: p2 * 0.9, color: "#ff9e5d", width: 2.8,
+          } : null,
+        }, t);
+
+        actIdx = 2;
+        m0 = dock3 > 0.9 ? "3 核心 · 6 轮足" : "多核滚入级联中";
+        m1 = dock3 > 0.9 ? "三机总线同步" : "自动对位锁紧";
+        m2 = "六轮越野列车";
+      } else {
+        // 第 4 幕：后两核脱扣滑退，单核居中；碳纤维双涵道飞行翼从正上方垂直降落咔嗒锁顶，双桨提速将 Cubini 轻盈拉离桌面悬浮！
+        const u = (t - 9.2) / 2.8;
+        const backOut = smooth(clamp(u / 0.34, 0, 1));
+        const wingDrop = 1 - smooth(clamp((u - 0.16) / 0.34, 0, 1));
+        const spool = smooth(clamp((u - 0.52) / 0.44, 0, 1));
+        const pulseW = u > 0.46 && u < 0.72 ? Math.sin(((u - 0.46) / 0.26) * Math.PI) : 0;
+
+        if (backOut < 0.96) {
+          const TSize = S * 0.86;
+          const bx2 = lerp(cx + TSize * 0.1, -TSize * 1.4, backOut);
+          const bx3 = bx2 - TSize * 0.76;
+          for (const bx of [bx3, bx2]) {
+            this._drawCubini(ctx, {
+              x: bx, y: deskY - TSize * 0.74, size: TSize, hasFrontScreen: false, groundY: deskY,
+              nearLeg: { comp: 0.24, swing: 0.02, spin: bx * 0.045 },
+              farLeg: { comp: 0.24, swing: 0.02, spin: bx * 0.045 },
+            }, t);
+          }
+        }
+
+        const leadX = lerp(cx + S * 0.72, cx, smooth(clamp(u / 0.36, 0, 1)));
+        const hoverLift = spool * 66 + (spool > 0.3 ? Math.sin(t * 5) * 4 * spool : 0);
+        const leadY = deskY - S * 0.75 - hoverLift;
+
+        this._drawCubini(ctx, {
+          x: leadX,
+          y: leadY,
+          rot: Math.sin(t * 4) * 0.025 * spool,
+          size: S,
+          hasFrontScreen: true,
+          groundY: deskY,
+          eyes: { power: 1, expr: spool > 0.25 ? "track" : "normal" },
+          // 空中优雅向后下方收拢轮腿（正值向后折收，彻底露出黑晶屏和蓝眼！）
+          nearLeg: { comp: lerp(0.24, 0.72, spool), swing: lerp(0.02, 0.46, spool), spin: leadX * 0.04 },
+          farLeg: { comp: lerp(0.24, 0.72, spool), swing: lerp(0.02, 0.46, spool), spin: leadX * 0.04 },
+          wing: { offsetY: -wingDrop * 1.9, power: spool * 0.92 },
+          pulse: pulseW > 0.02 ? {
+            x: 0, y: -0.28, rx: 0.28 + (1 - pulseW) * 0.45, ry: 0.09 + (1 - pulseW) * 0.14,
+            alpha: pulseW * 0.95, color: "#5ef2d6", width: 2.8,
+          } : null,
+        }, t);
+
+        actIdx = 3;
+        m0 = wingDrop < 0.05 ? "双涵道翼已锁紧" : "飞翼垂直对位";
+        m1 = spool > 0.2 ? "飞控接管 · 预热" : "顶面快拆通电";
+        m2 = "空地切换态";
+      }
+
+      return { actIdx, metrics: [m0, m1, m2] };
+    }
+
+    /* ==================== 短片 03：林间山谷 · 空中悬浮拍摄 ==================== */
+    _renderHovercam(ctx, w, h, t, options) {
+      const bg = this._img("bgValley");
+      const isHero = Boolean(options.isHero);
+      const orbit = options.orbit;
+
+      // 1. 黄金时刻山谷森林背景（平缓呼吸级宽银幕微移）
+      const bgScale = 1.05 * (orbit ? clamp(orbit.zoom ?? 1, 0.96, 1.26) : 1.0);
+      const bgPanX = lerp(12, -16, t / DURATION) + (orbit ? -orbit.yaw * 34 : 0);
+      const bgPanY = orbit ? clamp(-orbit.pitch * 22, -26, 26) : 0;
+      if (bg) {
+        const bw = w * bgScale, bh = h * bgScale;
+        ctx.drawImage(bg, (w - bw) * 0.5 + bgPanX, (h - bh) * 0.5 + bgPanY, bw, bh);
+      }
+
+      const grassY = h * 0.855;
+      const baseS = isHero ? 174 : 162;
+      let rx, ry, rot, scaleF, power, legComp, wingTilt, actIdx, altM;
+      let windForce = 0;
+      let showBeam = false;
+      let targetPt = null;
+
+      if (t < 2.8) {
+        // 第 1 幕：停在下方野花草地 → 双桨加速吹动草叶 → 真实平稳垂直离地并收拢轮腿！
+        const u = t / 2.8;
+        const lift = smoother(clamp((u - 0.15) / 0.85, 0, 1));
+        rx = isHero ? w * 0.66 : w * 0.34;
+        ry = lerp(grassY - baseS * 0.65, h * 0.42, lift);
+        rot = Math.sin(u * Math.PI) * -0.04;
+        scaleF = 1.0;
+        power = lerp(0.15, 0.95, smooth(clamp(u / 0.35, 0, 1)));
+        legComp = lerp(0.22, 0.82, lift);
+        wingTilt = 0;
+        altM = lerp(0.0, 2.2, lift);
+        actIdx = 0;
+      } else if (t < 5.8) {
+        // 第 2 幕：高空悬停遭遇阵风斜袭 → 机身先略微偏右，随即逆风向左压倾稳稳顶回原位！
+        const u = (t - 2.8) / 3.0;
+        windForce = Math.sin(clamp(u / 0.9, 0, 1) * Math.PI);
+        const gustDrift = Math.sin(u * Math.PI * 1.4) * Math.exp(-u * 1.8) * 52;
+        rx = (isHero ? w * 0.66 : w * 0.38) + gustDrift;
+        ry = h * 0.40 + Math.sin(t * 4.2) * 8;
+        rot = -windForce * 0.22 + Math.sin(t * 11) * 0.02 * windForce; // 逆风压倾抗扰！
+        scaleF = 1.02;
+        power = 0.90 + windForce * 0.1;
+        legComp = 0.84;
+        wingTilt = windForce * 0.08;
+        altM = 2.4 + Math.sin(t * 3.5) * 0.06;
+        actIdx = 1;
+      } else if (t < 9.2) {
+        // 第 3 幕：跨谷低空真实飞行跟拍！沿丝滑曲线从山谷左侧加速掠过草甸指向林间小径！
+        const u = (t - 5.8) / 3.4;
+        const su = smoother(u);
+        rx = lerp(isHero ? w * 0.56 : w * 0.26, isHero ? w * 0.74 : w * 0.68, su);
+        ry = lerp(h * 0.41, h * 0.31, su) - Math.sin(u * Math.PI) * 34;
+        rot = 0.15 * Math.sin(u * Math.PI); // 向前倾角推进飞行！
+        scaleF = lerp(1.02, 0.86, Math.sin(u * Math.PI * 0.65)); // 真实远近透视缩放
+        power = 0.96;
+        legComp = 0.88;
+        wingTilt = 0.05;
+        altM = lerp(2.5, 3.6, Math.sin(u * Math.PI * 0.8));
+        showBeam = true;
+        // 锁定下方真实草径移动目标点（沿右下草径向山谷延伸）
+        targetPt = [lerp(w * 0.74, w * 0.81, su), lerp(h * 0.86, h * 0.74, su)];
+        actIdx = 2;
+      } else {
+        // 第 4 幕：回正机身爬升至日落山湖晚霞黄金位轻盈悬停眨眼！
+        const u = (t - 9.2) / 2.8;
+        const su = smoother(u);
+        rx = lerp(isHero ? w * 0.74 : w * 0.68, isHero ? w * 0.68 : w * 0.62, su);
+        ry = lerp(h * 0.31, h * 0.38, su) + Math.sin(t * 3.2) * 7;
+        rot = Math.sin(t * 2.4) * 0.025;
+        scaleF = lerp(0.88, 0.96, su);
+        power = 0.88;
+        legComp = 0.84;
+        wingTilt = 0;
+        altM = lerp(3.4, 5.2, su);
+        actIdx = 3;
+      }
+
+      const S = baseS * scaleF;
+
+      // 2. 第 2 幕可视阵风流线
+      if (windForce > 0.05) {
+        ctx.save();
+        for (let i = 0; i < 6; i++) {
+          const p = (t * 1.45 + i * 0.17) % 1.0;
+          const wx = lerp(-90, w + 90, p);
+          const wy = h * (0.22 + i * 0.085) + Math.sin(p * 7 + i) * 12;
+          const g = ctx.createLinearGradient(wx - 110, wy, wx + 110, wy);
+          g.addColorStop(0, "rgba(210,242,255,0)");
+          g.addColorStop(0.5, `rgba(210,242,255,${(0.34 * windForce).toFixed(2)})`);
+          g.addColorStop(1, "rgba(210,242,255,0)");
+          ctx.strokeStyle = g;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(wx - 110, wy + 8);
+          ctx.quadraticCurveTo(wx, wy - 8, wx + 110, wy + 4);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 3. 第 3 幕柔和半透明光学取景视锥 + 草径锁定对焦框
+      if (!isHero && showBeam && targetPt) {
+        const ox = rx + S * 0.22;
+        const oy = ry + S * 0.06;
+        const [tx, ty] = targetPt;
         ctx.save();
         ctx.globalCompositeOperation = "screen";
-        const sunX = lerp(w * 0.28, w * 0.42, smooth(u));
-        const ray = ctx.createLinearGradient(sunX, 0, sunX + w * 0.25, h * 0.85);
-        ray.addColorStop(0, "rgba(255, 222, 158, 0.16)");
-        ray.addColorStop(0.55, "rgba(255, 210, 140, 0.05)");
-        ray.addColorStop(1, "rgba(255, 210, 140, 0)");
-        ctx.fillStyle = ray;
+        const cg = ctx.createLinearGradient(ox, oy, tx, ty);
+        cg.addColorStop(0, "rgba(100, 224, 255, 0.30)");
+        cg.addColorStop(1, "rgba(100, 224, 255, 0.03)");
+        ctx.fillStyle = cg;
         ctx.beginPath();
-        ctx.moveTo(sunX - w * 0.12, 0);
-        ctx.lineTo(sunX + w * 0.14, 0);
-        ctx.lineTo(sunX + w * 0.36, h);
-        ctx.lineTo(sunX - w * 0.02, h);
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(tx - 58, ty - 28);
+        ctx.lineTo(tx + 58, ty + 28);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
 
-        // 克制科技叠层（非 Hero 时增强宣传技术表达）
-        if (!isHero) {
-          if (shotIdx === 0) {
-            // Shot 1：前方泥土碎石路上的激光雷达地形扫描波
-            const scanP = (t * 0.48) % 1.0;
-            const sy = lerp(h * 0.92, h * 0.42, scanP);
-            const sw = lerp(w * 0.72, w * 0.22, scanP);
-            const sx = lerp(w * 0.44, w * 0.22, scanP);
-            const sa = Math.sin(scanP * Math.PI) * 0.62;
-            ctx.strokeStyle = `rgba(100, 214, 255, ${sa.toFixed(2)})`;
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.ellipse(sx, sy, sw * 0.5, sw * 0.09, -0.06, 0, Math.PI * 2);
-            ctx.stroke();
-            this._drawCallout(ctx, w * 0.29, h * 0.56, w * 0.14, h * 0.42, "TERRAIN LIDAR · ACTIVE", "#64d2ff");
-          } else if (shotIdx === 1) {
-            // Shot 2：凌空跃障高度标尺
-            const ay = h * 0.61;
-            const by = h * 0.77;
-            const x = w * 0.54;
-            ctx.strokeStyle = "rgba(100, 214, 255, 0.75)";
-            ctx.lineWidth = 1.4;
-            ctx.setLineDash([4, 4]);
-            ctx.beginPath(); ctx.moveTo(x, ay); ctx.lineTo(x, by); ctx.stroke();
-            ctx.setLineDash([]);
-            this._drawCallout(ctx, x, (ay + by) * 0.5, w * 0.73, h * 0.71, "AIRBORNE · DAMPING READY", "#64d2ff");
-          } else if (shotIdx === 2) {
-            // Shot 3：灌木草丛磕碰自爬起力矩弧
-            const pulse = 0.55 + 0.45 * Math.sin(t * 7.5);
-            const cx = w * 0.53, cy = h * 0.50;
-            ctx.strokeStyle = `rgba(255, 166, 94, ${(0.72 * pulse).toFixed(2)})`;
-            ctx.lineWidth = 2.6;
-            ctx.setLineDash([7, 5]);
-            ctx.beginPath();
-            ctx.arc(cx, cy, h * 0.29, -Math.PI * 0.85, -Math.PI * 0.18);
-            ctx.stroke();
-            ctx.setLineDash([]);
-            this._drawCallout(ctx, cx + h * 0.24, cy - h * 0.16, w * 0.75, h * 0.28, "SELF-RIGHTING · 2.6 N·m", "#ff9e5d");
-          } else if (shotIdx === 3) {
-            // Shot 4：远方徒步者跟拍视觉锁定框（精确锚定 offroad-4 徒步者位置）
-            const tx = w * 0.682, ty = h * 0.245, fw = w * 0.088, fh = h * 0.34;
-            this._drawTrackBox(ctx, tx - fw * 0.5, ty - fh * 0.45, fw, fh, "#5ef2d6", "SUBJECT LOCK · 4.8m");
-          }
-        }
-      } else if (reelId === "assembly") {
-        // 科技光尘（极淡冷青浮光点）
-        for (let i = 0; i < 18; i++) {
-          const p = PARTICLES[i + 15];
-          const px = ((p.x + Math.sin(t * 0.7 + p.phase) * 0.04 + 1) % 1) * w;
-          const py = ((p.y - t * p.speed * 0.16 + 2) % 1) * h;
-          ctx.fillStyle = `rgba(120, 220, 255, ${(0.18 + 0.22 * Math.sin(t * 2.5 + p.phase)).toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(px, py, p.size * 0.75, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        if (!isHero) {
-          if (shotIdx === 0) {
-            // Shot 1：精密磁吸爆炸对齐虚线与工业标注
-            const flow = -(t * 36) % 24;
-            ctx.strokeStyle = "rgba(100, 214, 255, 0.58)";
-            ctx.lineWidth = 1.5;
-            ctx.setLineDash([6, 6]);
-            ctx.lineDashOffset = flow;
-            ctx.beginPath();
-            ctx.moveTo(w * 0.50, h * 0.31); ctx.lineTo(w * 0.50, h * 0.39); // 飞翼→顶面
-            ctx.moveTo(w * 0.33, h * 0.53); ctx.lineTo(w * 0.41, h * 0.56); // 左轮→左面
-            ctx.moveTo(w * 0.68, h * 0.55); ctx.lineTo(w * 0.61, h * 0.57); // 右轮→右面
-            ctx.stroke();
-            ctx.setLineDash([]);
-            this._drawCallout(ctx, w * 0.66, h * 0.22, w * 0.79, h * 0.22, "CARBON DUCT WING", "#64d2ff");
-            this._drawCallout(ctx, w * 0.47, h * 0.43, w * 0.14, h * 0.31, "6-FACE POGO BUS · 24V", "#ffba75");
-            this._drawCallout(ctx, w * 0.24, h * 0.66, w * 0.12, h * 0.75, "MAG-SPRING WHEEL", "#64d2ff");
-          } else if (shotIdx === 1) {
-            // Shot 2：左右磁吸接缝呼吸电弧光环
-            const pulse = (t * 1.4) % 1.0;
-            for (const pt of [[0.388, 0.465], [0.702, 0.415]]) {
-              const r = 18 + pulse * 48;
-              ctx.strokeStyle = `rgba(100, 224, 255, ${(Math.sin(pulse * Math.PI) * 0.72).toFixed(2)})`;
-              ctx.lineWidth = 2.0;
-              ctx.beginPath();
-              ctx.ellipse(w * pt[0], h * pt[1], r * 0.62, r, 0.08, 0, Math.PI * 2);
-              ctx.stroke();
-            }
-            this._drawCallout(ctx, w * 0.388, h * 0.465, w * 0.15, h * 0.33, "MAGNETIC SNAP · LOCKED", "#5ef2d6");
-          } else if (shotIdx === 2) {
-            // Shot 3：三核级联脉冲光条与标注
-            const wave = (t * 1.2) % 1.0;
-            const px = lerp(w * 0.37, w * 0.72, wave);
-            const py = lerp(h * 0.52, h * 0.40, wave);
-            const g = ctx.createRadialGradient(px, py, 2, px, py, 46);
-            g.addColorStop(0, "rgba(100, 225, 255, 0.45)");
-            g.addColorStop(1, "rgba(100, 225, 255, 0)");
-            ctx.fillStyle = g;
-            ctx.beginPath(); ctx.arc(px, py, 46, 0, Math.PI * 2); ctx.fill();
-            this._drawCallout(ctx, w * 0.37, h * 0.27, w * 0.17, h * 0.25, "GIMBAL CAM MODULE", "#64d2ff");
-            this._drawCallout(ctx, w * 0.65, h * 0.25, w * 0.79, h * 0.23, "EXT BATTERY / LIDAR", "#ffba75");
-          } else if (shotIdx === 3) {
-            // Shot 4：顶面双涵道垂直锁紧能量光环
-            const pulse = (t * 1.6) % 1.0;
-            const ry = lerp(h * 0.35, h * 0.42, pulse);
-            ctx.strokeStyle = `rgba(100, 228, 255, ${(Math.sin(pulse * Math.PI) * 0.8).toFixed(2)})`;
-            ctx.lineWidth = 2.0;
-            ctx.beginPath();
-            ctx.ellipse(w * 0.506, ry, 58, 12, 0, 0, Math.PI * 2);
-            ctx.stroke();
-            this._drawCallout(ctx, w * 0.506, h * 0.385, w * 0.75, h * 0.36, "QUICK-MOUNT · FLIGHT MODE", "#5ef2d6");
-          }
-        }
-      } else if (reelId === "hovercam") {
-        // 蒲公英绒毛 / 林间气流浮光粒子
-        for (let i = 0; i < 30; i++) {
-          const p = PARTICLES[i + 10];
-          const vx = shotIdx === 1 ? 0.55 : 0.22;
-          const vy = shotIdx === 0 ? -0.18 : 0.04;
-          const px = ((p.x + t * p.speed * vx + 2) % 1) * w;
-          const py = ((p.y + t * p.speed * vy + Math.sin(t * 2 + p.phase) * 0.03 + 2) % 1) * h;
-          ctx.fillStyle = `rgba(255, 246, 224, ${(0.24 + 0.25 * Math.sin(t * 3.5 + p.phase)).toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(px, py, p.size * 0.85, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        // Shot 1：双涵道向下柔光气流涟漪
-        if (shotIdx === 0) {
-          for (const dx of [0.32, 0.65]) {
-            for (let k = 0; k < 2; k++) {
-              const pr = (t * 1.8 + k * 0.5) % 1.0;
-              const wy = lerp(h * 0.32, h * 0.68, pr);
-              const wr = lerp(38, 92, pr);
-              ctx.strokeStyle = `rgba(190, 242, 255, ${(Math.sin(pr * Math.PI) * 0.34).toFixed(2)})`;
-              ctx.lineWidth = 1.8;
-              ctx.beginPath();
-              ctx.ellipse(w * dx, wy, wr, wr * 0.22, 0, 0, Math.PI * 2);
-              ctx.stroke();
-            }
-          }
-        } else if (shotIdx === 1 && !isHero) {
-          // Shot 2：林间阵风微流线 + 抗风补偿标注
-          for (let i = 0; i < 5; i++) {
-            const pr = (t * 0.9 + i * 0.21) % 1.0;
-            const wx = lerp(-80, w + 80, pr);
-            const wy = h * (0.24 + i * 0.11) + Math.sin(pr * 8 + i) * 10;
-            const g = ctx.createLinearGradient(wx - 90, wy, wx + 90, wy);
-            g.addColorStop(0, "rgba(180,235,255,0)");
-            g.addColorStop(0.5, "rgba(180,235,255,0.28)");
-            g.addColorStop(1, "rgba(180,235,255,0)");
-            ctx.strokeStyle = g;
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(wx - 90, wy + 8);
-            ctx.quadraticCurveTo(wx, wy - 6, wx + 90, wy + 4);
-            ctx.stroke();
-          }
-          this._drawCallout(ctx, w * 0.68, h * 0.30, w * 0.79, h * 0.24, "WIND COMP · DIFF THRUST", "#64d2ff");
-        } else if (shotIdx === 2 && !isHero) {
-          // Shot 3：从空中 Cubini 指向奔跑者的极淡光学取景视锥 + 探索者自动锁定框
-          const ox = w * 0.655, oy = h * 0.295;
-          const tx = w * 0.365, ty = h * 0.56;
-          ctx.save();
-          ctx.globalCompositeOperation = "screen";
-          const coneG = ctx.createLinearGradient(ox, oy, tx, ty);
-          coneG.addColorStop(0, "rgba(100, 224, 255, 0.26)");
-          coneG.addColorStop(1, "rgba(100, 224, 255, 0.02)");
-          ctx.fillStyle = coneG;
-          ctx.beginPath();
-          ctx.moveTo(ox, oy);
-          ctx.lineTo(tx - w * 0.075, ty - h * 0.26);
-          ctx.lineTo(tx + w * 0.075, ty + h * 0.28);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-          this._drawTrackBox(ctx, tx - w * 0.072, ty - h * 0.295, w * 0.144, h * 0.58, "#5ef2d6", "TRACK LOCK · 4K 60");
-        } else if (shotIdx === 3) {
-          // Shot 4：晚霞太阳横条电影光学眩光 + 结尾克制 Cubini 品牌微落版
-          ctx.save();
-          ctx.globalCompositeOperation = "screen";
-          const fl = ctx.createRadialGradient(w * 0.14, h * 0.26, 4, w * 0.14, h * 0.26, w * 0.28);
-          fl.addColorStop(0, "rgba(255, 214, 152, 0.28)");
-          fl.addColorStop(1, "rgba(255, 180, 100, 0)");
-          ctx.fillStyle = fl;
-          ctx.fillRect(0, 0, w, h);
-          ctx.restore();
-          if (!isHero && u > 0.38) {
-            const ba = smooth((u - 0.38) / 0.35);
-            ctx.save();
-            ctx.globalAlpha = alpha * ba;
-            ctx.font = `700 ${Math.round(h * 0.054)}px "DM Sans", system-ui, sans-serif`;
-            ctx.fillStyle = "rgba(246, 251, 255, 0.94)";
-            ctx.shadowColor = "rgba(0,0,0,0.65)";
-            ctx.shadowBlur = 16;
-            ctx.fillText("Cubini", w * 0.055, h * 0.72);
-            ctx.font = `500 ${Math.round(h * 0.020)}px "IBM Plex Mono", Consolas, monospace`;
-            ctx.fillStyle = "rgba(160, 224, 255, 0.9)";
-            ctx.fillText("MODULAR POCKET ROBOT · PROTOTYPE FILM", w * 0.056, h * 0.76);
-            ctx.restore();
-          }
+        // 目标四角锁定框
+        ctx.save();
+        const fw = 74, fh = 52, c = 11;
+        const fx = tx - fw * 0.5, fy = ty - fh * 0.5;
+        ctx.strokeStyle = "#5ef2d6";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(fx, fy + c); ctx.lineTo(fx, fy); ctx.lineTo(fx + c, fy);
+        ctx.moveTo(fx + fw - c, fy); ctx.lineTo(fx + fw, fy); ctx.lineTo(fx + fw, fy + c);
+        ctx.moveTo(fx, fy + fh - c); ctx.lineTo(fx, fy + fh); ctx.lineTo(fx + c, fy + fh);
+        ctx.moveTo(fx + fw - c, fy + fh); ctx.lineTo(fx + fw, fy + fh); ctx.lineTo(fx + fw, fy + fh - c);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. 蒲公英与林间浮光微粒
+      ctx.save();
+      for (let i = 0; i < 22; i++) {
+        const p = PARTICLES[i + 16];
+        const px = ((p.x + t * (0.08 + windForce * 0.22) + 2) % 1) * w;
+        const py = ((p.y - t * 0.04 + Math.sin(t * 2.2 + p.phase) * 0.025 + 2) % 1) * h;
+        ctx.fillStyle = `rgba(255, 245, 220, ${(0.24 + 0.2 * Math.sin(t * 3 + p.phase)).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, p.size * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 5. 绘制真正飞行的 Cubini（双桨高速转动 + 优雅向后下方折收弹簧轮腿，正面点阵双眸 100% 完整！）
+      this._drawCubini(ctx, {
+        x: rx,
+        y: ry,
+        rot,
+        size: S,
+        hasFrontScreen: true,
+        groundY: grassY,
+        eyes: { power: 1, expr: showBeam ? "track" : "normal", lookX: 0.35, lookY: showBeam ? 0.3 : 0 },
+        nearLeg: { comp: legComp * 0.8, swing: 0.48 * legComp, spin: 0 },
+        farLeg: { comp: legComp * 0.8, swing: 0.48 * legComp, spin: 0 },
+        wing: { offsetY: 0, power, tilt: wingTilt },
+      }, t);
+
+      // 6. 草地起飞时的前景青草受下洗气流剧烈摇曳
+      this._drawForegroundGrass(ctx, w, h, rx, ry, actIdx === 0 ? 1.15 : 0.2, t);
+
+      // 7. 第 3 幕右下角机载 4K 防抖监控画中画（精准实时裁切下方山谷草径画面，第 4 幕优雅隐藏！）
+      if (!isHero && actIdx === 2 && bg) {
+        const pipA = smooth(clamp((t - 5.8) / 0.45, 0, 1)) * (1 - smooth(clamp((t - 8.75) / 0.45, 0, 1)));
+        if (pipA > 0.02) {
+          this._drawValleyCamPIP(ctx, w, h, bg, (t - 5.8) / 3.4, t, pipA);
         }
       }
 
-      ctx.restore();
+      // 8. 第 4 幕晚霞定格品牌微落版
+      if (!isHero && actIdx === 3) {
+        const ba = smooth(clamp((t - 9.8) / 0.9, 0, 1));
+        ctx.save();
+        ctx.globalAlpha = ba;
+        ctx.font = `700 ${Math.round(h * 0.056)}px "DM Sans", system-ui, sans-serif`;
+        ctx.fillStyle = "rgba(246, 251, 255, 0.95)";
+        ctx.shadowColor = "rgba(0,0,0,0.65)";
+        ctx.shadowBlur = 16;
+        ctx.fillText("Cubini", w * 0.052, h * 0.71);
+        ctx.font = `500 ${Math.round(h * 0.020)}px "IBM Plex Mono", Consolas, monospace`;
+        ctx.fillStyle = "rgba(155, 224, 255, 0.92)";
+        ctx.fillText("MODULAR POCKET ROBOT · OFF-ROAD · MAGNETIC · AERIAL", w * 0.053, h * 0.752);
+        ctx.restore();
+      }
+
+      const liftN = (power * 9.6).toFixed(1);
+      return {
+        actIdx,
+        metrics: [`${altM.toFixed(1)} m`, `${liftN} N`, showBeam ? "TRACK 4K60" : "HOVER STABLE"],
+      };
     }
 
-    _drawCallout(ctx, ax, ay, lx, ly, text, color) {
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.fillStyle = color;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(ax, ay, 3.8, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(ax, ay, 8.5, 0, Math.PI * 2);
-      ctx.globalAlpha *= 0.45;
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-
-      const midX = (ax + lx) * 0.5;
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(midX, ly);
-      ctx.lineTo(lx, ly);
-      ctx.stroke();
-
-      ctx.font = '600 12px "IBM Plex Mono", Consolas, monospace';
-      const tw = ctx.measureText(text).width;
-      const pad = 10;
-      const boxW = tw + pad * 2;
-      const boxH = 24;
-      const bx = lx >= ax ? lx : lx - boxW;
-      const by = ly - boxH * 0.5;
-      ctx.fillStyle = "rgba(6, 15, 26, 0.78)";
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.1;
-      roundRectPath(ctx, bx, by, boxW, boxH, 6);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#eef7ff";
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, bx + pad, ly + 0.5);
-      ctx.restore();
-    }
-
-    _drawTrackBox(ctx, x, y, w, h, color, label) {
-      ctx.save();
-      const c = Math.min(18, w * 0.24, h * 0.16);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2.0;
-      ctx.beginPath();
-      ctx.moveTo(x, y + c); ctx.lineTo(x, y); ctx.lineTo(x + c, y);
-      ctx.moveTo(x + w - c, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + c);
-      ctx.moveTo(x, y + h - c); ctx.lineTo(x, y + h); ctx.lineTo(x + c, y + h);
-      ctx.moveTo(x + w - c, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - c);
-      ctx.stroke();
-
-      ctx.font = '600 11.5px "IBM Plex Mono", Consolas, monospace';
-      const tw = ctx.measureText(label).width + 14;
-      ctx.fillStyle = "rgba(6, 16, 26, 0.8)";
-      roundRectPath(ctx, x, y - 24, tw, 20, 5);
-      ctx.fill();
-      ctx.fillStyle = color;
-      ctx.textBaseline = "middle";
-      ctx.fillText(label, x + 7, y - 13.5);
-      ctx.restore();
-    }
-
-    // 右下角「实时机载 4K 防抖取景画中画」：直接裁切真实探索者镜头，呈现逼真图传监控感！
-    _drawLiveViewfinderPIP(ctx, w, h, reel, shotIdx, t) {
+    _drawValleyCamPIP(ctx, w, h, bg, u, t, alpha) {
       const pw = Math.round(w * 0.235);
       const ph = Math.round(pw * 0.5625);
       const px = w - pw - Math.round(w * 0.022);
       const py = h - ph - Math.round(h * 0.138);
 
-      // 优先从 hovercam-3 实拍探索者画面实时裁切稳定构图，未加载时降级当前镜头
-      const runnerImg = this._getImage(reel.shots[2].src) || this._getImage(reel.shots[shotIdx].src);
-
       ctx.save();
+      ctx.globalAlpha = alpha;
       roundRectPath(ctx, px, py, pw, ph, 10);
       ctx.fillStyle = "rgba(6, 15, 26, 0.9)";
       ctx.fill();
@@ -590,22 +1153,15 @@
       ctx.stroke();
       ctx.clip();
 
-      if (runnerImg) {
-        // 围绕探索者（hovercam-3 中 x≈0.365, y≈0.48）进行平滑电子防抖变焦裁切
-        const iw = runnerImg.naturalWidth;
-        const ih = runnerImg.naturalHeight;
-        const zoom = 2.05 + Math.sin(t * 0.85) * 0.14;
-        const sw = iw / zoom;
-        const sh = ih / zoom;
-        const sx = clamp(iw * 0.365 - sw * 0.5 + Math.sin(t * 1.7) * 14, 0, iw - sw);
-        const sy = clamp(ih * 0.48 - sh * 0.5 + Math.cos(t * 1.4) * 8, 0, ih - sh);
-        ctx.drawImage(runnerImg, sx, sy, sw, sh, px, py, pw, ph);
-        // 轻微机载色彩微调
-        ctx.fillStyle = "rgba(8, 22, 34, 0.18)";
-        ctx.fillRect(px, py, pw, ph);
-      }
+      // 机载 4K 摄像头沿山谷草径平滑推进俯拍画面
+      const iw = bg.naturalWidth, ih = bg.naturalHeight;
+      const zoom = lerp(2.15, 2.65, smooth(u));
+      const sw = iw / zoom, sh = ih / zoom;
+      const sx = clamp(lerp(iw * 0.45, iw * 0.62, smooth(u)) - sw * 0.5, 0, iw - sw);
+      const sy = clamp(lerp(ih * 0.76, ih * 0.66, smooth(u)) - sh * 0.5, 0, ih - sh);
+      ctx.drawImage(bg, sx, sy, sw, sh, px, py, pw, ph);
 
-      // 构图九宫格与中央绿色追踪框
+      // 九宫格与防抖锁定框
       ctx.strokeStyle = "rgba(255,255,255,0.16)";
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -615,10 +1171,8 @@
       ctx.moveTo(px, py + ph * 2 / 3); ctx.lineTo(px + pw, py + ph * 2 / 3);
       ctx.stroke();
 
-      const fw = pw * 0.34, fh = ph * 0.58;
-      const fx = px + (pw - fw) * 0.5 + Math.sin(t * 2.1) * 3;
-      const fy = py + (ph - fh) * 0.52;
-      const c = 9;
+      const fw = pw * 0.34, fh = ph * 0.46, c = 8;
+      const fx = px + (pw - fw) * 0.5, fy = py + (ph - fh) * 0.52;
       ctx.strokeStyle = "#5ef2d6";
       ctx.lineWidth = 1.6;
       ctx.beginPath();
@@ -628,12 +1182,11 @@
       ctx.moveTo(fx + fw - c, fy + fh); ctx.lineTo(fx + fw, fy + fh); ctx.lineTo(fx + fw, fy + fh - c);
       ctx.stroke();
 
-      // 顶部深色微渐变压底确保图传字清晰
-      const topG = ctx.createLinearGradient(px, py, px, py + 32);
+      const topG = ctx.createLinearGradient(px, py, px, py + 30);
       topG.addColorStop(0, "rgba(4,10,18,0.82)");
       topG.addColorStop(1, "rgba(4,10,18,0)");
       ctx.fillStyle = topG;
-      ctx.fillRect(px, py, pw, 32);
+      ctx.fillRect(px, py, pw, 30);
 
       const pulse = 0.45 + 0.55 * Math.sin(t * 7);
       ctx.fillStyle = `rgba(255, 76, 76, ${pulse.toFixed(2)})`;
@@ -645,88 +1198,47 @@
       ctx.textBaseline = "middle";
       ctx.fillText("CUBINI CAM · 4K 60", px + 22, py + 14.5);
 
-      const botG = ctx.createLinearGradient(px, py + ph - 26, px, py + ph);
+      const botG = ctx.createLinearGradient(px, py + ph - 24, px, py + ph);
       botG.addColorStop(0, "rgba(4,10,18,0)");
       botG.addColorStop(1, "rgba(4,10,18,0.82)");
       ctx.fillStyle = botG;
-      ctx.fillRect(px, py + ph - 26, pw, 26);
+      ctx.fillRect(px, py + ph - 24, pw, 24);
       ctx.fillStyle = "#8ce9ff";
-      ctx.fillText("EIS ON · ACTIVE TRACK", px + 10, py + ph - 11);
+      ctx.fillText("EIS ON · ACTIVE TRACK", px + 10, py + ph - 10);
       ctx.restore();
     }
 
-    /* ==================== 主合成渲染入口 ==================== */
+    /* ==================== 统一主渲染与字幕合成入口 ==================== */
     renderToCanvas(ctx, w, h, reelIndex, t, options = {}) {
       const reel = REELS[reelIndex] || REELS[0];
       const isHero = Boolean(options.isHero);
       const clean = Boolean(options.clean);
-      const orbit = options.orbit || null;
-
       const time = ((t % DURATION) + DURATION) % DURATION;
-      const shotIdx = Math.min(3, Math.floor(time / SHOT_DUR));
-      const localT = time - shotIdx * SHOT_DUR;
-      const u = clamp(localT / SHOT_DUR, 0, 1);
-      const shot = reel.shots[shotIdx];
 
-      // 暗夜影院底色
       ctx.fillStyle = "#060e18";
       ctx.fillRect(0, 0, w, h);
 
-      // 计算与下一镜头的平滑胶片柔光叠化转场
-      let blend = 0;
-      const nextIdx = (shotIdx + 1) % reel.shots.length;
-      if (localT > SHOT_DUR - XFADE) {
-        blend = smooth((localT - (SHOT_DUR - XFADE)) / XFADE);
-      }
+      let info;
+      if (reel.id === "offroad") info = this._renderOffroad(ctx, w, h, time, options);
+      else if (reel.id === "assembly") info = this._renderAssembly(ctx, w, h, time, options);
+      else info = this._renderHovercam(ctx, w, h, time, options);
 
-      const curImg = this._getImage(shot.src);
-      const nextImg = blend > 0.005 ? this._getImage(reel.shots[nextIdx].src) : null;
-
-      // 1. 绘制当前实景电影底片与动态特效
-      this._drawPlate(ctx, w, h, curImg, shot, u, time, 1.0, orbit, isHero);
-      this._drawShotFX(ctx, w, h, reel.id, shotIdx, u, time, 1.0 - blend, isHero);
-
-      // 2. 转场叠化下一镜头 + 极轻微胶片闪切光晕
-      if (blend > 0.005 && nextImg) {
-        const nextU = (localT - (SHOT_DUR - XFADE)) / SHOT_DUR;
-        this._drawPlate(ctx, w, h, nextImg, reel.shots[nextIdx], Math.max(0, nextU), time, blend, orbit, isHero);
-        this._drawShotFX(ctx, w, h, reel.id, nextIdx, Math.max(0, nextU), time, blend, isHero);
-        const flash = Math.sin(blend * Math.PI) * 0.14;
-        ctx.fillStyle = `rgba(220, 242, 255, ${flash.toFixed(3)})`;
-        ctx.fillRect(0, 0, w, h);
-      }
-
-      // 3. 电影级四周柔和暗角（强化画面纵深）
+      // 电影柔和暗角
       const vig = ctx.createRadialGradient(w * 0.52, h * 0.48, w * 0.28, w * 0.5, h * 0.5, w * 0.72);
       vig.addColorStop(0, "rgba(0,0,0,0)");
-      vig.addColorStop(1, isHero ? "rgba(4,10,18,0.58)" : "rgba(4,10,18,0.42)");
+      vig.addColorStop(1, isHero ? "rgba(4,10,18,0.56)" : "rgba(4,10,18,0.38)");
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, w, h);
 
-      const metrics = shot.metrics(u);
-      if (isHero) return { actIdx: shotIdx, metrics };
+      if (isHero || clean) return info;
 
-      // 4. REEL 03 专属右下角实时机载 4K 取景画中画（第 2 幕渐显、第 3 幕全程显示、第 4 幕晚霞落版平滑淡出不遮挡主体）
-      if (reel.id === "hovercam" && shotIdx >= 1) {
-        let pipAlpha = 1.0;
-        if (shotIdx === 1) pipAlpha = smooth(u * 2.2);
-        else if (shotIdx === 3) pipAlpha = 1.0 - smooth(u * 3.8);
-        if (pipAlpha > 0.02) {
-          ctx.save();
-          ctx.globalAlpha = pipAlpha;
-          this._drawLiveViewfinderPIP(ctx, w, h, reel, shotIdx, time);
-          ctx.restore();
-        }
-      }
-
-      if (clean) return { actIdx: shotIdx, metrics };
-
-      // 5. 左上角分镜胶囊 + 底部电影字幕 + 双色时间进度细条
+      // 左上角分镜标签 + 底部电影引导字幕 + 底部微细进度条
+      const act = reel.acts[info ? info.actIdx : 0] || reel.acts[0];
       ctx.save();
       const padX = Math.round(w * 0.022);
       const padY = Math.round(h * 0.032);
       ctx.font = `600 ${Math.round(h * 0.022)}px "DM Sans", "PingFang SC", "Microsoft YaHei", sans-serif`;
-      const badgeText = `${reel.code} · ${shot.badge}`;
+      const badgeText = `${reel.code} · ${act.badge}`;
       const bw = ctx.measureText(badgeText).width + 36;
       const bh = Math.round(h * 0.052);
       ctx.fillStyle = "rgba(6, 15, 26, 0.78)";
@@ -736,8 +1248,8 @@
       ctx.fill();
       ctx.stroke();
 
-      const recAlpha = 0.5 + 0.5 * Math.sin(time * 6.5);
-      ctx.fillStyle = `rgba(255, 158, 93, ${recAlpha.toFixed(2)})`;
+      const recA = 0.5 + 0.5 * Math.sin(time * 6.5);
+      ctx.fillStyle = `rgba(255, 158, 93, ${recA.toFixed(2)})`;
       ctx.beginPath();
       ctx.arc(padX + 16, padY + bh * 0.5, 4.5, 0, Math.PI * 2);
       ctx.fill();
@@ -745,24 +1257,21 @@
       ctx.textBaseline = "middle";
       ctx.fillText(badgeText, padX + 28, padY + bh * 0.5 + 0.5);
 
-      // 底部深色渐变衬底 + 电影中文引导字幕
-      const subGrad = ctx.createLinearGradient(0, h * 0.76, 0, h);
-      subGrad.addColorStop(0, "rgba(4, 10, 18, 0)");
-      subGrad.addColorStop(1, "rgba(4, 10, 18, 0.86)");
-      ctx.fillStyle = subGrad;
-      ctx.fillRect(0, h * 0.76, w, h * 0.24);
+      const subG = ctx.createLinearGradient(0, h * 0.78, 0, h);
+      subG.addColorStop(0, "rgba(4, 10, 18, 0)");
+      subG.addColorStop(1, "rgba(4, 10, 18, 0.84)");
+      ctx.fillStyle = subG;
+      ctx.fillRect(0, h * 0.78, w, h * 0.22);
 
-      const fontSize = Math.round(h * 0.028);
-      ctx.font = `500 ${fontSize}px "DM Sans", "PingFang SC", "Microsoft YaHei", sans-serif`;
+      ctx.font = `500 ${Math.round(h * 0.027)}px "DM Sans", "PingFang SC", "Microsoft YaHei", sans-serif`;
       ctx.textAlign = "center";
       ctx.textBaseline = "alphabetic";
       ctx.fillStyle = "rgba(246, 250, 255, 0.97)";
       ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
       ctx.shadowBlur = 12;
-      ctx.fillText(shot.subtitle, w * 0.5, h - Math.round(h * 0.05));
+      ctx.fillText(act.subtitle, w * 0.5, h - Math.round(h * 0.046));
       ctx.shadowBlur = 0;
 
-      // 底部双色微细进度条 + 四幕分段刻度点
       const prog = clamp(time / DURATION, 0, 1);
       ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
       ctx.fillRect(0, h - 4, w, 4);
@@ -771,13 +1280,9 @@
       barG.addColorStop(1, "#ff9e5d");
       ctx.fillStyle = barG;
       ctx.fillRect(0, h - 4, w * prog, 4);
-      for (let i = 1; i < 4; i++) {
-        ctx.fillStyle = "rgba(6, 14, 24, 0.85)";
-        ctx.fillRect((w * i) / 4 - 1, h - 4, 2, 4);
-      }
       ctx.restore();
 
-      return { actIdx: shotIdx, metrics };
+      return info;
     }
   }
 
@@ -792,7 +1297,7 @@
   global.SpiritReels = {
     DURATION,
     REELS,
-    CinematicReelEngine,
+    CubiniRigEngine,
     pickVideoMime,
   };
 })(window);
