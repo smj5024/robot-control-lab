@@ -125,6 +125,7 @@
           <text x="-336" y="100">−2.4 m</text><text x="0" y="100">0</text><text x="336" y="100">+2.4 m</text>
         </g>
         <g id="rig"><g transform="scale(.5)">${cart("m",0)}</g>
+          <path id="rawmotor" stroke="${amber}" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round" opacity=".82"/>
           <path id="motor" stroke="${cyan}" stroke-width="4" stroke-linecap="round" marker-end="url(#ma)"/>
         </g>
         <text id="kick" fill="${amber}" x="395" y="-125" font-size="18" text-anchor="end">外力 +2.4 N</text>
@@ -135,10 +136,26 @@
     const el = id => document.getElementById(id);
     el("rig").setAttribute("transform", `translate(${140 * f.x} 0)`);
     el("mpole").setAttribute("transform", `rotate(${f.angleDeg})`);
+    const rawEl = el("rawmotor");
+    // 仅在纯 g13 修正生效时显示修正前原请求虚线，不把执行器限幅混成 g13 修正。
+    const showRaw = Boolean(
+      rawEl && Number.isFinite(f.guardDelta) && Math.abs(f.guardDelta) > 0.015 &&
+      Number.isFinite(f.rawForce) && Math.abs(f.rawForce) > 1e-6,
+    );
     const dir = Math.sign(f.force);
-    el("motor").setAttribute("d", Math.abs(f.force) < .4 ? "" :
-      `M${dir * 58} 10h${dir * 14 + f.force * 6}`);
-    el("kick").style.visibility = f.pulse ? "visible" : "hidden";
+    const showMotor = Math.abs(f.force) >= 0.4 || (showRaw && Math.abs(f.force) > 1e-6);
+    el("motor").setAttribute("d", showMotor && dir
+      ? `M${dir * 58} 10h${dir * 14 + f.force * 6}`
+      : "");
+    if (rawEl) {
+      const rdir = Math.sign(f.rawForce || 0);
+      rawEl.setAttribute("d", showRaw && rdir
+        ? `M${rdir * 58} 20h${rdir * 14 + f.rawForce * 6}`
+        : "");
+    }
+    const kick = el("kick");
+    kick.style.visibility = f.pulse ? "visible" : "hidden";
+    if (f.pulse) kick.textContent = `外力 ${f.pulse > 0 ? "+" : ""}${f.pulse.toFixed(1)} N`;
   }
   // 控制器方框图采用短标签，信号路径按箭头方向读取。
   function drawing(body, height = 270) {
@@ -166,6 +183,25 @@
   }
 
   function classic(method) {
+    if (method === "lqg" || method === "guard") {
+      // 明确标注为 LQG 扩展示意（固定 LQR 8 + 自适应滤波 a12 + 推力修正 g13），复用原色板与字号。
+      const s = label(320,24,"扩展示意：固定 LQR 8 + 自适应滤波 a12 + 推力修正 g13",cyan,15)
+        + label(38,68,"目标",muted,17)
+        + wire("M12 84H73")
+        + box(74,84,126,"固定 LQR 8",cyan)
+        + wire("M200 84H253") + label(227,68,"原请求",cyan,15)
+        + box(254,84,134,"推力修正 g13",cyan)
+        + wire("M388 84H487",2) + label(438,68,"实加力",amber,16)
+        + box(488,84,118,"车与摆杆",amber)
+        + wire("M606 84H634",1) + '<circle cx="619" cy="84" r="4" fill="#a8c3d6"/>'
+        + '<circle cx="438" cy="84" r="4" fill="#ffa969"/>'
+        + wire("M619 84V204H441",1) + label(530,192,"带噪测量",muted,16)
+        + box(262,204,178,"自适应 KF a12",cyan)
+        + wire("M438 84V144H388V171",2) + label(494,149,"上拍实加力",amber,15)
+        + wire("M312 172V117",0) + label(248,149,"先验与概率",cyan,15)
+        + wire("M262 204H137V117",1) + label(198,225,"四维估计",muted,16);
+      return drawing(s);
+    }
     const pid = method === "pid";
     const name = {lqr:"最优状态反馈",poles:"指定极点的状态反馈",mpc:"滚动优化"}[method];
     let s = label(46,76,"目标位置") + box(474,101,124,"车与摆杆",amber)

@@ -6,15 +6,38 @@
 预测原型。整理前的 `5268769` 包含倒立摆 servo-v1，96 个保留工况、18 个配置，
 共 1728 回合。PID 2 与 LQR 8 各成功 77 次。此组已用，只可复验。
 
+倒立摆 cart-estimation-dev-v1 固定 LQR 8，完成 288 条同输入回放、1,728 次闭环
+和 864 次通道诊断。三档噪声下现有观测器通过 43/144，KF 与 EKF 各 46/144。
+未知脉冲下递推滤波恢复较差，保留现有默认方案。这批仅作开发对照。
+
+cart-kalman-qr-v1 延续 LQR 8，以 288 个新开发工况比较九组固定协方差及原观测器、
+原 KF、EKF。按预先约定的角度误差、恢复和闭环规则冻结 q22。预审 d669f03 后运行 768 个独立工况。
+原 KF 通过 308 例，q22 通过 318 例。外力恢复 58 → 74 例，纯噪声角速度估计
+稍差，保留原默认观测器。摘要见 docs/experiments/kalman-qr.md。
+
+cart-innovation-v1 固定 LQR 8，开发组 288 例选定 a12。预审 061acea 后独立验证
+1,152 个工况。原观测器、q22、a12 通过 432、447、455 例，外力恢复 121、102、126 例。
+a12 两项摆杆估计更准，总成功率差的区间跨零，保留原默认方案。
+详见 docs/experiments/innovation.md。
+
+cart-jitter-v1 固定 LQR 8 和 a12。开发诊断 192 例中，仅消除摆角测量噪声后
+车速超限从 106 例降至 25 例。384 例选定 g13，预审 c9c81fe 后独立验证 1,536 例。
+通过数 548 → 604，外力恢复 165 → 188，推力抖动降低 6.70%。车速 RMS 上升 3.62%，
+位置超限增多，保留原默认方案。详见 docs/experiments/jitter.md。
+
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
 cubini-landscape.js，镜头与播放由 spirit-reels.js 和 spirit.js 负责。
 运动轨迹和简化接触只供方案展示，不进入正式实验。
 
-五页演示使用 PID 2 与 LQR 8 作为默认基线。PID 7 与 LQR 6 仅作复调对照。
-第三页是单次无噪声仿真，第五页分开展示训练曲线与正式成绩。协议、计分和权重保持原值。
-实际版本看 `git log -1`，分支差异看 `git log --oneline origin/main..HEAD`。
-研发使用 codex/dev，独立复验和合并以最新提交为准。
+五页演示（docs/lab.html）对 PID 2 与 LQR 8 各保留唯一默认参数（移除复调与自定义下拉，保留实时滑块/数值调参与重置）。
+第二页提供 LQG 入口并标明框图为自适应滤波 a12 与预测推力修正 g13 扩展；第三页为“LQG 与扩展”模式
+（`?policy=lqg#slide-3` 直达标准 LQG `q22`，`?policy=guard#slide-3` 保留默认同噪对比 `a12 + g13`），
+以可读中文“控制方案”在同一初态与固定种子可复现噪声下对比标准 LQG（q22）、自适应扩展（a12）与自适应+修正（g13），
+支持“末 2 秒”视角查看真车速（±5 cm/s 限值）与推力修正差别（非线性且限幅，教学单次与正式实验分开）。
+第五页默认展示训练曲线与 servo-v1 的 96 例成绩，可切换查看 cart-jitter-v1 的 1,536 例独立抗扰对照及代价
+（原观测器单列，不称 LQG，不与 96 例混算）。协议、计分和权重保持原值。实际版本看 `git log -1`，
+分支差异看 `git log --oneline origin/main..HEAD`。研发使用 codex/dev，独立复验和合并以最新提交为准。
 
 ## 复现与检查
 
@@ -26,26 +49,48 @@ python -m harness.governance resume
 python -m harness.governance check
 python -m pytest -q
 python -m harness.servo_tune --replay
+python -m harness.estimation_study --out runs/my-estimation
+python -m harness.estimation_study --verify runs/my-estimation
+python -m harness.kalman_study --out runs/my-kf-dev --workers 4
+python -m harness.kalman_study --verify runs/my-kf-dev --workers 4
+python -m harness.kalman_study --holdout --out runs/my-kf-check --workers 4
+python -m harness.kalman_study --holdout --verify runs/my-kf-check --workers 4
+python -m harness.innovation_study --out runs/my-innovation-dev --workers 4
+python -m harness.innovation_study --verify runs/my-innovation-dev --workers 4
+python -m harness.innovation_study --holdout --out runs/my-innovation-check --workers 4
+python -m harness.innovation_study --holdout --verify runs/my-innovation-check --workers 4
+python -m harness.jitter_probe --out runs/my-jitter-probe --workers 5
+python -m harness.jitter_probe --verify runs/my-jitter-probe --workers 5
+python -m harness.jitter_study --out runs/my-jitter-dev --workers 5
+python -m harness.jitter_study --verify runs/my-jitter-dev --workers 5
+python -m harness.jitter_study --holdout --out runs/my-jitter-check --workers 5
+python -m harness.jitter_study --holdout --verify runs/my-jitter-check --workers 5
 python -m robot_control_lab compare --out runs/my-benchmark
 python -m robot_control_lab verify runs/my-benchmark
 ```
 
-开发组应重现 20 组各 64 回合，PID 2 和 LQR 8 都成功 53 次。
+状态估计开发组无需历史记录。旧超时归因另用 `python -m harness.servo_diagnosis 旧归档目录`
+只读分析，缺少旧归档时跳过此项。原整定开发组应重现 20 组各 64 回合，PID 2 和 LQR 8 都成功 53 次。
 四模型基准应有 768 回合。核对正式组请按 harness/PROTOCOL.md 使用带预审提交的
 完整 Git 历史。配置和校验清单在 configs，评测必须使用新输出路径。
 
-`check` 只检查工程规范与冻结文件。正式组在运行及复验前，另查
-`configs/servo-approval.json` 记录的独立预审提交，缺记录或依赖有改动时停止。
+`check` 只检查工程规范与冻结文件。servo-v1、固定 KF、自适应 KF 与推力修正评测核对
+`configs/servo-approval.json`、`configs/kalman-qr-approval.json`、
+`configs/innovation-approval.json` 和 `configs/jitter-approval.json` 的独立预审提交，
+缺记录或依赖有改动时停止。
 预审仅允许复算该版实验。提交合入还需独立终审、CI 通过和产品负责人授权。
 训练中断仅在配置相同且断点完备时用原目录和 `--resume`。
 
-网站改动另运行 `node tools/check_cubini_motion.cjs docs/cubini-motion.js`，
-打开 docs/index.html 检查越野撑起、六轮对接和起落收轮，切换投影并拖动时间轴。
+网站改动另运行 `node tools/check_cubini_motion.cjs docs/cubini-motion.js`、
+`node tools/check_lab_sim.cjs docs/lab-sim.js docs/lab-art.js` 与
+`node tools/check_lab_ui.cjs docs/lab.html docs/lab-sim.js docs/lab-art.js docs/lab-learning.js docs/lab.js`，
+打开 docs/index.html 与 docs/lab.html 检查三维演示及五页 LQG 与扩展对照，切换投影、方案并拖动时间轴。
 发布清单见 .github/workflows/pages.yml，离线副本也要包含 vendor 和许可文件。
 
 ## 下一步
 
-先核实当前分支检查和独立复验状态。若已合入，下一项为简化轮足带噪估计与独立
-留出组设计。锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
+先核实分支和独立终审。固定与自适应 KF 的保留组均已使用，仅供复验。
+推力修正保留组也仅供复验。后续另建工况，检查回中误差和高分位车速峰值。
+锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。

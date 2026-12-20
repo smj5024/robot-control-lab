@@ -1,0 +1,256 @@
+{
+  "id": "cart-jitter-v1",
+  "sources": {
+    "harness/servo_cases.py": "6c907f3e4973d1aedc5912bd2f9153db52ac344882fac95f4947de2048054034",
+    "harness/servo_design.py": "41ac1701dd466227a1e23b6f65d78fe0fe2cac866b12a7ba5640c2acb82deca3",
+    "harness/servo_score.py": "f8949efeca55f6c03999b798f0c0af628f65929be78a908f9d70e1e0e4883514",
+    "harness/servo_tune.py": "773c4f3b14c375b41d99d3115c321a280b871b6bf75ac6a532be057a663216f2",
+    "robot_control_lab/regulators.py": "e2eec95c7de3820644cc6b559c825426810131d326edf87c4a18a6a360ab5237",
+    "robot_control_lab/linear.py": "e2dd92e7747ae2a77c4f32794a55fff5cae4e4475c3c1d39d6645ee155d18593",
+    "robot_control_lab/observer.py": "ac4e974ad9e590f65e956dc129989dd830f1cfc78276f707cad53b092843aca0",
+    "robot_control_lab/precision.py": "d3f7e5692cbc53b3e447c69f9b5e3a8d73b4e0a162d53261a099be35fa814384",
+    "robot_control_lab/precision_study.py": "bbfa003f8161f7768185892c23154c19985273b4aaeb6a4f064c188180dc98e6",
+    "robot_control_lab/models/__init__.py": "cf8dd7507e8b6d5918d1d6dd061c99cad0f5e0852bdc911da9405b986df8e45e",
+    "robot_control_lab/models/_common.py": "e60c25217dd8a16788583ec68c950c13bebd39cf5a43c56b9009073306023cb8",
+    "robot_control_lab/models/cartpole.py": "a66cc1e61debc8b2f0dc5c319c5a2c83c1f8a5f1efa123d989d801471dfc3636",
+    "robot_control_lab/simulation.py": "a64d44b29e0732552c8c593a8ed2ade3a54f2e04ced2325917d8267a41749367",
+    "robot_control_lab/study.py": "22768a3a027d26fb64e150472cf849099f3de403118b16027306a07778cee3dc",
+    "robot_control_lab/cases.py": "75e98c840cec6783576aee418881f76e7aafcb5f7353b72950d891197af9a3e3",
+    "robot_control_lab/metrics.py": "a650ab6412014dfd65976257eda4b986069d5f6f3cdacfc96713ae52a136da50",
+    "controllers/traditional/pid.py": "cd20602db25ce1c68a1ea6e04ac5d6c988c7e68659d642c3d56f3f57bb1fee4f",
+    "controllers/traditional/lqr.py": "517d8e065eaa40afb6997d4fdd1b90fed8faefcffb27b89e23c8246d9e2b7056",
+    "harness/benchmarks/cartpole.py": "48001dd262f2906eb5fb03770436acc82964ebd360c925cd865825a20dad7a95",
+    "harness/estimation_cases.py": "3c8c36692ed2837ac9768ef29f8bd77e7689023498f460678efe356bdc3d712f",
+    "harness/estimation_score.py": "a5d3f486cef462e59333ba104e1844bcbf986ae58e5e907bbe3c5b3e7048522d",
+    "harness/estimation_study.py": "ce0c3bf4182401f04a70872ac2dfebadda94276a3a02690e3628a607db1fa69d",
+    "robot_control_lab/cart_filters.py": "fb5248e7dc3c20ee6e13db2681b45a6f41fc6b8d90605f1232c9e01654bf90ed",
+    "robot_control_lab/controls.py": "b2ba29e9a94cce840ac05ee988d367f38c302f5c6f1984756e1787ae5850af71",
+    "robot_control_lab/core.py": "9df1f117b338bfa9933aca1fe50e0a240385b8bff6b456af92c5ce5e9affbfd7",
+    "configs/kalman-qr-v1.json": "44902f0df8fad434e3df484c20b8cf2adae537761cb29586cc1cb700341b1d40",
+    "configs/cart-estimation-dev-v1.json": "23d78637dea1ced074df83f7a9ba61f18693aa085dab656e72e0e4f6038ac15c",
+    "configs/servo-v1.json": "54229a64e447b0e3e0f859aafe2756a4ff1f38f3e340653113a3a480d562384d",
+    "harness/kalman_study.py": "5fabb8fae9afe2fce12051f3aeeae2a631dbb04b711098aed08b3db091d7a491",
+    "robot_control_lab/kalman_noise.py": "c87d4bdd9c2ccd5f392aee5fc2fb13e3962fb2fa0ac1bf223e560a837e10cf67",
+    "harness/kalman_cases.py": "cbed2c79bf8ec7f91ca9f238842c10f7a2b04efe0ca0924d8d22f4dc02e8da19",
+    "harness/kalman_design.py": "c8429fcc402794fa274823ce89f951a1a5e1acbbf6681d8b3799e5923e19ba71",
+    "harness/kalman_stats.py": "2137dbe830c35816a0b3a93fffa5ccaff10ba8392e7d0c9b940c3956f10f5e0c",
+    "harness/servo_study.py": "dca945a2ff6751490c9b9030f8090de863da7266e047df29804a144c33a93137",
+    "configs/kalman-qr-selected.json": "11c546a92e951d98c937b3fb85f75b1731c42f67c3877924c38f6030e7b13ce7",
+    "configs/innovation-v1.json": "1d795e3dd5d15d42fc7e2fe1c1544ace424b83e8037531f00abdac39a0543cde",
+    "harness/innovation_study.py": "1511950474891f0f32f7784eeb615f830c2086503749802c2ad1bb9348f46577",
+    "harness/innovation_cases.py": "40ea6e4d675e8c8915e852a743cb7d70eca8a74284d632d4657a09a4371eb355",
+    "harness/innovation_selection.py": "44eed58c8011bdd52ea44510762b8ef18dfccd503b0f72909487e62f5abb844a",
+    "robot_control_lab/innovation.py": "b25d3847ef3a2a551330512f6707f4f80a68b80df180ad648251af0e47329206",
+    "configs/innovation-selected.json": "7b437e8d460ec61325b09c0c6bcfa30ada83414b15ebdf0ed488dd19788ce2cc",
+    "configs/jitter-v1.json": "03ba857b5d03f7de8ebfef60f455d6cb1bdd5fb1f05105e254109ca03d076afc",
+    "harness/jitter_cases.py": "2a6dd038e9c114d894111298edf16c1a38199b7a412716b53ec73df889c4c085",
+    "harness/jitter_probe.py": "2478b573b5de43b4bd50a2adfef58624e6de3425d5e95d26fe19fa98ba7110e0",
+    "harness/jitter_study.py": "4b44f2931bdeca3a53c7385167316605e2ab93b27c9a226eadb6c96da03d1092",
+    "harness/jitter_selection.py": "613f2bd3c25737d9382a369724cc81d2394b8d775c88b4a28403ae4616b01e64",
+    "harness/jitter_stats.py": "e35c5dad9b3b7f0b810d096a6a4c574bf6fcadf1d82f025983a53bedb5297846",
+    "robot_control_lab/speed_guard.py": "1721912bd8a28d47d3c462c70c9ed70294277655393c0d720cb31fd7035d9339"
+  },
+  "dev": {
+    "current": {
+      "du_N": 0.3303405157307226,
+      "speed_m_s": 0.040420782732493436,
+      "theta_rad": 0.0024741369508339615,
+      "omega_rad_s": 0.012724184049625156,
+      "clean": 64,
+      "failure": 0,
+      "success": 146,
+      "over": 208,
+      "recovered": 44,
+      "points": 48.312528391236604
+    },
+    "kf": {
+      "du_N": 0.2647193595164075,
+      "speed_m_s": 0.03737189987290713,
+      "theta_rad": 0.0022456725311344704,
+      "omega_rad_s": 0.018087878374819965,
+      "clean": 64,
+      "failure": 0,
+      "success": 153,
+      "over": 198,
+      "recovered": 39,
+      "points": 49.1888473439736
+    },
+    "adaptive": {
+      "du_N": 0.2473539497875795,
+      "speed_m_s": 0.037949069727794764,
+      "theta_rad": 0.0022188873061716667,
+      "omega_rad_s": 0.01068497662691678,
+      "clean": 64,
+      "failure": 0,
+      "success": 161,
+      "over": 189,
+      "recovered": 43,
+      "points": 50.166711904113505
+    },
+    "g11": {
+      "du_N": 0.21817255022905077,
+      "speed_m_s": 0.03874517690546791,
+      "theta_rad": 0.0022188729880751727,
+      "omega_rad_s": 0.010689412111091715,
+      "clean": 64,
+      "failure": 0,
+      "success": 155,
+      "over": 191,
+      "recovered": 43,
+      "points": 49.68413445001803
+    },
+    "g12": {
+      "du_N": 0.24710661412998466,
+      "speed_m_s": 0.03885519995755954,
+      "theta_rad": 0.0022188750175566427,
+      "omega_rad_s": 0.010684532904871898,
+      "clean": 64,
+      "failure": 0,
+      "success": 176,
+      "over": 143,
+      "recovered": 51,
+      "points": 51.31579498336956
+    },
+    "g13": {
+      "du_N": 0.23072657174120426,
+      "speed_m_s": 0.039355738265972516,
+      "theta_rad": 0.0022187876584511467,
+      "omega_rad_s": 0.010686647319662962,
+      "clean": 64,
+      "failure": 0,
+      "success": 173,
+      "over": 145,
+      "recovered": 50,
+      "points": 51.03997677782487
+    },
+    "g21": {
+      "du_N": 0.23766063014802732,
+      "speed_m_s": 0.03848339261554542,
+      "theta_rad": 0.0022188889780484166,
+      "omega_rad_s": 0.010686069376419876,
+      "clean": 64,
+      "failure": 0,
+      "success": 167,
+      "over": 172,
+      "recovered": 46,
+      "points": 50.646582395364305
+    },
+    "g22": {
+      "du_N": 0.23740649753722345,
+      "speed_m_s": 0.03980585858389491,
+      "theta_rad": 0.0022188194886627963,
+      "omega_rad_s": 0.010689710528644578,
+      "clean": 64,
+      "failure": 0,
+      "success": 168,
+      "over": 143,
+      "recovered": 50,
+      "points": 50.68249792124913
+    },
+    "g23": {
+      "du_N": 0.24074914244685056,
+      "speed_m_s": 0.04094989778535959,
+      "theta_rad": 0.0022188564995756863,
+      "omega_rad_s": 0.010689772668366189,
+      "clean": 64,
+      "failure": 0,
+      "success": 167,
+      "over": 143,
+      "recovered": 51,
+      "points": 50.53010486386049
+    },
+    "g31": {
+      "du_N": 0.23787658764959355,
+      "speed_m_s": 0.03846255888154253,
+      "theta_rad": 0.0022188801812226184,
+      "omega_rad_s": 0.010685997875606415,
+      "clean": 64,
+      "failure": 0,
+      "success": 167,
+      "over": 172,
+      "recovered": 46,
+      "points": 50.647761438189185
+    },
+    "g32": {
+      "du_N": 0.23729967895856552,
+      "speed_m_s": 0.03909474570559773,
+      "theta_rad": 0.002218765396077813,
+      "omega_rad_s": 0.010682915660395394,
+      "clean": 64,
+      "failure": 0,
+      "success": 172,
+      "over": 150,
+      "recovered": 51,
+      "points": 51.03072679873508
+    },
+    "g33": {
+      "du_N": 0.23756544353897258,
+      "speed_m_s": 0.03904926541567842,
+      "theta_rad": 0.0022187800857528823,
+      "omega_rad_s": 0.010682605964267247,
+      "clean": 64,
+      "failure": 0,
+      "success": 171,
+      "over": 145,
+      "recovered": 51,
+      "points": 50.97947430473132
+    }
+  },
+  "selected": "g13",
+  "parameters": {
+    "g11": {
+      "attenuation": 0.15,
+      "speed": 0.044,
+      "margin": 0.0,
+      "preview": false
+    },
+    "g12": {
+      "attenuation": 0.0,
+      "speed": 0.044,
+      "margin": 0.32,
+      "preview": false
+    },
+    "g13": {
+      "attenuation": 0.12,
+      "speed": 0.044,
+      "margin": 0.32,
+      "preview": false
+    },
+    "g21": {
+      "attenuation": 0.05,
+      "speed": 0.045,
+      "margin": 0.2,
+      "preview": false
+    },
+    "g22": {
+      "attenuation": 0.08,
+      "speed": 0.045,
+      "margin": 0.4,
+      "preview": false
+    },
+    "g23": {
+      "attenuation": 0.08,
+      "speed": 0.046,
+      "margin": 0.5,
+      "preview": false
+    },
+    "g31": {
+      "attenuation": 0.05,
+      "speed": 0.045,
+      "margin": 0.2,
+      "preview": true
+    },
+    "g32": {
+      "attenuation": 0.08,
+      "speed": 0.045,
+      "margin": 0.4,
+      "preview": true
+    },
+    "g33": {
+      "attenuation": 0.08,
+      "speed": 0.046,
+      "margin": 0.5,
+      "preview": true
+    }
+  }
+}

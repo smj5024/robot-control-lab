@@ -1,0 +1,6 @@
+{
+  "by": "Antigravity",
+  "commit": "061acea8c7a399ea67e468fa3e9b855cc856192c",
+  "passed": true,
+  "summary": "已核对固定 LQR 8、新息自适应滤波设计、开发选优及配对工况，允许执行已登记的 cart-innovation-v1 保留组。"
+}

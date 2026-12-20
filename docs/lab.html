@@ -71,6 +71,7 @@
         <div class="choices" role="group" aria-label="选择传统方案">
           <button data-method="pid" aria-pressed="true"><b>PID</b><span>串级控制<small>位置环给目标倾角，角度环给推力。</small></span></button>
           <button data-method="lqr" aria-pressed="false"><b>LQR</b><span>线性二次型调节<small>同时权衡四个状态的偏差和用力。</small></span></button>
+          <button data-method="lqg" aria-pressed="false"><b>LQG</b><span>滤波与扩展<small>卡尔曼滤波估计状态，LQR 根据估计值算推力。</small></span></button>
           <button data-method="poles" aria-pressed="false"><b>PP</b><span>极点配置<small>根据期望的响应速度和阻尼选增益。</small></span></button>
           <button data-method="mpc" aria-pressed="false"><b>MPC</b><span>模型预测控制<small>提前考虑轨道边界和推力上限。</small></span></button>
         </div>
@@ -86,14 +87,15 @@
       <div class="heading compact">
         <div><div class="eyebrow">LIVE SIMULATION</div><h2 id="title3">调参，看小车如何回中</h2></div>
         <div class="segmented" id="methods" role="group" aria-label="切换控制器">
-          <button data-controller="pid">串级 PID</button><button data-controller="lqr">离散 LQR</button>
+          <button data-controller="pid">串级 PID</button><button data-controller="lqr">离散 LQR</button><button data-controller="guard">LQG 与扩展</button>
         </div>
       </div>
       <div class="two lab">
         <aside class="board controls">
           <div class="row">
-            <label class="preset-label" for="preset">参数方案</label>
-            <select id="preset" aria-label="选择参数方案"></select>
+            <span class="preset-label" id="panel-title">控制参数</span>
+            <label class="preset-label" id="preset-label" for="preset" hidden>控制方案</label>
+            <select id="preset" aria-label="选择控制方案" hidden></select>
             <button id="reset" class="text-btn">重置</button>
           </div>
           <div id="initial"></div>
@@ -103,8 +105,9 @@
         <div class="board monitor">
           <div class="row readings">
             <div><span>车位</span><b id="x"></b> m</div>
+            <div id="speed-read" hidden><span>真车速</span><b id="vcm"></b> cm/s</div>
             <div><span>杆角</span><b id="angle"></b> °</div>
-            <div><span>推力</span><b id="force"></b> N</div>
+            <div><span id="force-label">推力</span><b id="force"></b> N<small id="delta-tag" hidden></small></div>
             <span class="badge" id="state"></span>
           </div>
           <div id="stage" role="img" aria-label="倒立摆实时轨迹动画"></div>
@@ -119,14 +122,14 @@
           </div>
           <div class="row chart-options">
             <div class="plot-choice" role="group" aria-label="轨迹指标">
-              <button data-trace="angleDeg">杆角 °</button><button data-trace="x">车位 m</button><button data-trace="force">推力 N</button>
+              <button data-trace="vCm" hidden>真车速 cm/s</button><button data-trace="angleDeg">杆角 °</button><button data-trace="x">车位 m</button><button data-trace="force">推力 N</button><button id="zoom-trace" type="button" hidden aria-pressed="false">末 2 秒</button>
             </div>
             <small id="summary"></small>
           </div>
           <div id="trace" aria-label="单次仿真全程轨迹"></div>
         </div>
       </div>
-      <p class="footnote">单次无噪声仿真 · 控制 15 Hz · 物理步进 750 Hz · 最后 8 拍的车位、车速、杆角和角速度都在稳定范围内才达标。</p>
+      <p class="footnote" id="lab-footnote">单次无噪声仿真 · 控制 15 Hz · 物理步进 750 Hz · 最后 8 拍的车位、车速、杆角和角速度都在稳定范围内才达标。</p>
     </section>
 
     <section class="slide" id="slide-4" aria-labelledby="title4" hidden>
@@ -170,8 +173,14 @@
           <p id="curve-caption"></p>
         </article>
         <article class="board final-scores">
-          <div class="row"><h3>冻结后的正式对照</h3><span class="badge">96 个工况</span></div>
+          <div class="row"><h3>冻结后的正式对照</h3><span class="badge" id="bench-badge">96 个工况</span></div>
           <div class="row score-head">
+            <span>正式协议</span>
+            <div class="plot-choice" id="bench-switch" role="group" aria-label="切换正式对照">
+              <button data-bench="servo" aria-pressed="true">96 例基线</button><button data-bench="jitter" aria-pressed="false">1,536 例抗扰</button>
+            </div>
+          </div>
+          <div class="row score-head" id="seed-row">
             <span>训练种子</span><div class="plot-choice" id="seeds" role="group" aria-label="训练种子">
               <button data-seed="11">11</button><button data-seed="22">22</button><button data-seed="33">33</button>
             </div>
@@ -181,12 +190,16 @@
             <tbody></tbody>
           </table>
           <p id="evaluation"></p>
-          <div class="rubric">
+          <div class="rubric" id="rubric-servo">
             <span>跟踪 <b>40</b></span><span>达标 <b>25</b></span><span>回中 <b>15</b></span><span>用力 <b>10</b></span><span>平稳 <b>10</b></span>
+          </div>
+          <div class="jitter-foot" id="jitter-foot" hidden>
+            <p id="jitter-tradeoff"></p>
+            <a class="text-btn" href="?policy=guard#slide-3">去第 3 页 LQG 与扩展 →</a>
           </div>
         </article>
       </div>
-      <p class="footnote">开发组用于选择参数。正式组沿用 servo-v1 的独立工况，校准会缩放输入和输出推力，保留原有权重。</p>
+      <p class="footnote">开发组用于选择参数。96 例沿用 servo-v1 独立工况，1,536 例为 cart-jitter-v1 独立保留组，两套协议分开呈现、不混算。</p>
     </section>
   </main>
 

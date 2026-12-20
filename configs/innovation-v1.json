@@ -1,0 +1,14 @@
+{
+  "id": "cart-innovation-v1",
+  "dev": {"pairs": 24, "initial": 175031, "sensor": 175100},
+  "holdout": {"pairs": 96, "initial": 275031, "sensor": 275100},
+  "groups": ["clean", "noise10", "noise15", "noise20", "changed", "pulse"],
+  "pulses_N": [1.6, 2.0, 2.6, 3.2],
+  "bootstrap": {"seed": 7538031, "draws": 4000},
+  "design": {
+    "quiet_force_std_N": [0.005, 0.025, 0.060],
+    "arrival": [0.00005, 0.001, 0.01],
+    "persistence": 0.65,
+    "shock_std_N": 2.0
+  }
+}
