@@ -1,0 +1,153 @@
+{
+  "id": "cart-innovation-v1",
+  "sources": {
+    "harness/servo_cases.py": "6c907f3e4973d1aedc5912bd2f9153db52ac344882fac95f4947de2048054034",
+    "harness/servo_design.py": "41ac1701dd466227a1e23b6f65d78fe0fe2cac866b12a7ba5640c2acb82deca3",
+    "harness/servo_score.py": "f8949efeca55f6c03999b798f0c0af628f65929be78a908f9d70e1e0e4883514",
+    "harness/servo_tune.py": "773c4f3b14c375b41d99d3115c321a280b871b6bf75ac6a532be057a663216f2",
+    "robot_control_lab/regulators.py": "e2eec95c7de3820644cc6b559c825426810131d326edf87c4a18a6a360ab5237",
+    "robot_control_lab/linear.py": "e2dd92e7747ae2a77c4f32794a55fff5cae4e4475c3c1d39d6645ee155d18593",
+    "robot_control_lab/observer.py": "ac4e974ad9e590f65e956dc129989dd830f1cfc78276f707cad53b092843aca0",
+    "robot_control_lab/precision.py": "d3f7e5692cbc53b3e447c69f9b5e3a8d73b4e0a162d53261a099be35fa814384",
+    "robot_control_lab/precision_study.py": "bbfa003f8161f7768185892c23154c19985273b4aaeb6a4f064c188180dc98e6",
+    "robot_control_lab/models/__init__.py": "cf8dd7507e8b6d5918d1d6dd061c99cad0f5e0852bdc911da9405b986df8e45e",
+    "robot_control_lab/models/_common.py": "e60c25217dd8a16788583ec68c950c13bebd39cf5a43c56b9009073306023cb8",
+    "robot_control_lab/models/cartpole.py": "a66cc1e61debc8b2f0dc5c319c5a2c83c1f8a5f1efa123d989d801471dfc3636",
+    "robot_control_lab/simulation.py": "a64d44b29e0732552c8c593a8ed2ade3a54f2e04ced2325917d8267a41749367",
+    "robot_control_lab/study.py": "22768a3a027d26fb64e150472cf849099f3de403118b16027306a07778cee3dc",
+    "robot_control_lab/cases.py": "75e98c840cec6783576aee418881f76e7aafcb5f7353b72950d891197af9a3e3",
+    "robot_control_lab/metrics.py": "a650ab6412014dfd65976257eda4b986069d5f6f3cdacfc96713ae52a136da50",
+    "controllers/traditional/pid.py": "cd20602db25ce1c68a1ea6e04ac5d6c988c7e68659d642c3d56f3f57bb1fee4f",
+    "controllers/traditional/lqr.py": "517d8e065eaa40afb6997d4fdd1b90fed8faefcffb27b89e23c8246d9e2b7056",
+    "harness/benchmarks/cartpole.py": "48001dd262f2906eb5fb03770436acc82964ebd360c925cd865825a20dad7a95",
+    "harness/estimation_cases.py": "3c8c36692ed2837ac9768ef29f8bd77e7689023498f460678efe356bdc3d712f",
+    "harness/estimation_score.py": "a5d3f486cef462e59333ba104e1844bcbf986ae58e5e907bbe3c5b3e7048522d",
+    "harness/estimation_study.py": "ce0c3bf4182401f04a70872ac2dfebadda94276a3a02690e3628a607db1fa69d",
+    "robot_control_lab/cart_filters.py": "fb5248e7dc3c20ee6e13db2681b45a6f41fc6b8d90605f1232c9e01654bf90ed",
+    "robot_control_lab/controls.py": "b2ba29e9a94cce840ac05ee988d367f38c302f5c6f1984756e1787ae5850af71",
+    "robot_control_lab/core.py": "9df1f117b338bfa9933aca1fe50e0a240385b8bff6b456af92c5ce5e9affbfd7",
+    "configs/kalman-qr-v1.json": "44902f0df8fad434e3df484c20b8cf2adae537761cb29586cc1cb700341b1d40",
+    "configs/cart-estimation-dev-v1.json": "23d78637dea1ced074df83f7a9ba61f18693aa085dab656e72e0e4f6038ac15c",
+    "configs/servo-v1.json": "54229a64e447b0e3e0f859aafe2756a4ff1f38f3e340653113a3a480d562384d",
+    "harness/kalman_study.py": "5fabb8fae9afe2fce12051f3aeeae2a631dbb04b711098aed08b3db091d7a491",
+    "robot_control_lab/kalman_noise.py": "c87d4bdd9c2ccd5f392aee5fc2fb13e3962fb2fa0ac1bf223e560a837e10cf67",
+    "harness/kalman_cases.py": "cbed2c79bf8ec7f91ca9f238842c10f7a2b04efe0ca0924d8d22f4dc02e8da19",
+    "harness/kalman_design.py": "c8429fcc402794fa274823ce89f951a1a5e1acbbf6681d8b3799e5923e19ba71",
+    "harness/kalman_stats.py": "2137dbe830c35816a0b3a93fffa5ccaff10ba8392e7d0c9b940c3956f10f5e0c",
+    "harness/servo_study.py": "dca945a2ff6751490c9b9030f8090de863da7266e047df29804a144c33a93137",
+    "configs/kalman-qr-selected.json": "11c546a92e951d98c937b3fb85f75b1731c42f67c3877924c38f6030e7b13ce7",
+    "configs/innovation-v1.json": "1d795e3dd5d15d42fc7e2fe1c1544ace424b83e8037531f00abdac39a0543cde",
+    "harness/innovation_study.py": "1511950474891f0f32f7784eeb615f830c2086503749802c2ad1bb9348f46577",
+    "harness/innovation_cases.py": "40ea6e4d675e8c8915e852a743cb7d70eca8a74284d632d4657a09a4371eb355",
+    "harness/innovation_selection.py": "44eed58c8011bdd52ea44510762b8ef18dfccd503b0f72909487e62f5abb844a",
+    "robot_control_lab/innovation.py": "b25d3847ef3a2a551330512f6707f4f80a68b80df180ad648251af0e47329206"
+  },
+  "dev": {
+    "current": {
+      "theta_rad": 0.00235816378747364,
+      "omega_rad_s": 0.011451740358569917,
+      "recovery_rate": 0.7083333333333334,
+      "success_rate": 0.5,
+      "failures": 0,
+      "clean_misses": 0,
+      "points": 52.41816109673388
+    },
+    "kf": {
+      "theta_rad": 0.0021627064040117445,
+      "omega_rad_s": 0.018527478590142425,
+      "recovery_rate": 0.625,
+      "success_rate": 0.4861111111111111,
+      "failures": 0,
+      "clean_misses": 0,
+      "points": 52.18335328352404
+    },
+    "a11": {
+      "theta_rad": 0.002119340739102352,
+      "omega_rad_s": 0.010016271169890675,
+      "recovery_rate": 0.7291666666666666,
+      "success_rate": 0.4652777777777778,
+      "failures": 0,
+      "clean_misses": 0,
+      "points": 51.986119166338845
+    },
+    "a12": {
+      "theta_rad": 0.002118726973752799,
+      "omega_rad_s": 0.009999957090640551,
+      "recovery_rate": 0.7291666666666666,
+      "success_rate": 0.4652777777777778,
+      "failures": 0,
+      "clean_misses": 0,
+      "points": 52.001864556175505
+    },
+    "a13": {
+      "theta_rad": 0.002118733249372296,
+      "omega_rad_s": 0.010080616308545018,
+      "recovery_rate": 0.7083333333333334,
+      "success_rate": 0.4548611111111111,
+      "failures": 0,
+      "clean_misses": 0,
+      "points": 51.70321211835944
+    },
+    "a21": {
+      "theta_rad": 0.002118937338780853,
+      "omega_rad_s": 0.010020676292101252,
+      "recovery_rate": 0.6875,
+      "success_rate": 0.46875,
+      "failures": 0,
+      "clean_misses": 0,
+      "points": 52.10913921480474
+    },
+    "a22": {
+      "theta_rad": 0.0021186992699816923,
+      "omega_rad_s": 0.01000660968536306,
+      "recovery_rate": 0.6875,
+      "success_rate": 0.46875,
+      "failures": 0,
+      "clean_misses": 0,
+      "points": 52.11636023549074
+    },
+    "a23": {
+      "theta_rad": 0.0021188833830783783,
+      "omega_rad_s": 0.010103697736313894,
+      "recovery_rate": 0.6875,
+      "success_rate": 0.46875,
+      "failures": 0,
+      "clean_misses": 0,
+      "points": 52.10872835127091
+    },
+    "a31": {
+      "theta_rad": 0.0021202255354178193,
+      "omega_rad_s": 0.010315438850492919,
+      "recovery_rate": 0.7083333333333334,
+      "success_rate": 0.4722222222222222,
+      "failures": 0,
+      "clean_misses": 0,
+      "points": 52.18854653562826
+    },
+    "a32": {
+      "theta_rad": 0.002120075836475383,
+      "omega_rad_s": 0.010308172615442944,
+      "recovery_rate": 0.7083333333333334,
+      "success_rate": 0.4722222222222222,
+      "failures": 0,
+      "clean_misses": 0,
+      "points": 52.1915820457122
+    },
+    "a33": {
+      "theta_rad": 0.0021200522997753945,
+      "omega_rad_s": 0.01039094007696064,
+      "recovery_rate": 0.7083333333333334,
+      "success_rate": 0.46875,
+      "failures": 0,
+      "clean_misses": 0,
+      "points": 52.0946992103125
+    }
+  },
+  "selected": "a12",
+  "parameters": {
+    "quiet_force": 0.005,
+    "arrival": 0.001,
+    "persistence": 0.65,
+    "shock_std": 2.0
+  }
+}

@@ -15,6 +15,10 @@ cart-kalman-qr-v1 延续 LQR 8，以 288 个新开发工况比较九组固定协
 原 KF 通过 308 例，q22 通过 318 例。外力恢复 58 → 74 例，纯噪声角速度估计
 稍差，保留原默认观测器。摘要见 docs/experiments/kalman-qr.md。
 
+cart-innovation-v1 固定 LQR 8，对照原观测器及 q22。288 个新开发工况中
+a12 的两项角度估计及外力恢复领先，但只通过 134 例，原观测器 144 例，q22 为 140 例。
+已冻结 a12，独立预审前不得运行新保留组。默认观测器不变。
+
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
 cubini-landscape.js，镜头与播放由 spirit-reels.js 和 spirit.js 负责。
@@ -41,6 +45,8 @@ python -m harness.kalman_study --out runs/my-kf-dev --workers 4
 python -m harness.kalman_study --verify runs/my-kf-dev --workers 4
 python -m harness.kalman_study --holdout --out runs/my-kf-check --workers 4
 python -m harness.kalman_study --holdout --verify runs/my-kf-check --workers 4
+python -m harness.innovation_study --out runs/my-innovation-dev --workers 4
+python -m harness.innovation_study --verify runs/my-innovation-dev --workers 4
 python -m robot_control_lab compare --out runs/my-benchmark
 python -m robot_control_lab verify runs/my-benchmark
 ```
@@ -63,7 +69,7 @@ python -m robot_control_lab verify runs/my-benchmark
 ## 下一步
 
 先核实分支和独立终审。固定协方差的保留组已用，仅供复验。后续应另建开发与保留组，
-评估突发外力下按预测偏差调整过程噪声，同时检查平静时的角速度精度。
+新息实验先核对开发摘要与冻结文件，预审通过后按协议运行保留组并报告四项目标。
 锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。
