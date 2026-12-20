@@ -89,7 +89,7 @@ def test_new_cases() -> None:
 def test_selection_guards() -> None:
     """无入参。超限和未恢复不可用高成功率掩盖，并列时保留原 KF。"""
     candidates = [f"q{i}" for i in range(9)]
-    report = {}
+    report: dict[str, dict] = {}
     for group in ("clean", "noise", "changed", "pulse", "all"):
         report[group] = {
             "replay": {

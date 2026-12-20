@@ -52,7 +52,7 @@ def theory(plant: StateSpace, policy: MatrixLQR, noise: CartNoise) -> np.ndarray
 
     # 未知水平力不出现在估计器的输入中。单位脉冲持续 4 拍，观察其后 2 秒。
     impact = np.vstack([b, -residual @ b]).ravel()
-    delta = np.zeros(8)
+    delta: np.ndarray = np.zeros(8)
     energy = 0.0
     for step in range(34):
         delta = system @ delta
