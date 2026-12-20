@@ -1,0 +1,16 @@
+{
+  "id": "cart-kalman-qr-v1",
+  "dev": {"pairs": 24, "initial": 450031, "sensor": 450100},
+  "holdout": {"pairs": 64, "initial": 950031, "sensor": 950100},
+  "groups": ["clean", "noise10", "noise15", "noise20", "changed", "pulse"],
+  "pulses_N": [1.8, 2.4, 3.0, 2.1],
+  "bootstrap": {"seed": 451021, "draws": 4000},
+  "design": {
+    "force_std_N": [0.005, 0.035, 0.14],
+    "impulse_weights": [0.02, 0.25, 1.5],
+    "bounds": [[0.0003, 0.15], [0.0009, 0.30], [0.0005, 0.6],
+               [0.4, 2.5], [0.4, 2.5], [0.4, 2.5]],
+    "iterations": 60,
+    "pure_noise_limit": 1.05
+  }
+}

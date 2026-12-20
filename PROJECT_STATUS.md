@@ -10,6 +10,10 @@
 和 864 次通道诊断。三档噪声下现有观测器通过 43/144，KF 与 EKF 各 46/144。
 未知脉冲下递推滤波恢复较差，保留现有默认方案。这批仅作开发对照。
 
+cart-kalman-qr-v1 延续 LQR 8，以 288 个新开发工况比较九组固定协方差及原观测器、
+原 KF、EKF。按预先约定的角度误差、恢复和闭环规则冻结 q22。预审和独立验证
+完成前不据此替换原方案。
+
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
 cubini-landscape.js，镜头与播放由 spirit-reels.js 和 spirit.js 负责。
@@ -32,6 +36,8 @@ python -m pytest -q
 python -m harness.servo_tune --replay
 python -m harness.estimation_study --out runs/my-estimation
 python -m harness.estimation_study --verify runs/my-estimation
+python -m harness.kalman_study --out runs/my-kf-dev --workers 4
+python -m harness.kalman_study --verify runs/my-kf-dev --workers 4
 python -m robot_control_lab compare --out runs/my-benchmark
 python -m robot_control_lab verify runs/my-benchmark
 ```
@@ -52,7 +58,8 @@ python -m robot_control_lab verify runs/my-benchmark
 
 ## 下一步
 
-先核实分支检查和独立复验状态。倒立摆后续在新开发工况验证摆角、角速度降噪与
-未知外力响应，再评估向简化轮足迁移和设计独立留出组。锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
+先核实分支检查和协方差整定预审。核对开发组 summary.json 中的 selection 与冻结
+配置，预审通过后才能运行新保留组。完成独立验证再讨论轮足迁移。
+锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。
