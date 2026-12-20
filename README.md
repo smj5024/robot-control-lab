@@ -51,6 +51,19 @@ python -m harness.estimation_study --out runs/my-estimation
 python -m harness.estimation_study --verify runs/my-estimation
 ```
 
+### 卡尔曼滤波的 Q、R 整定
+
+[九套候选与独立验证](docs/experiments/kalman-qr.md)保持 LQR 8 不变。
+新保留组中，调优 KF 比原 KF 多通过 10/768 例，成功率差的 95% 区间跨零。
+脉冲后的恢复例数从 58/128 增至 74/128，纯噪声下角速度误差增加 4.38%。
+现有观测器仍然保留。复算需包含预审提交的 Git 历史。
+
+```shell
+python -m harness.kalman_study --out runs/my-kf-dev --workers 4
+python -m harness.kalman_study --holdout --out runs/my-kf-check --workers 4
+python -m harness.kalman_study --holdout --verify runs/my-kf-check --workers 4
+```
+
 ## 倒立摆专项（上一版）
 
 用统一估计器比较 PID、LQR、原始网络、校准后的 PPO 和 SAC。

@@ -11,8 +11,9 @@
 未知脉冲下递推滤波恢复较差，保留现有默认方案。这批仅作开发对照。
 
 cart-kalman-qr-v1 延续 LQR 8，以 288 个新开发工况比较九组固定协方差及原观测器、
-原 KF、EKF。按预先约定的角度误差、恢复和闭环规则冻结 q22。预审和独立验证
-完成前不据此替换原方案。
+原 KF、EKF。按预先约定的角度误差、恢复和闭环规则冻结 q22。预审 d669f03 后运行 768 个独立工况。
+原 KF 通过 308 例，q22 通过 318 例。外力恢复 58 → 74 例，纯噪声角速度估计
+稍差，保留原默认观测器。摘要见 docs/experiments/kalman-qr.md。
 
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
@@ -38,6 +39,8 @@ python -m harness.estimation_study --out runs/my-estimation
 python -m harness.estimation_study --verify runs/my-estimation
 python -m harness.kalman_study --out runs/my-kf-dev --workers 4
 python -m harness.kalman_study --verify runs/my-kf-dev --workers 4
+python -m harness.kalman_study --holdout --out runs/my-kf-check --workers 4
+python -m harness.kalman_study --holdout --verify runs/my-kf-check --workers 4
 python -m robot_control_lab compare --out runs/my-benchmark
 python -m robot_control_lab verify runs/my-benchmark
 ```
@@ -47,8 +50,9 @@ python -m robot_control_lab verify runs/my-benchmark
 四模型基准应有 768 回合。核对正式组请按 harness/PROTOCOL.md 使用带预审提交的
 完整 Git 历史。配置和校验清单在 configs，评测必须使用新输出路径。
 
-`check` 只检查工程规范与冻结文件。正式组在运行及复验前，另查
-`configs/servo-approval.json` 记录的独立预审提交，缺记录或依赖有改动时停止。
+`check` 只检查工程规范与冻结文件。servo-v1 和 KF 评测分别核对
+`configs/servo-approval.json` 和 `configs/kalman-qr-approval.json` 的独立预审提交，
+缺记录或依赖有改动时停止。
 预审仅允许复算该版实验。提交合入还需独立终审、CI 通过和产品负责人授权。
 训练中断仅在配置相同且断点完备时用原目录和 `--resume`。
 
@@ -58,8 +62,8 @@ python -m robot_control_lab verify runs/my-benchmark
 
 ## 下一步
 
-先核实分支检查和协方差整定预审。核对开发组 summary.json 中的 selection 与冻结
-配置，预审通过后才能运行新保留组。完成独立验证再讨论轮足迁移。
+先核实分支和独立终审。固定协方差的保留组已用，仅供复验。后续应另建开发与保留组，
+评估突发外力下按预测偏差调整过程噪声，同时检查平静时的角速度精度。
 锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。
