@@ -53,10 +53,27 @@
       },
     },
   };
+  // 来自 docs/experiments/jitter.md 的独立 1,536 例保留组对照，与左侧 96 例不混算。
+  const jitterOfficial = Object.freeze({
+    rows: [
+      ["原观测器", "524 (34.11%)", "164", "0.3282", "4.01"],
+      ["固定 q22", "533 (34.70%)", "135", "0.2625", "3.69"],
+      ["自适应 a12", "548 (35.68%)", "165", "0.2446", "3.71"],
+      ["a12 + g13", "604 (39.32%)", "188", "0.2282", "3.85"],
+    ],
+    summary:
+      "固定 LQR 8 与 a12。相对 a12，通过率 +3.65 百分点（95% 区间 +2.08 至 +5.34），" +
+      "外力恢复 +8.98 百分点（+5.47 至 +12.89），末 30 拍推力差 −6.70%，" +
+      "闭环摆角/角速度估计仅增 0.0015%/0.0297%（容差 0.25% 内）。",
+    tradeoff:
+      "代价：末 30 拍车速 RMS +3.62%，末 8 拍 95 分位车速峰值 12.05 → 12.43 cm/s，" +
+      "位置/摆角/角速度超限各增 49/17/39 例；保留原默认观测器，与 96 例基线分开报告。",
+  });
   let method = "ppo";
   let metric = "success";
   let seed = 11;
   let point = 0;
+  let bench = "servo";
   const steps = i => ((i+1)*2048).toLocaleString("en-US");
 
   // 同一个画线函数也用于调参页。图宽按浏览器实际布局计算，窄屏下保留刻度字号。
@@ -84,25 +101,66 @@
       lines += `<text x="${x(i)}" y="${h-3}" text-anchor="${anchor}">${xLabel(i)}</text>`;
     }
     if (lo<0 && hi>0) lines += `<path d="M${left} ${y(0)}H${w-right}" stroke="#537085"/>`;
+    // 可选限值参考带（仅绘虚线，不叠重复图内文字）与次级对照曲线，兼容原有调用。
+    let bands = "";
+    if (options.bands) {
+      for (const b of options.bands) {
+        const val = typeof b === "number" ? b : b.value;
+        if (val < lo || val > hi) continue;
+        const bc = typeof b === "number" ? "#70e5be" : (b.color || "#70e5be");
+        bands += `<path d="M${left} ${y(val)}H${w-right}" stroke="${bc}" stroke-dasharray="6 4" stroke-width="1.35" opacity=".82"/>`;
+      }
+    }
+    let compareLine = "";
+    const compare = options.compare;
+    const compareColor = options.compareColor || "#ffa969";
+    if (compare && compare.length) {
+      const cpath = compare.map((v, i) => {
+        if (!i) return "M" + x(i) + " " + y(v);
+        return options.hold ? "H" + x(i) + "V" + y(v) : "L" + x(i) + " " + y(v);
+      }).join(" ");
+      compareLine = `<path d="${cpath}" fill="none" stroke="${compareColor}" stroke-width="1.75" stroke-dasharray="5 4" stroke-linejoin="round" opacity=".88"/>`;
+    }
     const dots = xlabelAt ? values.map((v,i) =>
       `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${color}"/>`).join("") : "";
     const foot = y(Math.max(lo,Math.min(hi,0)));
+    const clipId = host.id + "-clip";
+    const clampY = v => y(Math.max(lo, Math.min(hi, v)));
     host.innerHTML = `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" aria-hidden="true">
-      <defs><linearGradient id="${fill}" x1="0" y1="0" x2="0" y2="1">
-        <stop stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity=".015"/>
-      </linearGradient></defs>
+      <defs>
+        <linearGradient id="${fill}" x1="0" y1="0" x2="0" y2="1">
+          <stop stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity=".015"/>
+        </linearGradient>
+        <clipPath id="${clipId}"><rect x="${left}" y="${top - 2}" width="${Math.max(1, w - left - right)}" height="${Math.max(1, base - top + 4)}"/></clipPath>
+      </defs>
       <g fill="#96afc4" font-size="12" font-family="Consolas,monospace">${lines}</g>
-      <path d="${path}V${foot}H${left}Z" fill="url(#${fill})"/>
-      <path d="${path}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round"/>
-      ${dots}<g class="cursor" stroke="${color}">
+      <g clip-path="url(#${clipId})">
+        ${bands}
+        <path d="${path}V${foot}H${left}Z" fill="url(#${fill})"/>
+        ${compareLine}
+        <path d="${path}" fill="none" stroke="${color}" stroke-width="2.4" stroke-linejoin="round"/>
+        ${dots}
+      </g>
+      <g class="cursor" stroke="${color}">
         <path d="M0 ${top}V${base}" stroke-dasharray="4 3" stroke-opacity=".86"/>
-        <circle r="5" stroke-width="2.5" fill="#081829"/>
+        ${compare ? `<circle class="cursor-ref" r="4" stroke="${compareColor}" stroke-width="2" fill="#081829"/>` : ""}
+        <circle class="cursor-main" r="5" stroke-width="2.5" fill="#081829"/>
       </g></svg>`;
     const cursor = host.querySelector(".cursor");
+    const mainDot = cursor.querySelector(".cursor-main");
+    const refDot = cursor.querySelector(".cursor-ref");
     return {
-      set(i,v) {
+      set(i,v,cv) {
         cursor.setAttribute("transform", "translate("+x(i)+" 0)");
-        cursor.querySelector("circle").setAttribute("cy",y(v));
+        mainDot.setAttribute("cy",clampY(v));
+        if (refDot) {
+          if (cv === undefined || !Number.isFinite(cv)) {
+            refDot.setAttribute("visibility", "hidden");
+          } else {
+            refDot.setAttribute("visibility", "visible");
+            refDot.setAttribute("cy", clampY(cv));
+          }
+        }
       },
       index(px) {
         return Math.max(0,Math.min(1,(px-host.getBoundingClientRect().left-left)/(w-left-right)));
@@ -154,17 +212,48 @@
   }
 
   function renderScores() {
+    const jitter = bench === "jitter";
+    document.querySelectorAll("[data-bench]").forEach(b => {
+      b.setAttribute("aria-pressed", b.dataset.bench === bench);
+    });
+    const badge = el("bench-badge");
+    if (badge) badge.textContent = jitter ? "1,536 个工况 · 独立协议" : "96 个工况";
+    const seedRow = el("seed-row");
+    if (seedRow) seedRow.hidden = jitter;
+    const rubric = el("rubric-servo");
+    if (rubric) rubric.hidden = jitter;
+    const jitterFoot = el("jitter-foot");
+    if (jitterFoot) jitterFoot.hidden = !jitter;
+
+    const head = el("scores").querySelector("thead");
+    const body = el("scores").querySelector("tbody");
+    if (jitter) {
+      head.innerHTML = "<tr><th>方案</th><th>通过 /1536</th><th>恢复 /256</th><th>抖动 N</th><th>车速 cm/s</th></tr>";
+      body.innerHTML = jitterOfficial.rows.map(([label, pass, rec, du, spd]) =>
+        `<tr><td>${label}</td><td>${pass}</td><td>${rec}</td><td>${du}</td><td>${spd}</td></tr>`).join("");
+      el("evaluation").textContent = jitterOfficial.summary;
+      const tradeoff = el("jitter-tradeoff");
+      if (tradeoff) tradeoff.textContent = jitterOfficial.tradeoff;
+      return;
+    }
+
     const item = history[method], name = method.toUpperCase();
     const [passed, score, calibrated] = item.official[seed];
     const rows = [
       ["PID 2",77,65.12],["LQR 8",77,65.17],
       ["原始 "+name,passed,score],["校准 "+name,78,calibrated],
     ];
-    el("scores").querySelector("tbody").innerHTML = rows.map(([label,n,total]) =>
+    head.innerHTML = "<tr><th>控制器</th><th>达标数</th><th>综合分</th></tr>";
+    body.innerHTML = rows.map(([label,n,total]) =>
       `<tr><td>${label}</td><td>${n} / 96</td><td>${total.toFixed(2)}</td></tr>`).join("");
     el("seeds").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed",+b.dataset.seed===seed));
     el("evaluation").textContent = name+" 选中第 "+item.selected[seed].toLocaleString("en-US")+
       " 步。校准后比 LQR 多通过 1 例，LQR 的综合分仍更高。";
+  }
+
+  function setBench(value) {
+    bench = value === "jitter" ? "jitter" : "servo";
+    renderScores();
   }
 
   function setMethod(value) {
@@ -199,11 +288,14 @@
   el("seeds").addEventListener("click",e => {
     if (e.target.dataset.seed) { seed = +e.target.dataset.seed; renderScores(); }
   });
+  document.querySelectorAll("[data-bench]").forEach(b => {
+    b.addEventListener("click", () => setBench(b.dataset.bench));
+  });
   el("checkpoint-slider").oninput = e => inspect(+e.target.value);
   el("curve").onpointermove = e => {
     if (e.pointerType === "mouse") inspect(Math.round(15*plot.index(e.clientX)));
   };
   el("curve").onclick = e => inspect(Math.round(15*plot.index(e.clientX)));
   setMethod("ppo");
-  window.LabLearning = {graph,renderPlot,setMethod};
+  window.LabLearning = {graph,renderPlot,setMethod,setBench};
 })();

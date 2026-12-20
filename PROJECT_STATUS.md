@@ -30,9 +30,12 @@ Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini
 cubini-landscape.js，镜头与播放由 spirit-reels.js 和 spirit.js 负责。
 运动轨迹和简化接触只供方案展示，不进入正式实验。
 
-五页演示使用 PID 2 与 LQR 8 作为默认基线。PID 7 与 LQR 6 仅作复调对照。
-第三页是单次无噪声仿真，第五页分开展示训练曲线与正式成绩。协议、计分和权重保持原值。
-实际版本看 `git log -1`，分支差异看 `git log --oneline origin/main..HEAD`。
+五页演示（docs/lab.html）保留 PID 2 与 LQR 8 作为默认调参基线（PID 7 与 LQR 6 仅作复调对照），
+并在第二页新增固定 LQR 8 + 自适应卡尔曼 a12 + 推力修正 g13 入口与因果控制链图，第三页新增可直达
+（`?policy=guard#slide-3`）的固定 LQR 8 带噪模式，可在同一初态与固定种子可复现噪声下逐拍运行并对比
+a12、a12 + g13 与 q22，查看真车速（含 ±5 cm/s 限值）与推力修正前后差别（教学单次与正式实验明确区分）。
+第五页默认展示训练曲线与 servo-v1 的 96 例成绩，可切换查看 cart-jitter-v1 的 1,536 例独立对照及代价，
+不与原评分混合。协议、计分和权重保持原值。实际版本看 `git log -1`，分支差异看 `git log --oneline origin/main..HEAD`。
 研发使用 codex/dev，独立复验和合并以最新提交为准。
 
 ## 复现与检查
@@ -77,8 +80,9 @@ python -m robot_control_lab verify runs/my-benchmark
 预审仅允许复算该版实验。提交合入还需独立终审、CI 通过和产品负责人授权。
 训练中断仅在配置相同且断点完备时用原目录和 `--resume`。
 
-网站改动另运行 `node tools/check_cubini_motion.cjs docs/cubini-motion.js`，
-打开 docs/index.html 检查越野撑起、六轮对接和起落收轮，切换投影并拖动时间轴。
+网站改动另运行 `node tools/check_cubini_motion.cjs docs/cubini-motion.js` 与
+`node tools/check_lab_sim.cjs docs/lab-sim.js docs/lab-art.js`，
+打开 docs/index.html 与 docs/lab.html 检查三维演示及五页带噪对照，切换投影、方案并拖动时间轴。
 发布清单见 .github/workflows/pages.yml，离线副本也要包含 vendor 和许可文件。
 
 ## 下一步
