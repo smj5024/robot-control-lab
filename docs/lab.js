@@ -6,7 +6,7 @@
   const policies = {
     pid: ["串级 PID","先根据车位偏差给出目标倾角，再让角度环驱动小车追上摆杆。"],
     lqr: ["离散 LQR","把车位、车速、杆角和角速度一起反馈。提高用力代价后，控制器会更节制地施力。"],
-    guard: ["固定 LQR 8 + a12 + g13","保持 LQR 8 增益不变，先由新息自适应 a12 滤波并识别外力，再由 g13 在近静止区削弱噪声抖动、软限预测车速。"],
+    lqg: ["LQG 及其扩展","标准 LQG 用卡尔曼滤波从带噪测量估计状态，再由 LQR 计算推力。图中还加入了自适应滤波和推力修正，仿真含非线性动力学与推力限幅。"],
     poles: ["极点配置","先指定希望系统多快回稳，再计算反馈增益。适合对响应速度有明确要求的任务。"],
     mpc: ["模型预测控制","预测未来几拍的动作和位置，每次只执行第一拍。适合需要同时处理多种约束的任务。"],
   };
@@ -19,35 +19,24 @@
   $("matrix").onclick = e => { if (e.target === $("matrix")) $("matrix").close(); };
 
   function describe(key) {
-    const available = key === "pid" || key === "lqr" || key === "guard";
-    all("[data-method]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.method===key));
-    $("method-title").textContent = policies[key][0];
+    const k = key === "guard" ? "lqg" : key;
+    const available = k === "pid" || k === "lqr" || k === "lqg";
+    all("[data-method]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.method===k));
+    $("method-title").textContent = policies[k][0];
     $("tested").textContent = available ? "已接入仿真" : "方法示意";
-    $("loop").innerHTML = LabArt.classic(key);
-    $("loop").setAttribute("aria-label",policies[key].join("。"));
-    $("method-caption").textContent = policies[key][1];
+    $("loop").innerHTML = LabArt.classic(k);
+    $("loop").setAttribute("aria-label",policies[k].join("。"));
+    $("method-caption").textContent = policies[k][1];
     $("try-method").hidden = !available;
     if (available) {
-      $("try-method").textContent = key === "guard" ? "去带噪对比 →" : "试调参数 →";
-      $("try-method").href = "?policy="+key+"#slide-3";
+      $("try-method").textContent = k === "lqg" ? "去 LQG 与扩展 →" : "试调参数 →";
+      $("try-method").href = "?policy="+(k === "lqg" ? "guard" : k)+"#slide-3";
     }
   }
   all("[data-method]").forEach(b=>b.onclick=()=>describe(b.dataset.method));
   describe("pid");
 
-  // 2026-12-17 独立复调开发组排名第一的两组候选。原基线仍使用 LabSim.defaults。
-  const challenger = {
-    pid: {
-      position_kp:.17564550724637681, position_ki:.0001, position_kd:.17652173913043478,
-      angle_kp:57.5, angle_kd:14.1, tilt_limit_rad:.24434609527920614,
-    },
-    lqr: {
-      q_position:2.53968253968254, q_velocity:.10457516339869281,
-      q_angle:1.3445378151260505, q_omega:.011204481792716603,r_force:.007469654528478058,
-    },
-  };
-
-  // Q 和 R 跨多个数量级，滑块按对数移动，数字输入保留物理值。
+  // Q 和 R 跨多个数量级，滑块按对数移动，数字输入保留物理值。PID 2 与 LQR 8 为唯一默认。
   const specs = {
     shared: [
       ["angleDeg","初始角 °",-45,45,1],["forceLimit","力上限 N",1,10,.1],
@@ -66,11 +55,13 @@
       ["r_force","R · 推力",.0001,1],
     ],
   };
+  // [方案键, 下拉中文标签, 紧凑表格/图例短标签]：q22 属 LQG 结构，a12/g13 为扩展。
   const guardVariants = [
-    ["g13", "a12 + g13"],
-    ["a12", "原 a12"],
-    ["q22", "固定 q22"],
+    ["g13", "自适应 + 修正（g13）", "自适应+修正"],
+    ["a12", "自适应滤波（a12）", "自适应滤波"],
+    ["q22", "标准 LQG（q22）", "标准 LQG"],
   ];
+  const variantShort = key => guardVariants.find(([k]) => k === key)[2];
   const noiseChoices = [
     [0, "无噪声"],
     [0.001, "0.10%"],
@@ -86,12 +77,11 @@
   let guardSetup = {angleDeg:LabSim.frozen.demo.angleDeg,forceLimit:LabSim.frozen.demo.forceLimit};
   let guardConfig = {variant:LabSim.frozen.demo.variant,noise:LabSim.frozen.demo.noise,seed:LabSim.frozen.demo.seed};
   let guardBundle = null;
-  const selected = {pid:"base", lqr:"base"};
   const gain = {pid:{...LabSim.defaults.pid},lqr:{...LabSim.defaults.lqr}};
   let experiment, compareExperiment = null, elapsed = 0, animation = 0, last, trace = "angleDeg", zoomTail = false, windowStart = 0, line;
   const statusText = {success:"达标",timeout:"超时",failure:"越界"};
-  const baseFootnote = "单次无噪声仿真 · 控制 15 Hz · 物理步进 750 Hz · 最后 8 拍的车位、车速、杆角和角速度都在稳定范围内才达标。";
-  const noisyFootnote = "教学单次演示（固定种子同噪对比，与 1,536 例正式组分开） · 锁定 LQR 8、q22、a12、g13 · 噪声为传感器全量程百分比 · 推力抖动取末 30 拍相邻实加力差 RMS · 估计器仅用测量与上拍限幅后实加力。";
+  const baseFootnote = "单次无噪声仿真 · 默认 PID 2 / LQR 8 · 控制 15 Hz · 物理步进 750 Hz · 最后 8 拍四项真值都在稳定范围内才达标。";
+  const noisyFootnote = "教学单次演示（与 1,536 例正式实验分开） · 动画和实线显示所选方案；车速图虚线用于同噪对比，推力图查看修正前后差别；噪声按传感器量程比例计算，推力抖动取末 30 拍相邻实加力差的 RMS。";
   function mark(input) {
     const ratio=(+input.value - +input.min)/(+input.max - +input.min);
     input.style.setProperty("--fill",100*ratio+"%");
@@ -122,7 +112,6 @@
       const update = value => {
         config[key] = Math.max(min,Math.min(max,value))/degree;
         reflect();
-        if (config !== setup && config !== guardSetup) selected[method] = $("preset").value = "custom";
         run(false);
       };
       slider.oninput = () => {
@@ -155,10 +144,10 @@
       <div class="noise-row"><span>传感器噪声</span><div class="pill-group" role="group" aria-label="选择传感器噪声">${noiseButtons}</div></div>
       <div class="noise-row"><span>固定噪声</span><div class="pill-group" role="group" aria-label="选择可复现噪声序列">${seedButtons}</div></div>
       <table class="compare-mini" aria-label="同噪声单次教学对比">
-        <thead><tr><th>同噪方案</th><th>结果</th><th>末8拍峰速</th><th>推力抖动</th></tr></thead>
+        <thead><tr><th>控制方案</th><th>结果</th><th>末8拍峰速</th><th>推力抖动</th></tr></thead>
         <tbody id="guard-compare"></tbody>
       </table>
-      <div class="lock-note" id="guard-lock">锁定 LQR 8 · a12 (0.005N/2N) · g13 (12%, 4.4cm/s, 0.32N) · 种子 ${guardConfig.seed}</div>`;
+      <div class="lock-note" id="guard-lock">固定 LQR 8 · 同一噪声序列 · 种子 ${guardConfig.seed}</div>`;
     block.querySelectorAll("[data-noise]").forEach(btn => {
       btn.onclick = () => {
         guardConfig.noise = +btn.dataset.noise;
@@ -190,7 +179,7 @@
   function renderGuardTable() {
     const body = $("guard-compare");
     if (!body || !guardBundle) return;
-    body.innerHTML = guardVariants.map(([key, label]) => {
+    body.innerHTML = guardVariants.map(([key, fullLabel, shortLabel]) => {
       const r = guardBundle[key];
       const active = guardConfig.variant === key;
       const cls = r.status === "success" ? "ok" : "warn";
@@ -206,8 +195,8 @@
       const hasTail = r.tailPeakSpeedCm !== null;
       const spdCls = !hasTail ? "warn" : r.tailOverspeed ? "warn" : "ok";
       const spdText = hasTail ? `${r.tailPeakSpeedCm.toFixed(2)} cm/s` : "无末窗";
-      return `<tr data-variant="${key}" data-active="${active}">
-        <td>${label}</td>
+      return `<tr data-variant="${key}" data-active="${active}" title="${fullLabel}">
+        <td>${shortLabel}</td>
         <td class="${cls}">${outcome}</td>
         <td class="${spdCls}">${spdText}</td>
         <td>${r.duN.toFixed(3)} N</td>
@@ -251,7 +240,11 @@
     if (!noisy) zoomTail = false;
     if (noisy) {
       if (prev !== "guard") { trace = "vCm"; zoomTail = false; }
-      $("preset-label").textContent = "动画对象";
+      $("panel-title").hidden = true;
+      $("preset-label").hidden = false;
+      $("preset").hidden = false;
+      $("preset-label").textContent = "控制方案";
+      $("preset").setAttribute("aria-label", "选择控制方案");
       $("preset").innerHTML = guardVariants.map(([v, label]) =>
         `<option value="${v}">${label}</option>`).join("");
       $("preset").value = guardConfig.variant;
@@ -259,27 +252,21 @@
       renderGuardPanel();
     } else {
       if (trace === "vCm") trace = "angleDeg";
-      $("preset-label").textContent = "参数方案";
-      const ids = method === "pid" ? ["PID 2","PID 7"] : ["LQR 8","LQR 6"];
-      $("preset").innerHTML = `<option value="base">基线 · ${ids[0]}</option>
-        <option value="extra">12/17 复调 · ${ids[1]}</option><option value="custom" disabled>自定义参数</option>`;
-      $("preset").value = selected[method];
+      $("panel-title").hidden = false;
+      $("preset-label").hidden = true;
+      $("preset").hidden = true;
+      $("panel-title").textContent = "控制参数";
       settings($("initial"),specs.shared,setup);
       settings($("gains"),specs[method],gain[method]);
     }
     run(auto);
   }
   $("preset").onchange = e => {
-    if (method === "guard") {
-      guardConfig.variant = e.target.value;
-      stop();
-      elapsed = zoomTail ? 4 : 0;
-      selectGuardVariant(true);
-      return;
-    }
-    selected[method] = e.target.value;
-    gain[method] = {...(selected[method]==="base" ? LabSim.defaults : challenger)[method]};
-    choose(method,true);
+    if (method !== "guard") return;
+    guardConfig.variant = e.target.value;
+    stop();
+    elapsed = zoomTail ? 4 : 0;
+    selectGuardVariant(true);
   };
   $("reset").onclick = () => {
     if (method === "guard") {
@@ -292,7 +279,6 @@
       choose("guard", true);
       return;
     }
-    selected[method] = "base";
     gain[method] = {...LabSim.defaults[method]};
     setup = {angleDeg:12,forceLimit:10};
     $("pulse").checked = false;
@@ -307,11 +293,12 @@
     if (trace === "force" && guardConfig.variant === "g13") {
       return {
         values: experiment.frames.slice(startIdx, endIdx).map(f => f.rawForce),
-        legend: `实线 实加力 · 虚线 原请求 · g13 修正 ${experiment.guardSteps} 拍`,
+        legend: `实线 实加力 · 虚线 原请求 · 推力修正 ${experiment.guardSteps} 拍`,
       };
     }
-    const peerName = guardConfig.variant === "a12" ? "a12+g13" : "原 a12";
-    const curName = guardVariants.find(([k]) => k === guardConfig.variant)[1];
+    const peerKey = guardConfig.variant === "a12" ? "g13" : "a12";
+    const peerName = variantShort(peerKey);
+    const curName = variantShort(guardConfig.variant);
     const extra = trace === "vCm" ? " · 绿虚线 ±5 cm/s" : "";
     const peerFrames = compareExperiment.frames.slice(startIdx, endIdx);
     return {
@@ -517,7 +504,7 @@
     shownUrl = location.href;
     const params = new URLSearchParams(location.search);
     const policy = params.get("policy");
-    const noisyAlias = ["guard","g13","a12","q22"].includes(policy);
+    const noisyAlias = ["guard","lqg","g13","a12","q22"].includes(policy);
     const classic = ["lqr","pid"].includes(policy) || noisyAlias;
     const learning = ["ppo","sac"].includes(policy);
     const benchParam = params.get("bench");
@@ -528,7 +515,8 @@
     else if (!location.hash && benchParam === "jitter") n = 5;
     else n = legacy[n] || (n>5 ? 1 : n);
     if (noisyAlias) {
-      guardConfig.variant = policy === "guard" ? "g13" : policy;
+      // policy=lqg 直达固定 KF 标准 LQG 示例（q22），guard/g13/a12/q22 保持原有兼容。
+      guardConfig.variant = policy === "lqg" ? "q22" : policy === "guard" ? "g13" : policy;
       const noiseParam = params.get("noise");
       if (noiseParam !== null) {
         const parsed = Number(noiseParam);
@@ -554,7 +542,7 @@
     $("prev").disabled=n===1;
     $("next").innerHTML = n===5 ? "回到开头 <span>↺</span>" : "下一页 <span>→</span>";
     document.title=$("title"+n).textContent+" · Cubini 控制实验室";
-    if (n===2 && classic) describe(noisyAlias ? "guard" : policy);
+    if (n===2 && classic) describe(noisyAlias ? "lqg" : policy);
     if (n===3) {
       choose(noisyAlias ? "guard" : classic ? policy : method, true);
       if (["vCm","angleDeg","x","force"].includes(traceParam) && (method === "guard" || traceParam !== "vCm")) {

@@ -403,7 +403,12 @@ if (process.argv[3]) {
     elements.set(id, { tag, style: {}, setAttribute(k, v) { this[k] = v; } });
   }
   const guardSvg = art.classic("guard");
-  assert.ok(guardSvg.includes("固定 LQR 8") && guardSvg.includes("自适应 KF a12") && guardSvg.includes("推力修正 g13"));
+  const lqgSvg = art.classic("lqg");
+  assert.equal(lqgSvg, guardSvg, "lqg 与 guard 入口应共用扩展闭环示意图");
+  assert.ok(
+    lqgSvg.includes("扩展示意") && lqgSvg.includes("固定 LQR 8") &&
+    lqgSvg.includes("自适应 KF a12") && lqgSvg.includes("推力修正 g13"),
+  );
   const pole = elements.get("mpole");
   assert.equal(pole.tag, "g");
   const rigid = elements.get("rig");

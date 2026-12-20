@@ -71,7 +71,7 @@
         <div class="choices" role="group" aria-label="选择传统方案">
           <button data-method="pid" aria-pressed="true"><b>PID</b><span>串级控制<small>位置环给目标倾角，角度环给推力。</small></span></button>
           <button data-method="lqr" aria-pressed="false"><b>LQR</b><span>线性二次型调节<small>同时权衡四个状态的偏差和用力。</small></span></button>
-          <button data-method="guard" aria-pressed="false"><b>LQR+</b><span>带噪修正<small>固定 LQR 8、自适应 a12 与速度修正 g13。</small></span></button>
+          <button data-method="lqg" aria-pressed="false"><b>LQG</b><span>滤波与扩展<small>卡尔曼滤波估计状态，LQR 根据估计值算推力。</small></span></button>
           <button data-method="poles" aria-pressed="false"><b>PP</b><span>极点配置<small>根据期望的响应速度和阻尼选增益。</small></span></button>
           <button data-method="mpc" aria-pressed="false"><b>MPC</b><span>模型预测控制<small>提前考虑轨道边界和推力上限。</small></span></button>
         </div>
@@ -87,14 +87,15 @@
       <div class="heading compact">
         <div><div class="eyebrow">LIVE SIMULATION</div><h2 id="title3">调参，看小车如何回中</h2></div>
         <div class="segmented" id="methods" role="group" aria-label="切换控制器">
-          <button data-controller="pid">串级 PID</button><button data-controller="lqr">离散 LQR</button><button data-controller="guard">带噪 LQR 8</button>
+          <button data-controller="pid">串级 PID</button><button data-controller="lqr">离散 LQR</button><button data-controller="guard">LQG 与扩展</button>
         </div>
       </div>
       <div class="two lab">
         <aside class="board controls">
           <div class="row">
-            <label class="preset-label" id="preset-label" for="preset">参数方案</label>
-            <select id="preset" aria-label="选择参数方案"></select>
+            <span class="preset-label" id="panel-title">控制参数</span>
+            <label class="preset-label" id="preset-label" for="preset" hidden>控制方案</label>
+            <select id="preset" aria-label="选择控制方案" hidden></select>
             <button id="reset" class="text-btn">重置</button>
           </div>
           <div id="initial"></div>
@@ -194,7 +195,7 @@
           </div>
           <div class="jitter-foot" id="jitter-foot" hidden>
             <p id="jitter-tradeoff"></p>
-            <a class="text-btn" href="?policy=guard#slide-3">去第 3 页带噪对比 →</a>
+            <a class="text-btn" href="?policy=guard#slide-3">去第 3 页 LQG 与扩展 →</a>
           </div>
         </article>
       </div>

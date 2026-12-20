@@ -221,12 +221,16 @@ python -m robot_control_lab.world_model --out runs/my-world.json
 
 ## 倒立摆旧版与教学演示
 
-浏览器打开 [五页演示](docs/lab.html)，可离线翻页。第 3 页用 PID 2 和 LQR 8
-做基线，可选复调参数、加外力或拖动时间轴。第 5 页展示 PPO 和 SAC 训练曲线，
-并在同一组 96 个工况上比较冻结策略。两处实验条件不同。
+浏览器打开 [五页演示](docs/lab.html)，可离线翻页。第 2 页介绍串级 PID、离散 LQR、LQG 及其扩展等控制结构。
+第 3 页对 PID 2 和 LQR 8 各保留唯一默认参数，支持滑块和数值实时调参与重置；另提供“LQG 与扩展”模式
+（`?policy=lqg#slide-3` 直达固定 KF 标准 LQG 示例 `q22`，`?policy=guard#slide-3` 默认同噪对比 `a12 + g13`、
+`a12` 与 `q22`），可切换噪声、2 秒脉冲与“末 2 秒”视角。第 5 页默认展示 PPO/SAC 训练曲线及 96 例基线成绩，
+可切换查看 1,536 例独立抗扰对照（原观测器单列，不与 96 例混算）。
 
-- 用 Node.js 将仿真逐拍对照 Python，并检查动画中的车位和摆角。运行
-  `node tools/check_lab_sim.cjs docs/lab-sim.js docs/lab-art.js`。
+- 用 Node.js 将仿真逐拍对照 Python，并检查动画中的车位、摆角与推力修正指示。运行
+  `node tools/check_lab_sim.cjs docs/lab-sim.js docs/lab-art.js`，
+  界面措辞、参数精简与 URL 路由复核运行
+  `node tools/check_lab_ui.cjs docs/lab.html docs/lab-sim.js docs/lab-art.js docs/lab-learning.js docs/lab.js`。
 - 安装 train 依赖后运行 `python -B tools/check_lab_learning.py`。按训练种子
   11、22、33 各复跑 32,768 步，核对开发集成绩和入选网络，输出每段平均损失。
   每个检查点的达标数合计三次训练各 24 例。复算不会覆盖权重。

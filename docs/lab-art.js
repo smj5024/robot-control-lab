@@ -183,9 +183,10 @@
   }
 
   function classic(method) {
-    if (method === "guard") {
-      // 固定 LQR 8 + 自适应卡尔曼 a12 + 推力修正 g13 的因果闭环示意，复用原色板与字号。
-      const s = label(38,68,"目标",muted,17)
+    if (method === "lqg" || method === "guard") {
+      // 明确标注为 LQG 扩展示意（固定 LQR 8 + 自适应滤波 a12 + 推力修正 g13），复用原色板与字号。
+      const s = label(320,24,"扩展示意：固定 LQR 8 + 自适应滤波 a12 + 推力修正 g13",cyan,15)
+        + label(38,68,"目标",muted,17)
         + wire("M12 84H73")
         + box(74,84,126,"固定 LQR 8",cyan)
         + wire("M200 84H253") + label(227,68,"原请求",cyan,15)
