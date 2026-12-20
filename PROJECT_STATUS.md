@@ -6,6 +6,10 @@
 预测原型。整理前的 `5268769` 包含倒立摆 servo-v1，96 个保留工况、18 个配置，
 共 1728 回合。PID 2 与 LQR 8 各成功 77 次。此组已用，只可复验。
 
+倒立摆 cart-estimation-dev-v1 固定 LQR 8，完成 288 条同输入回放、1,728 次闭环
+和 864 次通道诊断。三档噪声下现有观测器通过 43/144，KF 与 EKF 各 46/144。
+未知脉冲下递推滤波恢复较差，保留现有默认方案。这批仅作开发对照。
+
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
 cubini-landscape.js，镜头与播放由 spirit-reels.js 和 spirit.js 负责。
@@ -26,11 +30,14 @@ python -m harness.governance resume
 python -m harness.governance check
 python -m pytest -q
 python -m harness.servo_tune --replay
+python -m harness.estimation_study --out runs/my-estimation
+python -m harness.estimation_study --verify runs/my-estimation
 python -m robot_control_lab compare --out runs/my-benchmark
 python -m robot_control_lab verify runs/my-benchmark
 ```
 
-开发组应重现 20 组各 64 回合，PID 2 和 LQR 8 都成功 53 次。
+状态估计开发组无需历史记录。旧超时归因另用 `python -m harness.servo_diagnosis 旧归档目录`
+只读分析，缺少旧归档时跳过此项。原整定开发组应重现 20 组各 64 回合，PID 2 和 LQR 8 都成功 53 次。
 四模型基准应有 768 回合。核对正式组请按 harness/PROTOCOL.md 使用带预审提交的
 完整 Git 历史。配置和校验清单在 configs，评测必须使用新输出路径。
 
@@ -45,7 +52,7 @@ python -m robot_control_lab verify runs/my-benchmark
 
 ## 下一步
 
-先核实当前分支检查和独立复验状态。若已合入，下一项为简化轮足带噪估计与独立
-留出组设计。锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
+先核实分支检查和独立复验状态。倒立摆后续在新开发工况验证摆角、角速度降噪与
+未知外力响应，再评估向简化轮足迁移和设计独立留出组。锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。

@@ -40,6 +40,17 @@ python -m harness.servo_tune --replay
 python -m harness.servo_study --out runs/my-servo-dev
 ```
 
+## 固定 LQR，比较状态估计
+
+[估计精度、闭环效果和车速超限原因](docs/experiments/estimation.md)使用六类新开发工况。
+三档纯噪声下，现有观测器通过 43/144，线性 KF 和 EKF 各通过 46/144。
+摆杆测量噪声对真实车速影响明显，未知外力下现有方案恢复更好，默认观测器保持不变。
+
+```shell
+python -m harness.estimation_study --out runs/my-estimation
+python -m harness.estimation_study --verify runs/my-estimation
+```
+
 ## 倒立摆专项（上一版）
 
 用统一估计器比较 PID、LQR、原始网络、校准后的 PPO 和 SAC。

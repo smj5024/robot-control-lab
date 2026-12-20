@@ -1,0 +1,30 @@
+{
+  "protocol": "cart-estimation-dev-v1",
+  "purpose": "development",
+  "servo_lf_sha256": "54229a64e447b0e3e0f859aafe2756a4ff1f38f3e340653113a3a480d562384d",
+  "lqr_index": 8,
+  "start_rng": 12190031,
+  "measurement_seed": 12200000,
+  "pairs": 24,
+  "groups": {
+    "clean": 0,
+    "noise10": 0.001,
+    "noise15": 0.0015,
+    "noise20": 0.002,
+    "changed": 0.0015,
+    "pulse": 0.0015
+  },
+  "methods": ["truth", "raw", "lowpass", "current", "kf", "ekf"],
+  "masks": {
+    "x": [0],
+    "v": [1],
+    "theta": [2],
+    "omega": [3],
+    "cart": [0, 1],
+    "pole": [2, 3]
+  },
+  "bootstrap": {
+    "seed": 12200097,
+    "draws": 2000
+  }
+}
