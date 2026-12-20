@@ -15,9 +15,10 @@ cart-kalman-qr-v1 延续 LQR 8，以 288 个新开发工况比较九组固定协
 原 KF 通过 308 例，q22 通过 318 例。外力恢复 58 → 74 例，纯噪声角速度估计
 稍差，保留原默认观测器。摘要见 docs/experiments/kalman-qr.md。
 
-cart-innovation-v1 固定 LQR 8，对照原观测器及 q22。288 个新开发工况中
-a12 的两项角度估计及外力恢复领先，但只通过 134 例，原观测器 144 例，q22 为 140 例。
-已冻结 a12，独立预审前不得运行新保留组。默认观测器不变。
+cart-innovation-v1 固定 LQR 8，开发组 288 例选定 a12。预审 061acea 后独立验证
+1,152 个工况。原观测器、q22、a12 通过 432、447、455 例，外力恢复 121、102、126 例。
+a12 两项摆杆估计更准，总成功率差的区间跨零，保留原默认方案。
+详见 docs/experiments/innovation.md。
 
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
@@ -47,6 +48,8 @@ python -m harness.kalman_study --holdout --out runs/my-kf-check --workers 4
 python -m harness.kalman_study --holdout --verify runs/my-kf-check --workers 4
 python -m harness.innovation_study --out runs/my-innovation-dev --workers 4
 python -m harness.innovation_study --verify runs/my-innovation-dev --workers 4
+python -m harness.innovation_study --holdout --out runs/my-innovation-check --workers 4
+python -m harness.innovation_study --holdout --verify runs/my-innovation-check --workers 4
 python -m robot_control_lab compare --out runs/my-benchmark
 python -m robot_control_lab verify runs/my-benchmark
 ```
@@ -56,8 +59,9 @@ python -m robot_control_lab verify runs/my-benchmark
 四模型基准应有 768 回合。核对正式组请按 harness/PROTOCOL.md 使用带预审提交的
 完整 Git 历史。配置和校验清单在 configs，评测必须使用新输出路径。
 
-`check` 只检查工程规范与冻结文件。servo-v1 和 KF 评测分别核对
-`configs/servo-approval.json` 和 `configs/kalman-qr-approval.json` 的独立预审提交，
+`check` 只检查工程规范与冻结文件。servo-v1、固定与自适应 KF 评测分别核对
+`configs/servo-approval.json`、`configs/kalman-qr-approval.json` 和
+`configs/innovation-approval.json` 的独立预审提交，
 缺记录或依赖有改动时停止。
 预审仅允许复算该版实验。提交合入还需独立终审、CI 通过和产品负责人授权。
 训练中断仅在配置相同且断点完备时用原目录和 `--resume`。
@@ -68,8 +72,8 @@ python -m robot_control_lab verify runs/my-benchmark
 
 ## 下一步
 
-先核实分支和独立终审。固定协方差的保留组已用，仅供复验。后续应另建开发与保留组，
-新息实验先核对开发摘要与冻结文件，预审通过后按协议运行保留组并报告四项目标。
+先核实分支和独立终审。固定与自适应 KF 的保留组均已使用，仅供复验。
+后续应另建开发与保留工况，检查随机时刻弱外力以及恢复后车速再次超限的原因。
 锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。

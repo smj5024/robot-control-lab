@@ -64,6 +64,19 @@ python -m harness.kalman_study --holdout --out runs/my-kf-check --workers 4
 python -m harness.kalman_study --holdout --verify runs/my-kf-check --workers 4
 ```
 
+### 新息自适应卡尔曼滤波
+
+[新息自适应与两条基线的对照](docs/experiments/innovation.md)固定 LQR 8。
+1,152 个新工况中，原观测器、固定 KF q22 和自适应 KF 分别通过 432、447、455 例。
+自适应方案改善了两项摆杆估计精度，外力恢复从 q22 的 102/192 提至 126/192。
+两者外力组最终均通过 44 例。总成功率差的区间跨零，保留现有默认方案。
+
+```shell
+python -m harness.innovation_study --out runs/my-innovation-dev --workers 4
+python -m harness.innovation_study --holdout --out runs/my-innovation-check --workers 4
+python -m harness.innovation_study --holdout --verify runs/my-innovation-check --workers 4
+```
+
 ## 倒立摆专项（上一版）
 
 用统一估计器比较 PID、LQR、原始网络、校准后的 PPO 和 SAC。
