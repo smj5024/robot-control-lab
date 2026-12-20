@@ -77,6 +77,20 @@ python -m harness.innovation_study --holdout --out runs/my-innovation-check --wo
 python -m harness.innovation_study --holdout --verify runs/my-innovation-check --workers 4
 ```
 
+### 推力抖动与真实车速
+
+[消噪对照和独立验证](docs/experiments/jitter.md)保持 LQR 8 和 a12 不变。
+在 1,536 个新工况上，增加推力修正 g13 后通过数从 548 提至 604，外力恢复从
+165/256 提至 188/256。末段推力抖动降低 6.70%，闭环两项估计误差增加均低于 0.03%。
+末段车速均方根增加 3.62%，位置超限增多，仍保留原默认方案。
+
+```shell
+python -m harness.jitter_probe --out runs/my-jitter-probe --workers 5
+python -m harness.jitter_study --out runs/my-jitter-dev --workers 5
+python -m harness.jitter_study --holdout --out runs/my-jitter-check --workers 5
+python -m harness.jitter_study --holdout --verify runs/my-jitter-check --workers 5
+```
+
 ## 倒立摆专项（上一版）
 
 用统一估计器比较 PID、LQR、原始网络、校准后的 PPO 和 SAC。
