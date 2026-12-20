@@ -1,0 +1,8 @@
+{
+  "id": "cart-jitter-v1",
+  "dev": {"pairs": 32, "initial": 3750031, "sensor": 3750100},
+  "holdout": {"pairs": 128, "initial": 4750031, "sensor": 4750100},
+  "groups": ["clean", "noise10", "noise15", "noise20", "changed", "pulse"],
+  "pulses_N": [1.2, 1.9, 2.5, 3.1],
+  "bootstrap": {"seed": 8538031, "draws": 4000}
+}

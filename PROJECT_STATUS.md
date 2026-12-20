@@ -20,6 +20,10 @@ cart-innovation-v1 固定 LQR 8，开发组 288 例选定 a12。预审 061acea �
 a12 两项摆杆估计更准，总成功率差的区间跨零，保留原默认方案。
 详见 docs/experiments/innovation.md。
 
+cart-jitter-v1 固定 LQR 8 和 a12。新开发组三档噪声 192 例中，车速超限 106 例，
+仅关闭摆角测量噪声后降至 25 例。完整开发组 384 例选定 g13，成功数从 161 到 173，
+外力恢复从 43 到 50，末 30 拍车速均方根有所增加。未通过预审前不得运行保留组。
+
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
 cubini-landscape.js，镜头与播放由 spirit-reels.js 和 spirit.js 负责。
@@ -50,6 +54,10 @@ python -m harness.innovation_study --out runs/my-innovation-dev --workers 4
 python -m harness.innovation_study --verify runs/my-innovation-dev --workers 4
 python -m harness.innovation_study --holdout --out runs/my-innovation-check --workers 4
 python -m harness.innovation_study --holdout --verify runs/my-innovation-check --workers 4
+python -m harness.jitter_probe --out runs/my-jitter-probe --workers 5
+python -m harness.jitter_probe --verify runs/my-jitter-probe --workers 5
+python -m harness.jitter_study --out runs/my-jitter-dev --workers 5
+python -m harness.jitter_study --verify runs/my-jitter-dev --workers 5
 python -m robot_control_lab compare --out runs/my-benchmark
 python -m robot_control_lab verify runs/my-benchmark
 ```
@@ -73,7 +81,7 @@ python -m robot_control_lab verify runs/my-benchmark
 ## 下一步
 
 先核实分支和独立终审。固定与自适应 KF 的保留组均已使用，仅供复验。
-后续应另建开发与保留工况，检查随机时刻弱外力以及恢复后车速再次超限的原因。
+先核对推力修正开发选优与冻结文件。预审后方可验证新工况，复核车速和恢复的代价。
 锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。
