@@ -272,3 +272,40 @@ python -m harness.mpc_study --workers 5 --out runs/mpc-dev
 python -m harness.mpc_study --workers 5 --split replica --out runs/mpc-replica
 python -m harness.mpc_study --workers 5 --split holdout --out runs/mpc-holdout
 ```
+
+## 分阶段回中 MPC cart-recovery-v1
+
+保持 LQR 8、a12、物理步进、0.90 N 局部相邻推力差限制、四项稳定带和五项评分。
+与冻结的 g13、m33 分别做配对比较。沿用上一节的六组工况，
+每组同一初态共用同一测量随机源。重新登记全部种子，包含三批重采样种子，
+排除以前用过或为其他实验预留的工况。每个镜像块 12 例。
+
+- a12 的受扰概率至少 0.5 时记为冲击信号，连续达到指定拍数才确认。
+  连续两拍低于 0.1 后允许回中。LQR 直通时保留回中预算。
+  回中期间两档噪声都使用恢复权重，实际进入 MPC 才消耗一拍预算。
+  估计位置、速度、角度、角速度连续 3 个生效拍分别小于 16 mm、4 cm/s、
+  0.014 rad、0.07 rad/s，或生效预算耗尽后，下一拍回到稳态权重。
+  再次确认冲击重新计数。m33 的测量修正能量仅在 MPC 生效时更新。
+- 第 1 轮改变恢复权重与时长，第 2 轮增加两拍冲击确认和漂移预测分组，
+  第 3 轮分别设计恢复与稳态的力差代价及位置、速度权重。控制器没有工况、
+  真实外力、真值和绝对时钟。真实脉冲时段仅用于实验端统计。
+- 开发组 64 块。剔除有失败、无噪声通过数下降或任一摆杆状态估计误差相对任一基准
+  增幅超过 0.25% 的方案。之后分别对两条基准检查五项目标。成功与外力恢复严格增加，
+  车位超限严格减少，车速超限和末 30 拍推力差均方根均不增加。
+  每个目标必须同时对两条基准满足才算通过。按满足项目数、恢复数、成功数、
+  车位和车速超限更少、抖动更小、总分更高、登记顺序选取唯一研究对象。
+  未全部达标也保留诊断对象并报告缺项，不能作为通过验收的依据。
+- 冻结后另用 160 块开发复验，不再选参。正式组 192 块，必须先核对绑定完整提交的
+  独立预审。各组分开报告。按镜像块配对重采样 4,000 次求 95% 区间。
+  恢复率以全部脉冲回合为分母，恢复耗时差仅比较双方都恢复的配对。
+  除末 30 拍，还从外力结束后第一拍相对上一拍的实加力差开始，
+  统计到回合结束的推力差均方根，避免把抖动转移到原统计窗口之前。
+
+使用完整 Git 历史和 linear 依赖。首次开发可用 --freeze 写出选优记录；
+已有冻结文件时省略。用 --verify 代替 --out 只读复算，不覆盖原目录。
+
+```shell
+python -m harness.recovery_study --workers 5 --out runs/recovery-dev
+python -m harness.recovery_study --workers 5 --split replica --out runs/recovery-replica
+python -m harness.recovery_study --workers 5 --split holdout --out runs/recovery-holdout
+```

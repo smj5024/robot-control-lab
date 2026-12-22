@@ -30,6 +30,11 @@ cart-mpc-v1 固定 LQR 8 与 a12，576 个新开发工况选出三拍约束 MPC 
 车速超限 676 → 656，车位超限 702 → 714，外力恢复 186 → 172（各 256 例）。
 未通过联合目标，不替换默认控制器。详见 docs/experiments/cart-mpc.md。
 
+cart-recovery-v1 固定 LQR 8 与 a12，768 个开发工况选出研究对象 r22。
+1,920 个新工况复验，g13、m33、r22 成功 834、830、821 例，恢复 252、240、253 例。
+r22 相对 m33 车速超限多 30 例，末段抖动高 8.73%，未达标，保留原默认方案。
+详见 docs/experiments/cart-recovery.md。
+
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
 cubini-landscape.js，镜头与播放由 spirit-reels.js 和 spirit.js 负责。
@@ -64,6 +69,8 @@ python -m harness.innovation_study --out runs/my-innovation-dev --workers 4
 python -m harness.innovation_study --verify runs/my-innovation-dev --workers 4
 python -m harness.innovation_study --holdout --out runs/my-innovation-check --workers 4
 python -m harness.innovation_study --holdout --verify runs/my-innovation-check --workers 4
+python -m harness.recovery_study --out runs/recovery-dev --workers 5
+python -m harness.recovery_study --split replica --out runs/recovery-replica --workers 5
 python -m harness.mpc_study --out runs/mpc-dev --workers 5
 python -m harness.mpc_study --split replica --out runs/mpc-replica --workers 5
 python -m harness.jitter_probe --out runs/my-jitter-probe --workers 5
@@ -98,7 +105,7 @@ python -m robot_control_lab verify runs/my-benchmark
 
 先核实分支和独立终审。固定与自适应 KF 的保留组均已使用，仅供复验。
 推力修正保留组也仅供复验。MPC 的开发复验数据不可用于选参。
-独立预审前不运行正式组。后续另登记新工况，研究外力恢复期间的回中与力差惩罚。
+分阶段回中 MPC 需对应提交独立预审后才可运行正式组。另登记新工况研究回中后维持稳定。
 锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。
