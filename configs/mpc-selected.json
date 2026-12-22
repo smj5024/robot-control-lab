@@ -1,0 +1,493 @@
+{
+  "id": "cart-mpc-v1",
+  "sources": {
+    "harness/servo_cases.py": "6c907f3e4973d1aedc5912bd2f9153db52ac344882fac95f4947de2048054034",
+    "harness/servo_design.py": "41ac1701dd466227a1e23b6f65d78fe0fe2cac866b12a7ba5640c2acb82deca3",
+    "harness/servo_score.py": "f8949efeca55f6c03999b798f0c0af628f65929be78a908f9d70e1e0e4883514",
+    "harness/servo_tune.py": "773c4f3b14c375b41d99d3115c321a280b871b6bf75ac6a532be057a663216f2",
+    "robot_control_lab/regulators.py": "e2eec95c7de3820644cc6b559c825426810131d326edf87c4a18a6a360ab5237",
+    "robot_control_lab/linear.py": "e2dd92e7747ae2a77c4f32794a55fff5cae4e4475c3c1d39d6645ee155d18593",
+    "robot_control_lab/observer.py": "ac4e974ad9e590f65e956dc129989dd830f1cfc78276f707cad53b092843aca0",
+    "robot_control_lab/precision.py": "d3f7e5692cbc53b3e447c69f9b5e3a8d73b4e0a162d53261a099be35fa814384",
+    "robot_control_lab/precision_study.py": "bbfa003f8161f7768185892c23154c19985273b4aaeb6a4f064c188180dc98e6",
+    "robot_control_lab/models/__init__.py": "cf8dd7507e8b6d5918d1d6dd061c99cad0f5e0852bdc911da9405b986df8e45e",
+    "robot_control_lab/models/_common.py": "e60c25217dd8a16788583ec68c950c13bebd39cf5a43c56b9009073306023cb8",
+    "robot_control_lab/models/cartpole.py": "a66cc1e61debc8b2f0dc5c319c5a2c83c1f8a5f1efa123d989d801471dfc3636",
+    "robot_control_lab/simulation.py": "a64d44b29e0732552c8c593a8ed2ade3a54f2e04ced2325917d8267a41749367",
+    "robot_control_lab/study.py": "22768a3a027d26fb64e150472cf849099f3de403118b16027306a07778cee3dc",
+    "robot_control_lab/cases.py": "75e98c840cec6783576aee418881f76e7aafcb5f7353b72950d891197af9a3e3",
+    "robot_control_lab/metrics.py": "a650ab6412014dfd65976257eda4b986069d5f6f3cdacfc96713ae52a136da50",
+    "controllers/traditional/pid.py": "cd20602db25ce1c68a1ea6e04ac5d6c988c7e68659d642c3d56f3f57bb1fee4f",
+    "controllers/traditional/lqr.py": "517d8e065eaa40afb6997d4fdd1b90fed8faefcffb27b89e23c8246d9e2b7056",
+    "harness/benchmarks/cartpole.py": "48001dd262f2906eb5fb03770436acc82964ebd360c925cd865825a20dad7a95",
+    "harness/estimation_cases.py": "3c8c36692ed2837ac9768ef29f8bd77e7689023498f460678efe356bdc3d712f",
+    "harness/estimation_score.py": "a5d3f486cef462e59333ba104e1844bcbf986ae58e5e907bbe3c5b3e7048522d",
+    "harness/estimation_study.py": "ce0c3bf4182401f04a70872ac2dfebadda94276a3a02690e3628a607db1fa69d",
+    "robot_control_lab/cart_filters.py": "fb5248e7dc3c20ee6e13db2681b45a6f41fc6b8d90605f1232c9e01654bf90ed",
+    "robot_control_lab/controls.py": "b2ba29e9a94cce840ac05ee988d367f38c302f5c6f1984756e1787ae5850af71",
+    "robot_control_lab/core.py": "9df1f117b338bfa9933aca1fe50e0a240385b8bff6b456af92c5ce5e9affbfd7",
+    "configs/kalman-qr-v1.json": "44902f0df8fad434e3df484c20b8cf2adae537761cb29586cc1cb700341b1d40",
+    "configs/cart-estimation-dev-v1.json": "23d78637dea1ced074df83f7a9ba61f18693aa085dab656e72e0e4f6038ac15c",
+    "configs/servo-v1.json": "54229a64e447b0e3e0f859aafe2756a4ff1f38f3e340653113a3a480d562384d",
+    "harness/kalman_study.py": "5fabb8fae9afe2fce12051f3aeeae2a631dbb04b711098aed08b3db091d7a491",
+    "robot_control_lab/kalman_noise.py": "c87d4bdd9c2ccd5f392aee5fc2fb13e3962fb2fa0ac1bf223e560a837e10cf67",
+    "harness/kalman_cases.py": "cbed2c79bf8ec7f91ca9f238842c10f7a2b04efe0ca0924d8d22f4dc02e8da19",
+    "harness/kalman_design.py": "c8429fcc402794fa274823ce89f951a1a5e1acbbf6681d8b3799e5923e19ba71",
+    "harness/kalman_stats.py": "2137dbe830c35816a0b3a93fffa5ccaff10ba8392e7d0c9b940c3956f10f5e0c",
+    "harness/servo_study.py": "dca945a2ff6751490c9b9030f8090de863da7266e047df29804a144c33a93137",
+    "configs/kalman-qr-selected.json": "11c546a92e951d98c937b3fb85f75b1731c42f67c3877924c38f6030e7b13ce7",
+    "configs/innovation-v1.json": "1d795e3dd5d15d42fc7e2fe1c1544ace424b83e8037531f00abdac39a0543cde",
+    "harness/innovation_study.py": "1511950474891f0f32f7784eeb615f830c2086503749802c2ad1bb9348f46577",
+    "harness/innovation_cases.py": "40ea6e4d675e8c8915e852a743cb7d70eca8a74284d632d4657a09a4371eb355",
+    "harness/innovation_selection.py": "44eed58c8011bdd52ea44510762b8ef18dfccd503b0f72909487e62f5abb844a",
+    "robot_control_lab/innovation.py": "b25d3847ef3a2a551330512f6707f4f80a68b80df180ad648251af0e47329206",
+    "configs/innovation-selected.json": "7b437e8d460ec61325b09c0c6bcfa30ada83414b15ebdf0ed488dd19788ce2cc",
+    "configs/jitter-v1.json": "03ba857b5d03f7de8ebfef60f455d6cb1bdd5fb1f05105e254109ca03d076afc",
+    "harness/jitter_cases.py": "2a6dd038e9c114d894111298edf16c1a38199b7a412716b53ec73df889c4c085",
+    "harness/jitter_probe.py": "2478b573b5de43b4bd50a2adfef58624e6de3425d5e95d26fe19fa98ba7110e0",
+    "harness/jitter_study.py": "4b44f2931bdeca3a53c7385167316605e2ab93b27c9a226eadb6c96da03d1092",
+    "harness/jitter_selection.py": "613f2bd3c25737d9382a369724cc81d2394b8d775c88b4a28403ae4616b01e64",
+    "harness/jitter_stats.py": "e35c5dad9b3b7f0b810d096a6a4c574bf6fcadf1d82f025983a53bedb5297846",
+    "robot_control_lab/speed_guard.py": "1721912bd8a28d47d3c462c70c9ed70294277655393c0d720cb31fd7035d9339",
+    "configs/mpc-v1.json": "f3d5170bf91b5fe46007846ee0338d633a2cc7adf346887f2cedbf48bddd3c69",
+    "configs/jitter-selected.json": "f566b192e67cde9020fd284057e0f5eccf09c7a4372b70022054519dd851d105",
+    "configs/jitter-approval.json": "681241daccd35c22b8f913d26c4b2fdc79efa31d0355d55b7dd20cd7fa7e451f",
+    "harness/mpc_study.py": "78baa99f402a1610ca64b058c1e794a6bfc4b2935ba35facab314959ced5fc74",
+    "robot_control_lab/cart_mpc.py": "6539912d247a6651329c7e7faa8ca499747f739d4936a701d8770342d1d19448",
+    "harness/mpc_cases.py": "709b70030c1f6bfcc48402659751e5dcf1a3013fd1f3c7d7e360aa34619c4e0e",
+    "harness/mpc_trials.py": "89b51caf35f66e2b1ff9840799065505c701c3013ccdafae8f05bd74a02deb3c",
+    "harness/mpc_stats.py": "46fab727f08d1dd38880962be69d39a62ad18f77dfb6e03bb460c40887c13c88"
+  },
+  "parameters": {
+    "a12": {},
+    "g13": {},
+    "m11": {
+      "slew": 6,
+      "limit": 0.55
+    },
+    "m12": {
+      "slew": 7,
+      "limit": 0.62,
+      "velocity": 1.5
+    },
+    "m13": {
+      "slew": 3,
+      "limit": 0.6,
+      "velocity": 1.25,
+      "noisy": 11
+    },
+    "m21": {
+      "slew": 6,
+      "velocity": 1.3,
+      "limit": 0.85,
+      "margin": 0.32
+    },
+    "m22": {
+      "slew": 4.5,
+      "velocity": 1.35,
+      "limit": 0.9,
+      "margin": 0.28,
+      "noisy": 14
+    },
+    "m23": {
+      "slew": 3,
+      "velocity": 1.45,
+      "limit": 0.85,
+      "margin": 0.3,
+      "noisy": 12
+    },
+    "m31": {
+      "slew": 7.8,
+      "velocity": 1.35,
+      "limit": 0.85,
+      "margin": 0.32,
+      "speed": 0.042
+    },
+    "m32": {
+      "slew": 4.2,
+      "velocity": 1.35,
+      "limit": 0.9,
+      "margin": 0.3,
+      "noisy": 20,
+      "switch_N": 0.24,
+      "speed": 0.041
+    },
+    "m33": {
+      "slew": 2.6,
+      "velocity": 1.45,
+      "limit": 0.9,
+      "margin": 0.3,
+      "noisy": 17,
+      "switch_N": 0.207,
+      "speed": 0.043
+    }
+  },
+  "order": [
+    "a12",
+    "g13",
+    "m11",
+    "m12",
+    "m13",
+    "m21",
+    "m22",
+    "m23",
+    "m31",
+    "m32",
+    "m33"
+  ],
+  "dev": {
+    "a12": {
+      "all": {
+        "success": 205,
+        "failure": 0,
+        "x_over": 245,
+        "v_over": 338,
+        "theta_over": 47,
+        "omega_over": 86,
+        "both": 212,
+        "recovered": 64,
+        "du_N": 0.2452409361521632,
+        "speed_m_s": 0.03736667911666578,
+        "theta_rad": 0.002169878144143983,
+        "omega_rad_s": 0.01057891025362877,
+        "points": 48.0296425748758,
+        "effort": 9.54293002933294,
+        "n": 576,
+        "timeout": 371,
+        "terminal_n": 576,
+        "speed_p95": 0.12032713751813752,
+        "max_du": 8.726529587342803,
+        "max_planned": 0.0,
+        "steps": 51840,
+        "planned": 0,
+        "soft_misses": 0
+      },
+      "groups": {
+        "clean": {
+          "success": 96
+        }
+      }
+    },
+    "g13": {
+      "all": {
+        "success": 231,
+        "failure": 0,
+        "x_over": 270,
+        "v_over": 284,
+        "theta_over": 57,
+        "omega_over": 97,
+        "both": 209,
+        "recovered": 66,
+        "du_N": 0.22858340098118335,
+        "speed_m_s": 0.03861128533174318,
+        "theta_rad": 0.002169905546523458,
+        "omega_rad_s": 0.010586269720830066,
+        "points": 49.29246899093108,
+        "effort": 9.532126672953819,
+        "n": 576,
+        "timeout": 345,
+        "terminal_n": 576,
+        "speed_p95": 0.12451148809133408,
+        "max_du": 8.726529587342803,
+        "max_planned": 0.0,
+        "steps": 51840,
+        "planned": 0,
+        "soft_misses": 0
+      },
+      "groups": {
+        "clean": {
+          "success": 96
+        }
+      }
+    },
+    "m11": {
+      "all": {
+        "success": 194,
+        "failure": 0,
+        "x_over": 361,
+        "v_over": 262,
+        "theta_over": 185,
+        "omega_over": 194,
+        "both": 242,
+        "recovered": 52,
+        "du_N": 0.3461697273363935,
+        "speed_m_s": 0.05941173435615526,
+        "theta_rad": 0.002170866843170622,
+        "omega_rad_s": 0.010766228029217,
+        "points": 45.16545790327282,
+        "effort": 9.940802188238784,
+        "n": 576,
+        "timeout": 382,
+        "terminal_n": 576,
+        "speed_p95": 0.2155028573518415,
+        "max_du": 8.726529587342803,
+        "max_planned": 0.5500000000000002,
+        "steps": 51840,
+        "planned": 35122,
+        "soft_misses": 706
+      },
+      "groups": {
+        "clean": {
+          "success": 96
+        }
+      }
+    },
+    "m12": {
+      "all": {
+        "success": 187,
+        "failure": 0,
+        "x_over": 370,
+        "v_over": 256,
+        "theta_over": 187,
+        "omega_over": 191,
+        "both": 238,
+        "recovered": 48,
+        "du_N": 0.34733771920101275,
+        "speed_m_s": 0.05860623005071185,
+        "theta_rad": 0.002171739916539479,
+        "omega_rad_s": 0.010742678727026235,
+        "points": 45.034396558630334,
+        "effort": 9.919510849270791,
+        "n": 576,
+        "timeout": 389,
+        "terminal_n": 576,
+        "speed_p95": 0.21813683382088997,
+        "max_du": 8.726529587342803,
+        "max_planned": 0.6200000000000001,
+        "steps": 51840,
+        "planned": 35216,
+        "soft_misses": 419
+      },
+      "groups": {
+        "clean": {
+          "success": 96
+        }
+      }
+    },
+    "m13": {
+      "all": {
+        "success": 193,
+        "failure": 0,
+        "x_over": 360,
+        "v_over": 251,
+        "theta_over": 182,
+        "omega_over": 186,
+        "both": 229,
+        "recovered": 52,
+        "du_N": 0.351110896567742,
+        "speed_m_s": 0.05873541257806193,
+        "theta_rad": 0.002171337812535483,
+        "omega_rad_s": 0.01075019877151245,
+        "points": 45.38033000399057,
+        "effort": 9.930785034927355,
+        "n": 576,
+        "timeout": 383,
+        "terminal_n": 576,
+        "speed_p95": 0.21332087926278792,
+        "max_du": 8.726529587342803,
+        "max_planned": 0.6000000000000001,
+        "steps": 51840,
+        "planned": 35201,
+        "soft_misses": 506
+      },
+      "groups": {
+        "clean": {
+          "success": 96
+        }
+      }
+    },
+    "m21": {
+      "all": {
+        "success": 235,
+        "failure": 0,
+        "x_over": 253,
+        "v_over": 273,
+        "theta_over": 47,
+        "omega_over": 100,
+        "both": 186,
+        "recovered": 67,
+        "du_N": 0.23939545361931375,
+        "speed_m_s": 0.037615487794159526,
+        "theta_rad": 0.002169927457494466,
+        "omega_rad_s": 0.010584287281922566,
+        "points": 49.70283989654087,
+        "effort": 9.571695743621893,
+        "n": 576,
+        "timeout": 341,
+        "terminal_n": 576,
+        "speed_p95": 0.12323832178581208,
+        "max_du": 8.726529587342803,
+        "max_planned": 0.8500000000000001,
+        "steps": 51840,
+        "planned": 39135,
+        "soft_misses": 1097
+      },
+      "groups": {
+        "clean": {
+          "success": 96
+        }
+      }
+    },
+    "m22": {
+      "all": {
+        "success": 230,
+        "failure": 0,
+        "x_over": 250,
+        "v_over": 286,
+        "theta_over": 53,
+        "omega_over": 91,
+        "both": 190,
+        "recovered": 67,
+        "du_N": 0.2275493428659259,
+        "speed_m_s": 0.037855608778001544,
+        "theta_rad": 0.0021698490423897317,
+        "omega_rad_s": 0.010583321762608412,
+        "points": 49.50911026738435,
+        "effort": 9.556370395640645,
+        "n": 576,
+        "timeout": 346,
+        "terminal_n": 576,
+        "speed_p95": 0.12226289243796873,
+        "max_du": 8.726529587342803,
+        "max_planned": 0.9,
+        "steps": 51840,
+        "planned": 39131,
+        "soft_misses": 1254
+      },
+      "groups": {
+        "clean": {
+          "success": 96
+        }
+      }
+    },
+    "m23": {
+      "all": {
+        "success": 237,
+        "failure": 0,
+        "x_over": 243,
+        "v_over": 275,
+        "theta_over": 47,
+        "omega_over": 93,
+        "both": 180,
+        "recovered": 69,
+        "du_N": 0.24681930691870965,
+        "speed_m_s": 0.03741267254854959,
+        "theta_rad": 0.0021696769415614683,
+        "omega_rad_s": 0.010579128976761103,
+        "points": 49.933959205064625,
+        "effort": 9.579120365123494,
+        "n": 576,
+        "timeout": 339,
+        "terminal_n": 576,
+        "speed_p95": 0.1236497032359617,
+        "max_du": 8.726529587342803,
+        "max_planned": 0.8500000000000001,
+        "steps": 51840,
+        "planned": 39137,
+        "soft_misses": 1129
+      },
+      "groups": {
+        "clean": {
+          "success": 96
+        }
+      }
+    },
+    "m31": {
+      "all": {
+        "success": 225,
+        "failure": 0,
+        "x_over": 265,
+        "v_over": 294,
+        "theta_over": 51,
+        "omega_over": 102,
+        "both": 209,
+        "recovered": 65,
+        "du_N": 0.22704189111512474,
+        "speed_m_s": 0.03803661453773075,
+        "theta_rad": 0.0021700379563097984,
+        "omega_rad_s": 0.010586516302526952,
+        "points": 49.08484413269342,
+        "effort": 9.553116100768815,
+        "n": 576,
+        "timeout": 351,
+        "terminal_n": 576,
+        "speed_p95": 0.12766349704351831,
+        "max_du": 8.726529587342803,
+        "max_planned": 0.8500000000000001,
+        "steps": 51840,
+        "planned": 39123,
+        "soft_misses": 1243
+      },
+      "groups": {
+        "clean": {
+          "success": 96
+        }
+      }
+    },
+    "m32": {
+      "all": {
+        "success": 227,
+        "failure": 0,
+        "x_over": 260,
+        "v_over": 287,
+        "theta_over": 61,
+        "omega_over": 102,
+        "both": 198,
+        "recovered": 65,
+        "du_N": 0.2168418418970421,
+        "speed_m_s": 0.03856539055522719,
+        "theta_rad": 0.0021698305315052784,
+        "omega_rad_s": 0.010585875908337532,
+        "points": 49.23100363628419,
+        "effort": 9.545991638508646,
+        "n": 576,
+        "timeout": 349,
+        "terminal_n": 576,
+        "speed_p95": 0.12869758265414905,
+        "max_du": 8.726529587342803,
+        "max_planned": 0.9000000000000001,
+        "steps": 51840,
+        "planned": 39102,
+        "soft_misses": 1403
+      },
+      "groups": {
+        "clean": {
+          "success": 96
+        }
+      }
+    },
+    "m33": {
+      "all": {
+        "success": 235,
+        "failure": 0,
+        "x_over": 263,
+        "v_over": 283,
+        "theta_over": 55,
+        "omega_over": 88,
+        "both": 205,
+        "recovered": 66,
+        "du_N": 0.21351863041892616,
+        "speed_m_s": 0.038449011069596396,
+        "theta_rad": 0.002169849177003041,
+        "omega_rad_s": 0.010584870063389687,
+        "points": 49.69389212534144,
+        "effort": 9.54404059743441,
+        "n": 576,
+        "timeout": 341,
+        "terminal_n": 576,
+        "speed_p95": 0.1270731561850217,
+        "max_du": 8.726529587342803,
+        "max_planned": 0.9000000000000001,
+        "steps": 51840,
+        "planned": 39110,
+        "soft_misses": 1278
+      },
+      "groups": {
+        "clean": {
+          "success": 96
+        }
+      }
+    }
+  },
+  "selected": "m33"
+}
