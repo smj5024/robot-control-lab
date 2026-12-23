@@ -7,7 +7,9 @@ import json
 import numpy as np
 import pytest
 
+from harness import brake_cases, mpc_cases, recovery_cases, stability_cases
 from harness import stability_fallback as study
+from harness.innovation_cases import _seeds
 from harness.stability_study import inputs
 from robot_control_lab.cart_mpc import AppliedEstimate, MovePlan, MPCConfig
 
@@ -65,3 +67,16 @@ def test_dev_only() -> None:
     cfg["dev"]["sensor"] = 9750100
     with pytest.raises(ValueError):
         study.plan(cfg)
+
+
+def test_disjoint_seeds() -> None:
+    """无入参。逐批比对冲突试验与过往开发、复验、正式组的全部随机源。"""
+    spec = json.loads(study.SPEC.read_bytes())["dev"]
+    current = _seeds(spec) | {spec["bootstrap"]}
+    assert len(current) == 2 * spec["pairs"] + 2
+    previous = [stability_cases.settings()["dev"]]
+    for source in (mpc_cases, recovery_cases, brake_cases):
+        cfg = source.settings()
+        previous.extend(cfg[name] for name in source.COUNTS)
+    for batch in previous:
+        assert current.isdisjoint(_seeds(batch) | {batch["bootstrap"]})
