@@ -51,6 +51,12 @@ cart-fallback-v1 用 1,152 个新工况检验两种速度冲突处理。g13、m3
 成功 481、479、481、481 例。速度越线下降，车位与姿态代价上升，两种均未达标。
 仅作开发研究，保持默认不变。详见 docs/experiments/cart-stability.md。
 
+cart-phase-kf-v1 固定 LQR 8、m33，完成两路角测量的同拍诊断，
+768 个开发工况比较原 a12 和 9 个新配置。冻结 k31 后另跑 2,688 个新工况，
+成功 1,070 → 1,078，外力恢复 290 → 302，恢复后连续 3 秒保持均为 11/448。
+末段与撤力后推力抖动上升，未达联合目标，保留原默认控制器与基准。
+详见 docs/experiments/cart-phase-kf.md。
+
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
 cubini-landscape.js，镜头与播放由 spirit-reels.js 和 spirit.js 负责。
@@ -92,6 +98,11 @@ python -m harness.stability_study --out runs/my-stability --workers 5
 python -m harness.stability_study --verify runs/my-stability --workers 5
 python -m harness.stability_fallback --out runs/my-fallback --workers 5
 python -m harness.stability_fallback --verify runs/my-fallback --workers 5
+python -m harness.phase_probe --out runs/my-probe
+python -m harness.phase_study --workers 5 --out runs/my-phase-dev
+python -m harness.phase_audit runs/my-phase-dev
+python -m harness.phase_study --workers 5 --split validation --out runs/my-phase-check
+python -m harness.phase_audit runs/my-phase-check
 python -m harness.recovery_study --out runs/recovery-dev --workers 5
 python -m harness.recovery_study --split replica --out runs/recovery-replica --workers 5
 python -m harness.recovery_study --split holdout --out runs/recovery-holdout --workers 5
@@ -131,8 +142,8 @@ python -m robot_control_lab verify runs/my-benchmark
 推力修正保留组也仅供复验。MPC 的开发复验数据不可用于选参。
 分阶段回中和渐进制动 MPC 的正式组已用，仅供复验。
 暂停局部调权和限速分支。稳定诊断与冲突试验的开发随机源均已使用。
-后续另登记新工况，优先查角测量噪声对估计和推力的影响，兼顾入带残差。
-如需改动 a12 先确认研究范围，保留冻结组合用于对照。
+分阶段滤波已完成独立开发复验。诊断、开发和复验三组仅供复算，禁止回流选参。
+后续另登记工况，拆开检验静稳方差和随推力放大方差对撤力后角速度与抖动的影响。
 锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。
