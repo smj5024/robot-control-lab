@@ -45,6 +45,12 @@ cart-brake-v1 固定 LQR 8、a12 与 m33 稳态。1,152 个开发工况选出 b1
 b12 对 m33 两段抖动降低，恢复增加 22 例，未证实车位与闭环成功率改善。
 不更换默认控制器。详见 docs/experiments/cart-brake.md。
 
+cart-stability-v1 在 480 例新外力和同种子无外力对照中检查回稳后的测量噪声。
+m33 恢复 341 例，持续 3 秒仅 9 例。理想消除两路角测量噪声后为 205 例。
+cart-fallback-v1 用 1,152 个新工况检验两种速度冲突处理。g13、m33、relax、edge
+成功 481、479、481、481 例。速度越线下降，车位与姿态代价上升，两种均未达标。
+仅作开发研究，保持默认不变。详见 docs/experiments/cart-stability.md。
+
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
 cubini-landscape.js，镜头与播放由 spirit-reels.js 和 spirit.js 负责。
@@ -82,6 +88,10 @@ python -m harness.innovation_study --holdout --verify runs/my-innovation-check -
 python -m harness.brake_study --out runs/brake-dev --workers 6
 python -m harness.brake_study --split replica --out runs/brake-replica --workers 6
 python -m harness.brake_study --split holdout --out runs/brake-holdout --workers 6
+python -m harness.stability_study --out runs/my-stability --workers 5
+python -m harness.stability_study --verify runs/my-stability --workers 5
+python -m harness.stability_fallback --out runs/my-fallback --workers 5
+python -m harness.stability_fallback --verify runs/my-fallback --workers 5
 python -m harness.recovery_study --out runs/recovery-dev --workers 5
 python -m harness.recovery_study --split replica --out runs/recovery-replica --workers 5
 python -m harness.recovery_study --split holdout --out runs/recovery-holdout --workers 5
@@ -119,7 +129,10 @@ python -m robot_control_lab verify runs/my-benchmark
 
 先核实分支和独立终审。固定与自适应 KF 的保留组均已使用，仅供复验。
 推力修正保留组也仅供复验。MPC 的开发复验数据不可用于选参。
-分阶段回中和渐进制动 MPC 的正式组已用，仅供复验。后续另登记新工况研究回稳后速度越线。
+分阶段回中和渐进制动 MPC 的正式组已用，仅供复验。
+暂停局部调权和限速分支。稳定诊断与冲突试验的开发随机源均已使用。
+后续另登记新工况，优先查角测量噪声对估计和推力的影响，兼顾入带残差。
+如需改动 a12 先确认研究范围，保留冻结组合用于对照。
 锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。
