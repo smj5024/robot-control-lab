@@ -37,6 +37,11 @@ cart-recovery-v1 固定 LQR 8 与 a12，768 个开发工况选出研究对象 r2
 车速超限多 42 例，末段抖动高 8.59%，未达标，保留原默认方案。
 详见 docs/experiments/cart-recovery.md。
 
+cart-brake-v1 固定 LQR 8、a12 与 m33 稳态。1,152 个开发工况选出 b12。
+另用 1,536 个新工况复验，g13、m33、r22、b12 成功 682、665、663、664 例。
+外力恢复 199、188、194、188 例，持续 58、59、44、53 例（各 256 例）。
+未通过全部条件，不更换默认控制器。详见 docs/experiments/cart-brake.md。
+
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
 cubini-landscape.js，镜头与播放由 spirit-reels.js 和 spirit.js 负责。
@@ -71,6 +76,8 @@ python -m harness.innovation_study --out runs/my-innovation-dev --workers 4
 python -m harness.innovation_study --verify runs/my-innovation-dev --workers 4
 python -m harness.innovation_study --holdout --out runs/my-innovation-check --workers 4
 python -m harness.innovation_study --holdout --verify runs/my-innovation-check --workers 4
+python -m harness.brake_study --out runs/brake-dev --workers 6
+python -m harness.brake_study --split replica --out runs/brake-replica --workers 6
 python -m harness.recovery_study --out runs/recovery-dev --workers 5
 python -m harness.recovery_study --split replica --out runs/recovery-replica --workers 5
 python -m harness.recovery_study --split holdout --out runs/recovery-holdout --workers 5
@@ -108,7 +115,7 @@ python -m robot_control_lab verify runs/my-benchmark
 
 先核实分支和独立终审。固定与自适应 KF 的保留组均已使用，仅供复验。
 推力修正保留组也仅供复验。MPC 的开发复验数据不可用于选参。
-分阶段回中 MPC 的正式组已用，仅供复验。另登记新工况，分开验证回中与稳态漂移补偿。
+分阶段回中 MPC 的正式组已用，仅供复验。渐进制动须经独立预审后才可进入正式组。
 锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。
