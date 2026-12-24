@@ -63,6 +63,12 @@ a12、k31、smooth 成功 1,390、1,401、1,379 例，外力恢复 371、377、3
 恢复后连续 3 秒保持 9、11、9 例（各 512 例）。smooth 比 k31 撤力后力差小 2.07%，
 未改善持续稳定，保留原基准。详见 docs/experiments/cart-gated-kf.md。
 
+cart-free-mpc-v1 固定 a12，1,920 个开发工况比较三条基线、单独解除 m33
+推力偏差限制与八套独立线性 MPC。均未达到联合要求，选 h12 作独立诊断。
+3,072 个新工况中，LQR 8、g13、m33、released、h12 成功 1244、1352、
+1347、1316、1169 例。512 例外力中恢复 363、380、361、350、331 例，
+再守 3 秒分别为 4、13、13、16、4 例。保留原基线。详见 docs/experiments/cart-free-mpc.md。
+
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
 cubini-landscape.js，镜头与播放由 spirit-reels.js 和 spirit.js 负责。
@@ -113,6 +119,10 @@ python -m harness.gated_study --workers 6 --out runs/my-gate-dev
 python -m harness.gated_study --audit runs/my-gate-dev
 python -m harness.gated_study --split validation --workers 6 --out runs/my-gate-check
 python -m harness.gated_study --split validation --audit runs/my-gate-check
+python -m harness.free_study --workers 6 --out runs/my-free-dev
+python -m harness.free_study --audit runs/my-free-dev
+python -m harness.free_study --split validation --workers 6 --out runs/my-free-check
+python -m harness.free_study --split validation --audit runs/my-free-check
 python -m harness.recovery_study --out runs/recovery-dev --workers 5
 python -m harness.recovery_study --split replica --out runs/recovery-replica --workers 5
 python -m harness.recovery_study --split holdout --out runs/recovery-holdout --workers 5
@@ -154,7 +164,8 @@ python -m robot_control_lab verify runs/my-benchmark
 暂停局部调权和限速分支。稳定诊断与冲突试验的开发随机源均已使用。
 分阶段滤波已完成独立开发复验。诊断、开发和复验三组仅供复算，禁止回流选参。
 受扰确认的开发和复验数据均已使用，只允许复算。首次中断时附加方差已经归零。
-建议另登记新工况，区分恢复瞬间的车速估计误差与后续角测量噪声对首秒越线的影响。
+独立 MPC 对照的两批工况仅供复算。已完成开发自测，尚未独立终审，不进入正式组。
+后续另登记新工况，优先区分车位、车速首先越线，检查回稳时的双向余量。
 锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。
