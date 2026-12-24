@@ -57,6 +57,12 @@ cart-phase-kf-v1 固定 LQR 8、m33，完成两路角测量的同拍诊断，
 末段与撤力后推力抖动上升，未达联合目标，保留原默认控制器与基准。
 详见 docs/experiments/cart-phase-kf.md。
 
+cart-gated-kf-v1 沿用 LQR 8 和 m33。2,304 个开发工况拆开基础方差和推力追加项，
+三个新候选都未达标。按预先规则对 smooth 作独立诊断。3,072 个全新工况中，
+a12、k31、smooth 成功 1,390、1,401、1,379 例，外力恢复 371、377、373 例，
+恢复后连续 3 秒保持 9、11、9 例（各 512 例）。smooth 比 k31 撤力后力差小 2.07%，
+未改善持续稳定，保留原基准。详见 docs/experiments/cart-gated-kf.md。
+
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
 cubini-landscape.js，镜头与播放由 spirit-reels.js 和 spirit.js 负责。
@@ -103,6 +109,10 @@ python -m harness.phase_study --workers 5 --out runs/my-phase-dev
 python -m harness.phase_audit runs/my-phase-dev
 python -m harness.phase_study --workers 5 --split validation --out runs/my-phase-check
 python -m harness.phase_audit runs/my-phase-check
+python -m harness.gated_study --workers 6 --out runs/my-gate-dev
+python -m harness.gated_study --audit runs/my-gate-dev
+python -m harness.gated_study --split validation --workers 6 --out runs/my-gate-check
+python -m harness.gated_study --split validation --audit runs/my-gate-check
 python -m harness.recovery_study --out runs/recovery-dev --workers 5
 python -m harness.recovery_study --split replica --out runs/recovery-replica --workers 5
 python -m harness.recovery_study --split holdout --out runs/recovery-holdout --workers 5
@@ -143,7 +153,8 @@ python -m robot_control_lab verify runs/my-benchmark
 分阶段回中和渐进制动 MPC 的正式组已用，仅供复验。
 暂停局部调权和限速分支。稳定诊断与冲突试验的开发随机源均已使用。
 分阶段滤波已完成独立开发复验。诊断、开发和复验三组仅供复算，禁止回流选参。
-后续另登记工况，拆开检验静稳方差和随推力放大方差对撤力后角速度与抖动的影响。
+受扰确认的开发和复验数据均已使用，只允许复算。首次中断时附加方差已经归零。
+建议另登记新工况，区分恢复瞬间的车速估计误差与后续角测量噪声对首秒越线的影响。
 锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。
