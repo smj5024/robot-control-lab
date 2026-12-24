@@ -1,0 +1,29 @@
+{
+  "id": "cart-phase-kf-v1",
+  "noise": 0.0015,
+  "pulses_N": [
+    1.2,
+    1.9,
+    2.5,
+    3.1
+  ],
+  "probe": {
+    "pairs": 24,
+    "initial": 41750031,
+    "sensor": 41750100,
+    "bootstrap": 41750801
+  },
+  "dev": {
+    "pairs": 64,
+    "initial": 42750031,
+    "sensor": 42750100,
+    "bootstrap": 42750801
+  },
+  "validation": {
+    "pairs": 224,
+    "initial": 43750031,
+    "sensor": 43750100,
+    "bootstrap": 43750801
+  },
+  "resamples": 4000
+}

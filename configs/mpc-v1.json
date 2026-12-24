@@ -1,0 +1,103 @@
+{
+  "id": "cart-mpc-v1",
+  "dev": {
+    "pairs": 48,
+    "initial": 6750031,
+    "sensor": 6750100,
+    "bootstrap": 9638031
+  },
+  "replica": {
+    "pairs": 128,
+    "initial": 6750531,
+    "sensor": 6750600,
+    "bootstrap": 9638032
+  },
+  "holdout": {
+    "pairs": 160,
+    "initial": 6751031,
+    "sensor": 6751200,
+    "bootstrap": 9638033
+  },
+  "groups": [
+    "clean",
+    "noise10",
+    "noise15",
+    "noise20",
+    "changed",
+    "pulse"
+  ],
+  "pulses_N": [
+    1.2,
+    1.9,
+    2.5,
+    3.1
+  ],
+  "rounds": [
+    {
+      "m11": {
+        "slew": 6,
+        "limit": 0.55
+      },
+      "m12": {
+        "slew": 7,
+        "limit": 0.62,
+        "velocity": 1.5
+      },
+      "m13": {
+        "slew": 3,
+        "limit": 0.6,
+        "velocity": 1.25,
+        "noisy": 11
+      }
+    },
+    {
+      "m21": {
+        "slew": 6,
+        "velocity": 1.3,
+        "limit": 0.85,
+        "margin": 0.32
+      },
+      "m22": {
+        "slew": 4.5,
+        "velocity": 1.35,
+        "limit": 0.9,
+        "margin": 0.28,
+        "noisy": 14
+      },
+      "m23": {
+        "slew": 3,
+        "velocity": 1.45,
+        "limit": 0.85,
+        "margin": 0.3,
+        "noisy": 12
+      }
+    },
+    {
+      "m31": {
+        "slew": 7.8,
+        "velocity": 1.35,
+        "limit": 0.85,
+        "margin": 0.32,
+        "speed": 0.042
+      },
+      "m32": {
+        "slew": 4.2,
+        "velocity": 1.35,
+        "limit": 0.9,
+        "margin": 0.3,
+        "noisy": 20,
+        "switch_N": 0.24,
+        "speed": 0.041
+      },
+      "m33": {
+        "slew": 2.6,
+        "velocity": 1.45,
+        "limit": 0.9,
+        "margin": 0.3,
+        "noisy": 17,
+        "switch_N": 0.207,
+        "speed": 0.043
+      }
+    }
+  ]
+}

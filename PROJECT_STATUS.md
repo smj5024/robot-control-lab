@@ -25,6 +25,50 @@ cart-jitter-v1 固定 LQR 8 和 a12。开发诊断 192 例中，仅消除摆角�
 通过数 548 → 604，外力恢复 165 → 188，推力抖动降低 6.70%。车速 RMS 上升 3.62%，
 位置超限增多，保留原默认方案。详见 docs/experiments/jitter.md。
 
+cart-mpc-v1 固定 LQR 8 与 a12，576 个新开发工况选出三拍约束 MPC m33。
+另用 1,536 个新工况复验，g13 与 m33 成功 624、631 例，推力抖动下降 7.27%。
+车速超限 676 → 656，车位超限 702 → 714，外力恢复 186 → 172（各 256 例）。
+未通过联合目标，不替换默认控制器。详见 docs/experiments/cart-mpc.md。
+
+cart-recovery-v1 固定 LQR 8 与 a12，768 个开发工况选出研究对象 r22。
+1,920 个新工况复验，g13、m33、r22 成功 834、830、821 例，恢复 252、240、253 例。
+预审 1b49a7b 后，2,304 个正式诊断工况成功 1,049、1,027、1,014 例，
+外力恢复 286、275、296 例（各 384 例）。r22 相对 m33 车位超限少 13 例，
+车速超限多 42 例，末段抖动高 8.59%，未达标，保留原默认方案。
+详见 docs/experiments/cart-recovery.md。
+
+cart-brake-v1 固定 LQR 8、a12 与 m33 稳态。1,152 个开发工况选出 b12。
+另用 1,536 个新工况复验，g13、m33、r22、b12 成功 682、665、663、664 例。
+外力恢复 199、188、194、188 例，持续 58、59、44、53 例（各 256 例）。
+预审 08a88b9 后，2,688 个新正式工况中四者成功 1,163、1,154、1,138、1,155 例，
+恢复 346、307、349、329 例，持续 98、95、79、90 例（各 448 例）。
+b12 对 m33 两段抖动降低，恢复增加 22 例，未证实车位与闭环成功率改善。
+不更换默认控制器。详见 docs/experiments/cart-brake.md。
+
+cart-stability-v1 在 480 例新外力和同种子无外力对照中检查回稳后的测量噪声。
+m33 恢复 341 例，持续 3 秒仅 9 例。理想消除两路角测量噪声后为 205 例。
+cart-fallback-v1 用 1,152 个新工况检验两种速度冲突处理。g13、m33、relax、edge
+成功 481、479、481、481 例。速度越线下降，车位与姿态代价上升，两种均未达标。
+仅作开发研究，保持默认不变。详见 docs/experiments/cart-stability.md。
+
+cart-phase-kf-v1 固定 LQR 8、m33，完成两路角测量的同拍诊断，
+768 个开发工况比较原 a12 和 9 个新配置。冻结 k31 后另跑 2,688 个新工况，
+成功 1,070 → 1,078，外力恢复 290 → 302，恢复后连续 3 秒保持均为 11/448。
+末段与撤力后推力抖动上升，未达联合目标，保留原默认控制器与基准。
+详见 docs/experiments/cart-phase-kf.md。
+
+cart-gated-kf-v1 沿用 LQR 8 和 m33。2,304 个开发工况拆开基础方差和推力追加项，
+三个新候选都未达标。按预先规则对 smooth 作独立诊断。3,072 个全新工况中，
+a12、k31、smooth 成功 1,390、1,401、1,379 例，外力恢复 371、377、373 例，
+恢复后连续 3 秒保持 9、11、9 例（各 512 例）。smooth 比 k31 撤力后力差小 2.07%，
+未改善持续稳定，保留原基准。详见 docs/experiments/cart-gated-kf.md。
+
+cart-free-mpc-v1 固定 a12，1,920 个开发工况比较三条基线、单独解除 m33
+推力偏差限制与八套独立线性 MPC。均未达到联合要求，选 h12 作独立诊断。
+3,072 个新工况中，LQR 8、g13、m33、released、h12 成功 1244、1352、
+1347、1316、1169 例。512 例外力中恢复 363、380、361、350、331 例，
+再守 3 秒分别为 4、13、13、16、4 例。保留原基线。详见 docs/experiments/cart-free-mpc.md。
+
 Cubini 官网三段概念演示共用 WebGL 2 渲染器。运动计算在 cubini-motion.js，
 机身与轮腿在 cubini-model.js，地形与远景分别在 cubini-ground.js 和
 cubini-landscape.js，镜头与播放由 spirit-reels.js 和 spirit.js 负责。
@@ -59,6 +103,31 @@ python -m harness.innovation_study --out runs/my-innovation-dev --workers 4
 python -m harness.innovation_study --verify runs/my-innovation-dev --workers 4
 python -m harness.innovation_study --holdout --out runs/my-innovation-check --workers 4
 python -m harness.innovation_study --holdout --verify runs/my-innovation-check --workers 4
+python -m harness.brake_study --out runs/brake-dev --workers 6
+python -m harness.brake_study --split replica --out runs/brake-replica --workers 6
+python -m harness.brake_study --split holdout --out runs/brake-holdout --workers 6
+python -m harness.stability_study --out runs/my-stability --workers 5
+python -m harness.stability_study --verify runs/my-stability --workers 5
+python -m harness.stability_fallback --out runs/my-fallback --workers 5
+python -m harness.stability_fallback --verify runs/my-fallback --workers 5
+python -m harness.phase_probe --out runs/my-probe
+python -m harness.phase_study --workers 5 --out runs/my-phase-dev
+python -m harness.phase_audit runs/my-phase-dev
+python -m harness.phase_study --workers 5 --split validation --out runs/my-phase-check
+python -m harness.phase_audit runs/my-phase-check
+python -m harness.gated_study --workers 6 --out runs/my-gate-dev
+python -m harness.gated_study --audit runs/my-gate-dev
+python -m harness.gated_study --split validation --workers 6 --out runs/my-gate-check
+python -m harness.gated_study --split validation --audit runs/my-gate-check
+python -m harness.free_study --workers 6 --out runs/my-free-dev
+python -m harness.free_study --audit runs/my-free-dev
+python -m harness.free_study --split validation --workers 6 --out runs/my-free-check
+python -m harness.free_study --split validation --audit runs/my-free-check
+python -m harness.recovery_study --out runs/recovery-dev --workers 5
+python -m harness.recovery_study --split replica --out runs/recovery-replica --workers 5
+python -m harness.recovery_study --split holdout --out runs/recovery-holdout --workers 5
+python -m harness.mpc_study --out runs/mpc-dev --workers 5
+python -m harness.mpc_study --split replica --out runs/mpc-replica --workers 5
 python -m harness.jitter_probe --out runs/my-jitter-probe --workers 5
 python -m harness.jitter_probe --verify runs/my-jitter-probe --workers 5
 python -m harness.jitter_study --out runs/my-jitter-dev --workers 5
@@ -90,7 +159,13 @@ python -m robot_control_lab verify runs/my-benchmark
 ## 下一步
 
 先核实分支和独立终审。固定与自适应 KF 的保留组均已使用，仅供复验。
-推力修正保留组也仅供复验。后续另建工况，检查回中误差和高分位车速峰值。
+推力修正保留组也仅供复验。MPC 的开发复验数据不可用于选参。
+分阶段回中和渐进制动 MPC 的正式组已用，仅供复验。
+暂停局部调权和限速分支。稳定诊断与冲突试验的开发随机源均已使用。
+分阶段滤波已完成独立开发复验。诊断、开发和复验三组仅供复算，禁止回流选参。
+受扰确认的开发和复验数据均已使用，只允许复算。首次中断时附加方差已经归零。
+独立 MPC 对照的两批工况仅供复算。已完成开发自测，尚未独立终审，不进入正式组。
+后续另登记新工况，优先区分车位、车速首先越线，检查回稳时的双向余量。
 锁腿平地迁移已有 312 个开发回合，尚无专训结论。先登记新工况，
 禁止根据既有保留组调参。第二阶段仍需扩展地形、时长和种子，DreamerV3 未实训。
 带真实模型的测试另需训练和仿真依赖及 `RCL_MUJOCO_MODELS` 指向本机模型目录。

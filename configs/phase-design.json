@@ -1,0 +1,55 @@
+[
+  {
+    "k11": {
+      "quiet": 0.12
+    },
+    "k12": {
+      "quiet": 0.12,
+      "learn": 0.06
+    },
+    "k13": {
+      "quiet": 0.12,
+      "learn": 0.06,
+      "angle": 1.15,
+      "rate": 0.85
+    }
+  },
+  {
+    "k21": {
+      "quiet": 1,
+      "walk": 0.18
+    },
+    "k22": {
+      "quiet": 1,
+      "walk": 0.06,
+      "shock": 0.25
+    },
+    "k23": {
+      "quiet": 0.3,
+      "dwell": 10,
+      "walk": 0.12,
+      "angle": 0.95,
+      "rate": 1.05
+    }
+  },
+  {
+    "k31": {
+      "quiet": 0.12,
+      "model": 0.05
+    },
+    "k32": {
+      "quiet": 0.12,
+      "model": 0.05,
+      "learn": 0.06,
+      "walk": 0.12
+    },
+    "k33": {
+      "quiet": 0.3,
+      "model": 0.08,
+      "learn": 0.025,
+      "walk": 0.12,
+      "nonlinear": true,
+      "dwell": 10
+    }
+  }
+]

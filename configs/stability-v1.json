@@ -1,0 +1,26 @@
+{
+  "id": "cart-stability-v1",
+  "dev": {
+    "pairs": 240,
+    "initial": 9750031,
+    "sensor": 9750100,
+    "bootstrap": 9938031
+  },
+  "pulses_N": [
+    1.2,
+    1.9,
+    2.5,
+    3.1
+  ],
+  "noise": 0.0015,
+  "windows": [
+    8,
+    15,
+    45
+  ],
+  "horizons": [
+    1,
+    4
+  ],
+  "resamples": 4000
+}
