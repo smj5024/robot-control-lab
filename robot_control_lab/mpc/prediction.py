@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from math import isfinite
 
 import numpy as np
+from numpy.typing import NDArray
 from scipy.linalg import solve_discrete_are
 
 from ..linear import StateSpace
@@ -48,7 +49,7 @@ class Prediction:
         self.first = identity[:, 0]
         # 预测 x1..xN；x0 与决策无关。最后一拍只计 P，不再重复计 Q。
         state = np.eye(nx)
-        response = np.zeros((nx, n))
+        response: NDArray[np.float64] = np.zeros((nx, n))
         effect, initial = [], []
         self.position = np.empty((n, n))
         self.offset = np.empty((n, nx))
