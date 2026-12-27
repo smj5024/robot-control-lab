@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#08121d">
   <title>小车倒立摆 · Cubini 控制实验室</title>
   <link rel="stylesheet" href="lab.css">
+  <script defer src="clean-results.js"></script>
   <script defer src="lab-sim.js"></script>
   <script defer src="lab-art.js"></script>
-  <script defer src="lab-learning.js"></script>
   <script defer src="lab.js"></script>
 </head>
 <body>
@@ -18,7 +18,7 @@
       <a href="#slide-1">倒立摆模型</a>
       <a href="#slide-2">传统控制</a>
       <a href="#slide-3">交互调参</a>
-      <a href="#slide-4">强化学习</a>
+      <a href="#slide-4">滚动预测</a>
       <a href="#slide-5">实验结果</a>
     </nav>
     <div class="mast-right">
@@ -36,7 +36,7 @@
       <div class="intro-copy">
         <div class="eyebrow">CART–POLE SYSTEM</div>
         <h1 id="title1">小车倒立摆</h1>
-        <p class="lead">倒立摆是双轮机器人平衡控制的简化模型。小车只能左右移动，要先接住倾倒的摆杆，再带它回到中央。</p>
+        <p class="lead">小车只能左右移动，要先接住倾倒的摆杆，再带它回到中央。用同一个无噪声模型，比较 PID、LQR 与独立 MPC。</p>
         <div class="state">
           <div class="row"><h3>直立点附近的状态空间模型</h3>
           <button class="text-btn" id="matrices">查看矩阵 ↗</button></div>
@@ -65,15 +65,13 @@
     <section class="slide" id="slide-2" aria-labelledby="title2" hidden>
       <div class="heading">
         <div><div class="eyebrow">CLASSICAL CONTROL</div><h2 id="title2">传统控制器怎么选？</h2></div>
-        <a class="text-btn" href="control-loop.svg">查看完整闭环图 ↗</a>
+        <span class="badge">同一小车 · 同一组测量</span>
       </div>
       <div class="two methods">
         <div class="choices" role="group" aria-label="选择传统方案">
           <button data-method="pid" aria-pressed="true"><b>PID</b><span>串级控制<small>位置环给目标倾角，角度环给推力。</small></span></button>
           <button data-method="lqr" aria-pressed="false"><b>LQR</b><span>线性二次型调节<small>同时权衡四个状态的偏差和用力。</small></span></button>
-          <button data-method="lqg" aria-pressed="false"><b>LQG</b><span>滤波与扩展<small>卡尔曼滤波估计状态，LQR 根据估计值算推力。</small></span></button>
-          <button data-method="poles" aria-pressed="false"><b>PP</b><span>极点配置<small>根据期望的响应速度和阻尼选增益。</small></span></button>
-          <button data-method="mpc" aria-pressed="false"><b>MPC</b><span>模型预测控制<small>提前考虑轨道边界和推力上限。</small></span></button>
+          <button data-method="mpc" aria-pressed="false"><b>MPC</b><span>模型预测控制<small>在线规划推力序列，每拍重新求解。</small></span></button>
         </div>
         <article class="board method-view">
           <div class="row"><h3 id="method-title"></h3><span class="badge" id="tested"></span></div>
@@ -87,16 +85,17 @@
       <div class="heading compact">
         <div><div class="eyebrow">LIVE SIMULATION</div><h2 id="title3">调参，看小车如何回中</h2></div>
         <div class="segmented" id="methods" role="group" aria-label="切换控制器">
-          <button data-controller="pid">串级 PID</button><button data-controller="lqr">离散 LQR</button><button data-controller="guard">LQG 与扩展</button>
+          <button data-controller="pid">串级 PID</button><button data-controller="lqr">离散 LQR</button><button data-controller="mpc">独立 MPC</button>
         </div>
       </div>
       <div class="two lab">
         <aside class="board controls">
           <div class="row">
             <span class="preset-label" id="panel-title">控制参数</span>
-            <label class="preset-label" id="preset-label" for="preset" hidden>控制方案</label>
-            <select id="preset" aria-label="选择控制方案" hidden></select>
-            <button id="reset" class="text-btn">重置</button>
+            <button id="reset" class="text-btn">重置本方法与工况</button>
+          </div>
+          <div class="quick" role="group" aria-label="切换三种方法的共同工况，不重置增益">
+            <button id="standard">标称起步</button><button id="limited">限差 1 N</button><button id="disturbed">外力冲击</button>
           </div>
           <div id="initial"></div>
           <div id="gains"></div>
@@ -105,9 +104,9 @@
         <div class="board monitor">
           <div class="row readings">
             <div><span>车位</span><b id="x"></b> m</div>
-            <div id="speed-read" hidden><span>真车速</span><b id="vcm"></b> cm/s</div>
+            <div><span>车速</span><b id="vcm"></b> cm/s</div>
             <div><span>杆角</span><b id="angle"></b> °</div>
-            <div><span id="force-label">推力</span><b id="force"></b> N<small id="delta-tag" hidden></small></div>
+            <div><span id="force-label">推力</span><b id="force"></b> N</div>
             <span class="badge" id="state"></span>
           </div>
           <div id="stage" role="img" aria-label="倒立摆实时轨迹动画"></div>
@@ -122,84 +121,68 @@
           </div>
           <div class="row chart-options">
             <div class="plot-choice" role="group" aria-label="轨迹指标">
-              <button data-trace="vCm" hidden>真车速 cm/s</button><button data-trace="angleDeg">杆角 °</button><button data-trace="x">车位 m</button><button data-trace="force">推力 N</button><button id="zoom-trace" type="button" hidden aria-pressed="false">末 2 秒</button>
+              <button data-trace="angleDeg">杆角 °</button><button data-trace="x">车位 m</button>
+              <button data-trace="vCm">车速 cm/s</button><button data-trace="force">推力 N</button>
             </div>
-            <small id="summary"></small>
+            <small id="summary" aria-live="polite"></small>
           </div>
-          <div id="trace" aria-label="单次仿真全程轨迹"></div>
+          <div id="trace" aria-label="同一工况下三种方法的轨迹"></div>
+          <div id="legend" aria-label="各方法的仿真结果"></div>
         </div>
       </div>
-      <p class="footnote" id="lab-footnote">单次无噪声仿真 · 控制 15 Hz · 物理步进 750 Hz · 最后 8 拍的车位、车速、杆角和角速度都在稳定范围内才达标。</p>
+      <p class="footnote">无噪声 · 控制 15 Hz · 物理步进 750 Hz · 试选“限差 1 N”，比较每拍推力最多变化 1 N 时的轨迹。末 8 拍需同时满足 ±2 cm、±5 cm/s、±1°、±5°/s。</p>
     </section>
 
     <section class="slide" id="slide-4" aria-labelledby="title4" hidden>
-      <div class="heading">
-        <div><div class="eyebrow">REINFORCEMENT LEARNING</div><h2 id="title4">让策略学会控制推力</h2></div>
-        <div class="segmented rl-switch" role="group" aria-label="训练方案">
-          <button data-rl="ppo">PPO</button><button data-rl="sac">SAC</button>
-        </div>
+      <div class="heading compact">
+        <div><div class="eyebrow">MODEL PREDICTIVE CONTROL</div><h2 id="title4">向前看多拍，每次只走一拍</h2></div>
+        <a class="text-btn" id="try-mpc" href="?policy=mpc#slide-3">试调独立 MPC →</a>
       </div>
       <div class="two learn">
         <figure class="board flow-board">
-          <div class="row"><h3>训练闭环</h3><span class="badge" id="learning-mode"></span></div>
-          <div id="training-loop" role="img"></div>
-          <figcaption id="loop-caption"></figcaption>
+          <div class="row"><h3>本拍规划的推力</h3><span class="badge" id="plan-size"></span></div>
+          <div class="curve-value"><strong id="planned-force"></strong><span>N</span><span id="plan-time"></span></div>
+          <div id="plan" role="img" aria-label="本次规划的推力序列，正值向右，负值向左"></div>
+          <div class="transport">
+            <button id="plan-back" aria-label="上一拍">←</button>
+            <input type="range" id="plan-step" min="0" value="0" step="1" aria-label="切换控制时刻">
+            <button id="plan-next" aria-label="下一拍">→</button>
+          </div>
+          <figcaption id="plan-caption"></figcaption>
         </figure>
         <div class="steps">
-          <div><b>01</b><div><h3>从直立附近起步</h3><p>用 LQR 初始化策略在直立点附近的响应。网络读取四个状态和目标车位、目标倾角。</p></div></div>
-          <div><b>02</b><div><h3>让奖励反映控制目标</h3><p>四个状态越接近目标、用力越小，奖励越高。稳定有加分，越界会扣分。</p></div></div>
-          <div><b>03</b><div><h3 id="update-title"></h3><p id="update-copy"></p></div></div>
-          <div><b>04</b><div><h3>选出能复现的策略</h3><p>每 2,048 步在开发组验证。优先选达标多的版本，同分再比状态误差。冻结后才做正式对照。</p></div></div>
+          <div><b>01</b><div><h3>读取当前状态</h3><p>小车与摆杆的运动由非线性模型模拟。每隔 66.7 ms，读取车位、车速、杆角和角速度。</p></div></div>
+          <div><b>02</b><div><h3>在控制器里预演</h3><p>用直立点附近的线性模型，预测一串推力会把小车和摆杆带到哪里。</p></div></div>
+          <div><b>03</b><div><h3>选择整段推力</h3><p>在执行器限制下，权衡状态偏差、用力和推力变化。终端代价考虑预测结束后还要付出的代价。</p></div></div>
+          <div><b>04</b><div><h3>只执行第一拍</h3><p>图中亮色柱为本拍指令。下一拍用新测量重新规划，即使受到未知外力，也能据此调整动作。</p></div></div>
         </div>
       </div>
     </section>
 
     <section class="slide" id="slide-5" aria-labelledby="title5" hidden>
       <div class="heading compact">
-        <div><div class="eyebrow">LEARNING CURVES</div><h2 id="title5">训练越久，控制越稳吗？</h2></div>
-        <div class="segmented rl-switch" role="group" aria-label="查看策略数据">
-          <button data-rl="ppo">PPO</button><button data-rl="sac">SAC</button>
-        </div>
+        <div><div class="eyebrow">PAIRED COMPARISON</div><h2 id="title5">换个工况，谁更稳？</h2></div>
+        <label class="scene-choice">查看工况 <select id="scene"></select></label>
       </div>
-      <div class="two results">
-        <article class="board training-chart">
-          <div class="row"><h3>训练进展</h3>
-            <div class="plot-choice" id="curve-choices" role="group" aria-label="训练曲线"></div>
+      <div class="two results" id="comparison">
+        <article class="board result-bars">
+          <div class="row"><h3 id="metric-title"></h3><span class="badge" id="sample-size"></span></div>
+          <div class="quick" role="group" aria-label="常看工况">
+            <button id="all-scenarios">全部</button><button id="slew-scenario">力差受限</button><button id="rail-scenario">窄轨</button>
           </div>
-          <div class="curve-value"><strong id="curve-value"></strong><span id="curve-units"></span>
-            <span id="checkpoint"></span></div>
-          <div id="curve" role="img"></div>
-          <input id="checkpoint-slider" type="range" min="0" max="15" value="0" aria-label="训练检查点">
-          <p id="curve-caption"></p>
+          <div id="bars" aria-live="polite"></div>
+          <p id="metric-copy"></p>
         </article>
         <article class="board final-scores">
-          <div class="row"><h3>冻结后的正式对照</h3><span class="badge" id="bench-badge">96 个工况</span></div>
-          <div class="row score-head">
-            <span>正式协议</span>
-            <div class="plot-choice" id="bench-switch" role="group" aria-label="切换正式对照">
-              <button data-bench="servo" aria-pressed="true">96 例基线</button><button data-bench="jitter" aria-pressed="false">1,536 例抗扰</button>
-            </div>
-          </div>
-          <div class="row score-head" id="seed-row">
-            <span>训练种子</span><div class="plot-choice" id="seeds" role="group" aria-label="训练种子">
-              <button data-seed="11">11</button><button data-seed="22">22</button><button data-seed="33">33</button>
-            </div>
-          </div>
+          <div class="row"><h3>无噪声配对复验</h3><span class="badge">点击指标看对比</span></div>
           <table id="scores">
-            <thead><tr><th>控制器</th><th>达标数</th><th>综合分</th></tr></thead>
-            <tbody></tbody>
+            <thead><tr><th scope="col">指标</th><th scope="col">PID</th><th scope="col">LQR</th><th scope="col">MPC</th></tr></thead>
+            <tbody id="score-body"></tbody>
           </table>
-          <p id="evaluation"></p>
-          <div class="rubric" id="rubric-servo">
-            <span>跟踪 <b>40</b></span><span>达标 <b>25</b></span><span>回中 <b>15</b></span><span>用力 <b>10</b></span><span>平稳 <b>10</b></span>
-          </div>
-          <div class="jitter-foot" id="jitter-foot" hidden>
-            <p id="jitter-tradeoff"></p>
-            <a class="text-btn" href="?policy=guard#slide-3">去第 3 页 LQG 与扩展 →</a>
-          </div>
+          <p id="sample-caption"></p>
         </article>
       </div>
-      <p class="footnote">开发组用于选择参数。96 例沿用 servo-v1 独立工况，1,536 例为 cart-jitter-v1 独立保留组，两套协议分开呈现、不混算。</p>
+      <p class="footnote" id="results-note">开发组选参，冻结后更换工况。达标数按全部回合统计，其余指标只比较三者都成功的回合。第 3 页手动调参不会改动这里的数据。</p>
     </section>
   </main>
 

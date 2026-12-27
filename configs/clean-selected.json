@@ -1,0 +1,49 @@
+{
+  "files": {
+    "configs/clean-v1.json": "645e935b9a1a3dc1dd000221c4c46a7f6bf107687ce370b50231ca4d01fca2bd",
+    "configs/servo-v1.json": "54229a64e447b0e3e0f859aafe2756a4ff1f38f3e340653113a3a480d562384d",
+    "controllers/traditional/lqr.py": "517d8e065eaa40afb6997d4fdd1b90fed8faefcffb27b89e23c8246d9e2b7056",
+    "controllers/traditional/pid.py": "cd20602db25ce1c68a1ea6e04ac5d6c988c7e68659d642c3d56f3f57bb1fee4f",
+    "harness/benchmarks/cartpole.py": "48001dd262f2906eb5fb03770436acc82964ebd360c925cd865825a20dad7a95",
+    "harness/clean_cases.py": "f8e08c3db08223c309ef5f7de27f9581dcae3afa0d6ece33ae32203352700931",
+    "harness/clean_score.py": "839272c9ad2030814f88981ccf45818758282d9c15a8dbcd64d41b672c56acb9",
+    "harness/clean_study.py": "429888b4488d8b6586278009f923db50cec8f411c297ba9e7d6baa827591ffe4",
+    "harness/clean_trials.py": "854721adf16a8596ed2680cabea5b1f165417702833206c3ba2f0e31dbc69a9d",
+    "harness/servo_cases.py": "6c907f3e4973d1aedc5912bd2f9153db52ac344882fac95f4947de2048054034",
+    "harness/servo_design.py": "41ac1701dd466227a1e23b6f65d78fe0fe2cac866b12a7ba5640c2acb82deca3",
+    "harness/servo_score.py": "f8949efeca55f6c03999b798f0c0af628f65929be78a908f9d70e1e0e4883514",
+    "harness/servo_tune.py": "773c4f3b14c375b41d99d3115c321a280b871b6bf75ac6a532be057a663216f2",
+    "robot_control_lab/cases.py": "75e98c840cec6783576aee418881f76e7aafcb5f7353b72950d891197af9a3e3",
+    "robot_control_lab/core.py": "9df1f117b338bfa9933aca1fe50e0a240385b8bff6b456af92c5ce5e9affbfd7",
+    "robot_control_lab/linear.py": "e2dd92e7747ae2a77c4f32794a55fff5cae4e4475c3c1d39d6645ee155d18593",
+    "robot_control_lab/metrics.py": "a650ab6412014dfd65976257eda4b986069d5f6f3cdacfc96713ae52a136da50",
+    "robot_control_lab/models/__init__.py": "cf8dd7507e8b6d5918d1d6dd061c99cad0f5e0852bdc911da9405b986df8e45e",
+    "robot_control_lab/models/_common.py": "e60c25217dd8a16788583ec68c950c13bebd39cf5a43c56b9009073306023cb8",
+    "robot_control_lab/models/cartpole.py": "a66cc1e61debc8b2f0dc5c319c5a2c83c1f8a5f1efa123d989d801471dfc3636",
+    "robot_control_lab/mpc/__init__.py": "7f63607a64d353641ef4ed268e74717a2c067ecb4cc8293d21c93b4ffb5f58f9",
+    "robot_control_lab/mpc/controller.py": "900af6d8535bc59c1a415a72cc62d9916958045526c6947b273f550dfdad12c2",
+    "robot_control_lab/mpc/prediction.py": "441147db31e6c77769ffa20a4ab32a01fd4af32b17e1504e45ba210658ec9b66",
+    "robot_control_lab/mpc/solver.py": "a7dbe3e77174c8d7a7317a48436044db507bc1dfe9069a1582aeac6c2a31fea4",
+    "robot_control_lab/observer.py": "ac4e974ad9e590f65e956dc129989dd830f1cfc78276f707cad53b092843aca0",
+    "robot_control_lab/precision.py": "d3f7e5692cbc53b3e447c69f9b5e3a8d73b4e0a162d53261a099be35fa814384",
+    "robot_control_lab/precision_study.py": "bbfa003f8161f7768185892c23154c19985273b4aaeb6a4f064c188180dc98e6",
+    "robot_control_lab/regulators.py": "e2eec95c7de3820644cc6b559c825426810131d326edf87c4a18a6a360ab5237",
+    "robot_control_lab/simulation.py": "a64d44b29e0732552c8c593a8ed2ade3a54f2e04ced2325917d8267a41749367",
+    "robot_control_lab/study.py": "22768a3a027d26fb64e150472cf849099f3de403118b16027306a07778cee3dc"
+  },
+  "id": "cart-clean-v1",
+  "winner": {
+    "name": "trial-3-3",
+    "params": {
+      "horizon": 12,
+      "q": [
+        145,
+        4,
+        590,
+        0.1
+      ],
+      "r": 1.0,
+      "slew_cost": 1.5
+    }
+  }
+}
