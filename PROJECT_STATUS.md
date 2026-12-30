@@ -12,10 +12,14 @@ MPC 独立优化 12 拍绝对推力，Q 对角线为 (145, 4, 590, 0.1)，R=1，
 566、558、608 例。MPC 优势集中在推力变化受限，窄轨少通过 12 例。
 本轮仅为独立开发数据，无独立正式验收或真机结论。
 五页演示 `docs/lab.html` 只展示这三种方法。第二页分开标注测量和电机噪声，
-第三页可切换噪声和放大末段。第四页对照计划与实加力。第五页分别展示两批数据。
-四组教学工况各 64 例，噪声叠加时达标 21、22、18 例，未达标均为超时。
-新教学样本只做对照，未修改控制器或冻结参数。
-新一轮设计、调参记录和完整指标见 `docs/experiments/cart-clean.md`。
+第三页和第五页可在直接测量、KF 15 Hz、KF 75 Hz 间切换，控制均为 15 Hz。
+网页双噪声教学样本 64 例，依次为 21 / 22 / 18、31 / 35 / 22、60 / 61 / 46 例达标。
+
+本轮新增 lab-feedback-v1。四状态共用自适应卡尔曼估计。75 Hz 采样需要额外读数，
+按上拍实加力对齐。检测到冲击时用最新一次测量重新校正，保留上拍的后验起点。
+最终独立批次每组 64 例，双噪声时 PID 从 24 提到 54，LQR 从 21 提到 57，
+MPC 从 17 提到 43。三者撤力后分别有 64、64、62 例曾恢复。详见
+`docs/experiments/cart-feedback.md`，无噪声基准见 `docs/experiments/cart-clean.md`。
 旧噪声与滤波实验保留原入口，见 `docs/experiments/noise-archive.md`。
 
 ## 复现与检查
@@ -33,9 +37,13 @@ python -m pytest -q
 python -m harness.clean_study --out runs/reproduce-clean-dev
 python -m harness.clean_study --validation --out runs/reproduce-clean-check
 python -m tools.export_clean runs/reproduce-clean-check --out runs/rebuilt-results.js
+python -m harness.feedback_study --out runs/reproduce-feedback-dev
+python -m harness.feedback_study --validation --out runs/reproduce-feedback-check
+python -m harness.feedback_study --dense --out runs/reproduce-dense
+python -m harness.impact_study --workers 2 --out runs/reproduce-impact
 ```
 
-开发输出 `selection.json` 与 `configs/clean-selected.json` 按 JSON 内容比较。
+开发输出 `selection.json` 分别与 `configs/clean-selected.json`、`configs/feedback-selected.json` 核对。
 演示数据可用新生成的脚本与 `docs/clean-results.js` 核对。仓库外安装可使用
 `python -m pip wheel --no-deps .` 构建，再在独立环境装 wheel 与 linear 依赖。
 含真实机型的离线资源测试需要 `RCL_MUJOCO_MODELS` 指向模型根目录。
@@ -44,12 +52,14 @@ python -m tools.export_clean runs/reproduce-clean-check --out runs/rebuilt-resul
 node tools/check_cubini_motion.cjs docs/cubini-motion.js
 node tools/check_lab_sim.cjs docs/lab-sim.js docs/lab-art.js
 node tools/check_lab_noise.cjs docs/lab-sim.js --check docs/noise-results.js
+node tools/check_feedback_sim.cjs docs/lab-sim.js
 node tools/check_lab_ui.cjs docs/lab.html docs/lab-sim.js docs/lab-art.js docs/clean-results.js docs/lab.js
 ```
 
 ## 下一步
 
 调参组和独立复验组均已用完，只能复算。下一轮另登记种子、预算和约束。
-优先比较窄轨的可行性处理与制动余量，避免把末段稳定阈值误设为全程硬上限。
+下一步可比较电机力回读不准、传感器延时和相关噪声，再判断高频方案的适用范围。
+高频方案的成绩包含额外观测收益，不能归因于只换滤波器。
 带噪声研究及原始 servo-v1 的保留工况不再用于选参。轮式迁移和世界模型另行推进。
 本轮由未参与开发的独立 Codex 会话复验，未调用 Antigravity。下次任务按 AGENTS.md 重新明确分工。

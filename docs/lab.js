@@ -5,8 +5,8 @@
   const all = selector => [...document.querySelectorAll(selector)];
   const policies = {
     pid: ["串级 PID","先根据车位偏差给出目标倾角，再让角度环驱动小车追上摆杆。"],
-    lqr: ["离散 LQR","先用模型和权重 Q、R 算出增益 K。每拍把直立回中的目标减去四项测量，再乘以 K，得到请求推力。电机随后执行限幅和限差。"],
-    mpc: ["独立 MPC","从当前测量和上拍实加力出发，在限力、限差约束下规划未来 12 拍（默认 0.8 秒）。只执行第一拍，收到新测量后重算。"],
+    lqr: ["离散 LQR","先用模型和权重 Q、R 算出增益 K。每拍用直立回中的目标减去四项反馈，再乘以 K 得到请求推力。"],
+    mpc: ["独立 MPC","从当前反馈和上拍实加力出发，在限力、限差约束下规划未来 12 拍（默认 0.8 秒）。只执行第一拍，收到新反馈后重算。"],
   };
   const keys = Object.keys(policies);
   const colors = {pid:"#ffa969", lqr:"#6ae1ff", mpc:"#b7a0ff"};
@@ -23,7 +23,7 @@
     $("method-title").textContent = policies[key][0];
     $("tested").textContent = {pid:"位置外环 · 角度内环",lqr:"离线设计 · 在线反馈",mpc:"在线预测 · 滚动优化"}[key];
     $("loop").innerHTML = LabArt.classic(key);
-    $("loop").setAttribute("aria-label",policies[key].join("。"));
+    $("loop").setAttribute("aria-label",policies[key].join("。")+"反馈支路可选卡尔曼滤波。");
     $("method-caption").textContent = policies[key][1];
     $("try-method").href = "?policy="+key+"#slide-3";
   }
@@ -72,7 +72,41 @@
   if (Object.hasOwn(noiseModes,launchNoise)) {
     [noise.noiseScale,noise.motorSigma]=noiseModes[launchNoise];
   }
+  const feedbackLabels = {raw:"直接测量", kf:"KF 15 Hz", fast:"KF 75 Hz"};
+  const modes = Object.keys(feedbackLabels);
+  const requested = modes.includes(launch.get("feedback")) ? launch.get("feedback") : "raw";
+  const atStudy = launch.get("study")==="noise";
+  let feedback = atStudy ? "raw" : requested;
   let zoom = launch.get("window")==="tail", from = 0;
+  const launchSeed = launch.get("seed");
+  if (/^\d{1,10}$/.test(launchSeed) && Number(launchSeed)<=0xffffffff) {
+    noise.seed = Number(launchSeed);
+  }
+
+  function feedbackLabel(mode) {
+    const bypass = mode!=="raw" && noise.noiseScale<LabSim.minFilterScale;
+    if (bypass && noise.noiseScale>0) return feedbackLabels[mode]+" · 微小噪声，直接采用测量";
+    return feedbackLabels[mode]+(bypass ? " · 测量无噪声，直接采用测量" : "");
+  }
+
+  // 75 Hz 模式的差异来自额外的真实采样，控制和滤波校正都保持 15 Hz。
+  const fastHelp = "首拍后每拍多测 4 次，按上拍实加力推算到当拍。卡尔曼校正通常用平均值，检测到强冲击时改用本拍最新测量。";
+  function feedbackHelp() {
+    if (feedback!=="raw" && !noise.noiseScale) return "测量无噪声，直接采用测量。";
+    if (feedback!=="raw" && noise.noiseScale<LabSim.minFilterScale) return "测量倍率低于 0.0001，直接采用测量。";
+    if (feedback==="fast") return "75 Hz 采样。"+fastHelp;
+    if (feedback==="kf") return "15 Hz 采样。卡尔曼滤波用上拍实加力预测，再用本拍测量修正。";
+    return "直接测量为 15 Hz。KF 为卡尔曼滤波，按钮标注测量频率。";
+  }
+
+  // 共用初态、种子和当前时刻，切换时保留暂停状态。
+  for (const mode of modes) {
+    $("feedback-"+mode).onclick = () => {
+      if (mode===feedback) return;
+      feedback = mode;
+      run(Boolean(animation),elapsed);
+    };
+  }
   const stateNames = {x:"车位",v:"车速",theta:"杆角",omega:"角速度"};
   function editNoise(active) {
     $("edit-gains").setAttribute("aria-pressed", !active);
@@ -96,6 +130,10 @@
     $("seed").value = seed;
     $("edit-noise").dataset.active = String(Boolean(s || m));
     $("noise-note").textContent = noiseLabel();
+    $("feedback-note").textContent = feedbackHelp();
+    for (const mode of modes) {
+      $("feedback-"+mode).setAttribute("aria-pressed",feedback===mode);
+    }
     $("noise-help").textContent = "1 倍测量标准差依次为车位 2 mm、车速 1 cm/s、杆角 0.15°、角速度 1°/s。电机误差在限幅、限差前叠加。";
     for (const [id,[a,b]] of Object.entries(noiseModes)) {
       $(id).setAttribute("aria-pressed", s===a && m===b);
@@ -187,6 +225,7 @@
     setup = {...initial};
     Object.assign(noise, {noiseScale:0,motorSigma:0,seed:42});
     zoom=false;
+    feedback="raw";
     $("pulse").checked = false;
     $("speed").value = "1";
     choose(method);
@@ -206,21 +245,56 @@
   }
 
   // 初态和执行器限制对三者同时生效。只改某一项增益时复用其余两条计算结果。
-  function calculate(key) {
-    const config = {...setup,...noise,method:key,params:gain[key],pulseN:$("pulse").checked ? 2.4 : 0};
+  function calculate(key, mode = feedback) {
+    const config = {...setup,...noise,feedback:mode,method:key,
+      params:gain[key],pulseN:$("pulse").checked ? 2.4 : 0};
     const signature = JSON.stringify(config);
-    if (cache[key]?.signature !== signature) {
-      cache[key] = {signature, result: LabSim.run(config)};
+    const slot = key+"-"+mode;
+    if (cache[slot]?.signature !== signature) {
+      cache[slot] = {signature, result: LabSim.run(config)};
     }
-    return cache[key].result;
+    return cache[slot].result;
+  }
+
+  function tryRun(key, mode) {
+    try { return calculate(key,mode); }
+    catch (error) { return null; }
+  }
+
+  function outcome(r, compact = false) {
+    if (!r) return "参数无效";
+    if (r.status==="success") return "回稳 "+r.settling.toFixed(2)+" s";
+    return statusText[r.status]+(compact ? "" : " "+r.duration.toFixed(2)+" s");
   }
 
   function valueAt(f) {
     return trace === "vCm" ? f.v * 100 : f[trace];
   }
 
+  // 直达链接只记录预设及视图，手动增益和自定工况留在当前会话。
+  function liveAddress() {
+    if (page!==3) return;
+    const params = new URLSearchParams();
+    params.set("policy",method);
+    if (feedback!=="raw") params.set("feedback",feedback);
+    const mode = Object.keys(noiseModes).find(id=>
+      noiseModes[id][0]===noise.noiseScale && noiseModes[id][1]===noise.motorSigma);
+    if (mode && (mode!=="quiet" || !$("noise-panel").hidden)) {
+      params.set("noise",mode==="motor-only" ? "motor" : mode);
+    }
+    if (noise.seed!==42) params.set("seed",String(noise.seed));
+    if (zoom) params.set("window","tail");
+    if (trace!=="angleDeg") params.set("trace",trace);
+    const url = "?"+params+"#slide-3";
+    if (url!==location.search+location.hash) {
+      history.replaceState(null,"",url);
+      shownUrl = location.href;
+    }
+  }
+
   function plotTrace() {
     if (!experiment) return;
+    liveAddress();
     const graph = $("trace");
     const w = Math.max(230,graph.clientWidth), h = Math.max(90,graph.clientHeight);
     xStart = 45;
@@ -293,8 +367,10 @@
     const i = Math.min(experiment.frames.length-2, Math.floor(elapsed*15+1e-12));
     const beat = experiment.frames[i];
     const measured = beat.measurement[2]*180/Math.PI;
-    $("sensor-readout").textContent = "第 "+(i+1)+" 拍 · 杆角 "+beat.angleDeg.toFixed(2)+
-      "° → 测量 "+measured.toFixed(2)+"°";
+    $("sensor-readout").textContent = "第 "+(i+1)+" 拍 · 杆角真值 "+beat.angleDeg.toFixed(2)+"°";
+    const filtered = feedback!=="raw" && noise.noiseScale>=LabSim.minFilterScale;
+    $("estimate-readout").textContent = "本拍测量 "+measured.toFixed(2)+"°"+(filtered
+      ? " → 估计 "+(beat.estimate[2]*180/Math.PI).toFixed(2)+"°" : " · 直接反馈");
     $("motor-readout").textContent = "请求 "+beat.request.toFixed(2)+" N → 实加 "+beat.force.toFixed(2)+" N";
     $("time").textContent = elapsed.toFixed(2)+" / "+experiment.duration.toFixed(2)+" s";
     $("seek").value = elapsed;
@@ -336,7 +412,7 @@
     draw();
   }
 
-  function run(auto) {
+  function run(auto, resumeAt = null) {
     stop();
     elapsed = 0;
     refreshNoise();
@@ -346,19 +422,16 @@
       $(id).setAttribute("aria-pressed",active);
     }
     runs = {};
-    for (const key of keys) {
-      try { runs[key] = calculate(key); }
-      catch (error) { runs[key] = null; }
-    }
+    for (const key of keys) runs[key] = tryRun(key,feedback);
     experiment = runs[method];
+    // 两档滤波均以直接测量为参照。无测量误差时不重复展示相同轨迹。
+    const other = feedback==="raw" ? "kf" : "raw";
     $("legend").innerHTML = keys.map(k => {
-      const r = runs[k];
-      const status = !r ? "参数无效" : r.status==="success"
-        ? "回稳 "+r.settling.toFixed(2)+" s"
-        : statusText[r.status]+" "+r.duration.toFixed(2)+" s";
+      const paired = noise.noiseScale ? '<small>'+feedbackLabels[other]+' · '+
+        outcome(tryRun(k,other), true)+'</small>' : '';
       return '<button data-play-method="'+k+'" style="--color:'+colors[k]+
         '" aria-pressed="'+(k===method)+'" title="切换至 '+k.toUpperCase()+' 回放">'+
-        k.toUpperCase()+' '+status+'</button>';
+        k.toUpperCase()+' <span>'+outcome(runs[k])+'</span>'+paired+'</button>';
     }).join("");
     all("[data-play-method]").forEach(b=>b.onclick=()=>selectController(b.dataset.playMethod));
     $("play").disabled=$("seek").disabled=!experiment;
@@ -367,7 +440,7 @@
       $("state").textContent="参数无效";
       $("state").dataset.status="failure";
       $("summary").textContent="请调整参数或重置";
-      $("sensor-readout").textContent=$("motor-readout").textContent="—";
+      $("sensor-readout").textContent=$("estimate-readout").textContent=$("motor-readout").textContent="—";
       $("tail").disabled=true;
       $("trace").replaceChildren();
       $("stage").style.visibility="hidden";
@@ -380,10 +453,11 @@
     $("tail").disabled = experiment.duration<6;
     if ($("tail").disabled) zoom=false;
     if (zoom) elapsed=4;
+    if (resumeAt!==null) elapsed=Math.min(experiment.duration,resumeAt);
     const why = experiment.missed.map(k=>stateNames[k]).join("、");
     $("summary").textContent = method.toUpperCase() + (why ? " 末 8 拍超限 · "+why : " 实线 · 点击曲线定位");
     plotTrace();
-    if (auto && !reduceMotion.matches) start();
+    if (auto && !reduceMotion.matches && elapsed<experiment.duration) start();
   }
   $("tail").onclick = () => {
     if (!experiment || experiment.duration<6) return;
@@ -461,10 +535,13 @@
     $("plan").innerHTML = svg+"</svg>";
     const kick = $("pulse").checked ? "，第 2 秒加外力" : "";
     const applied = calculate("mpc").frames[index].force;
-    $("plan-caption").textContent = "初始 "+setup.angleDeg+"°"+kick+" · "+noiseLabel()+
+    $("plan-caption").textContent = "初始 "+setup.angleDeg+"°"+kick+" · "+feedbackLabel(feedback)+" · "+noiseLabel()+
       "。本拍实加 "+applied.toFixed(2)+" N。上方为右推，下方为左推。";
   }
   function showPlan() {
+    $("plan-feedback").textContent = feedback!=="raw" && noise.noiseScale>=LabSim.minFilterScale
+      ? feedbackHelp()+"MPC 每隔 66.7 ms 读取一次估计。"
+      : "每隔 66.7 ms，直接读取车位、车速、杆角和角速度的测量值。";
     try { plans = calculate("mpc").plans; }
     catch (error) { plans = []; }
     const slider=$("plan-step");
@@ -506,7 +583,14 @@
     omega:["角速度超限","例","末 8 拍中至少一次角速度绝对值超过 5°/s。"],
   };
   const cleanGroups = window.CleanResults?.groups || [];
-  const noiseGroups = window.NoiseResults?.groups || [];
+  const noiseGroups = {
+    raw: window.NoiseResults?.groups || [],
+    kf: window.NoiseResults?.filtered || [],
+    fast: window.NoiseResults?.fast || [],
+  };
+  // 教学对照是预先复算的数据，不读取第 3 页的增益、噪声强度或随机种子。
+  let studyFeedback = atStudy && noiseGroups[requested].length ? requested : "raw";
+  for (const mode of modes) $("study-"+mode).disabled = !noiseGroups[mode].length;
   const cleanNote = $("results-note").textContent;
   let noisy = false, metrics = cleanMetrics, groups = cleanGroups;
   const shortcuts = {"all-scenarios":"all","slew-scenario":"slew","rail-scenario":"rail"};
@@ -541,11 +625,23 @@
     const raw = (k,id) => g[k].exceeded?.[id] ?? g[k][id];
     const format = (id,v) => !Number.isFinite(v) ? "—" : diagnosing || ["success","timeout"].includes(id)
       ? v+" / "+g.n : Number(v).toFixed(["delta_n","tailDelta"].includes(id) ? 3:2);
+    if (page===5) {
+      const url = (noisy ? "?study=noise&feedback="+studyFeedback : "")+"#slide-5";
+      if (url!==location.search+location.hash) {
+        history.replaceState(null,"",noisy ? url : location.pathname+url);
+        shownUrl = location.href;
+      }
+    }
+    for (const mode of modes) {
+      $("study-"+mode).setAttribute("aria-pressed",studyFeedback===mode);
+    }
     $("sample-size").textContent = g.name+" · "+g.n+" 例";
     $("metric-title").textContent = metrics[metric][0]+" · "+metrics[metric][1];
     $("metric-copy").textContent = metrics[metric][2];
     const common = Number.isInteger(g.common) ? "三者共同达标 "+g.common+" / "+g.n+" 例。" : "";
-    $("results-title").textContent = diagnosing ? "末 8 拍 · 超限项" : noisy ? "达标与末 2 秒表现" : "无噪声配对复验";
+    $("results-title").textContent = noisy
+      ? feedbackLabels[studyFeedback]+(diagnosing ? " · 末 8 拍超限" : " · 末段表现")
+      : "无噪声配对复验";
     $("diagnose").textContent = diagnosing ? "← 返回表现" : "查看超限项 →";
     $("diagnose").setAttribute("aria-pressed",diagnosing);
     $("sample-caption").textContent = diagnosing
@@ -565,7 +661,10 @@
       document.querySelector('[data-metric="'+metric+'"]')?.focus();
     });
     const count = diagnosing || metric==="success" || metric==="timeout";
-    const peak = count ? g.n : Math.max(1e-12,...keys.map(k=>g[k][metric] || 0));
+    // 三种反馈使用同一个横轴范围，切换时条形长度才可直接比较。
+    const sameScene = noisy ? Object.values(noiseGroups).flat().filter(item=>item.id===g.id) : [g];
+    const peak = count ? g.n : Math.max(1e-12,...sameScene.flatMap(item=>
+      keys.map(k=>item[k][metric] || 0)));
     $("bars").innerHTML=keys.map(k=>{
       const value = raw(k,metric);
       const label = count && g.n ? (100*value/g.n).toFixed(1)+"%" : format(metric,value);
@@ -578,7 +677,8 @@
     noisy = useNoise;
     metric = "success";
     metrics = noisy ? noiseMetrics : cleanMetrics;
-    groups = noisy ? noiseGroups : cleanGroups;
+    groups = noisy ? noiseGroups[studyFeedback] : cleanGroups;
+    $("study-feedback").hidden = !noisy;
     $("noise-study").setAttribute("aria-pressed",noisy);
     $("clean-study").setAttribute("aria-pressed",!noisy);
     $("clean-shortcuts").hidden = noisy;
@@ -587,7 +687,7 @@
     $("diagnose").hidden=!noisy;
     $("metric-hint").hidden=noisy;
     $("results-note").textContent = noisy ?
-      "独立教学样本 · 固定默认参数，初始摆角 ±4° 至 ±18°。计数用全部回合，其余按共同跑满 6 秒的回合计算，含超时。第 3 页调参不改变本表。" : cleanNote;
+      "直接测量为 15 Hz。75 Hz 组每拍多测 4 次，采样量增至 5 倍，结果包含提高采样率的影响。测量无噪声时直接采用测量。计数用全部回合，其余按三者共同跑满 6 秒的回合计算，含超时。本表不随调参改变。" : cleanNote;
     $("scene").innerHTML=groups.map(g=>'<option value="'+g.id+'">'+g.name+'</option>').join("");
     $("scene").value=noisy ? "both" : "all";
     results();
@@ -598,6 +698,14 @@
     metric = metrics===diagnosticMetrics ? "v" : "success";
     results();
   };
+  for (const mode of modes) {
+    $("study-"+mode).onclick = () => {
+      if (!noisy || !noiseGroups[mode].length) return;
+      studyFeedback = mode;
+      groups = noiseGroups[mode];
+      results();
+    };
+  }
   $("noise-study").onclick=()=>selectStudy(true);
   $("clean-study").onclick=()=>selectStudy(false);
   $("scene").onchange=results;
@@ -618,7 +726,9 @@
     const traceParam = params.get("trace");
     if (["vCm","angleDeg","x","force"].includes(traceParam)) trace = traceParam;
     let n = Number(location.hash.match(/^#slide-(\d+)$/)?.[1]) || 1;
-    if (location.hash==="#control-loops" || n===13 || (!location.hash && policy)) {
+    if (!location.hash && params.get("study")==="noise") n=5;
+    else if (!location.hash && (params.has("feedback") || params.has("noise"))) n=3;
+    else if (location.hash==="#control-loops" || n===13 || (!location.hash && policy)) {
       n = classic ? 3 : 2;
     } else {
       const legacy = {6:2,7:3,8:2,9:4,10:5,11:3,12:5};
@@ -655,8 +765,6 @@
     e.preventDefault(); go(i+1);
   });
   function selectController(key) {
-    history.replaceState(null,"","?policy="+key+"#slide-3");
-    shownUrl = location.href;
     choose(key,true);
   }
   all("[data-controller]").forEach(b=>b.onclick=()=>selectController(b.dataset.controller));
