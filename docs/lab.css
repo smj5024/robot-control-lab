@@ -433,6 +433,49 @@ kbd { font: .92rem var(--mono); border: 1px solid #324658; padding: .05em .36em;
   #scores th, #scores td { font-size: .75rem; }
   #scores button { font-size: .75rem; }
 }
+
+/* 反馈图在窄屏上改为纵向，保持方块和误差反馈线清晰。 */
+#loop svg.loop-phone { display: none; }
+@media (max-width: 600px) {
+  #loop svg.loop-wide { display: none; }
+  #loop svg.loop-phone { display: block; max-height: none; }
+}
+.panel-switch, .result-mode { display: flex; gap: 1em; align-items: center; }
+.panel-switch button { font-weight: 600; color: var(--dim); font-size: .88rem; }
+.panel-switch button[aria-pressed=true] { color: var(--cyan); }
+#edit-noise[data-active=true] i {
+  display: inline-block; width: 7px; height: 7px; background: var(--good);
+  border-radius: 50%; margin: 0 0 .32em .34em;
+}
+#noise-panel { display: grid; gap: clamp(7px,1.25vh,14px); border-top: 1px solid var(--edge); padding-top: .65em; }
+#noise-inputs, .signal-check { display: grid; gap: .42em; }
+.seed-line, .noise-help, .signal-check { font-size: .8rem; color: var(--text); }
+.noise-help { line-height: 1.55; }
+.signal-check { border-left: 2px solid var(--cyan); padding-left: .8em; font-variant-numeric: tabular-nums; }
+#seed { background: #061522; border: 1px solid #294052; text-align: right; width: 9em; padding: .25em; border-radius: 6px; }
+#tail { font-size: .8rem; white-space: nowrap; }
+#tail[aria-pressed=true] { color: var(--good); }
+.chart-options { flex-wrap: wrap; row-gap: 3px; }
+#summary { font-size: .74rem; }
+.result-mode { flex-wrap: wrap; gap: 10px; }
+.result-mode .segmented button { font-size: .86rem; }
+#results-note { max-width: 92em; }
+@media (min-width: 951px) and (max-height: 800px) {
+  #noise-panel { gap: 6px; padding-top: 5px; }
+  .signal-check { gap: 0; }
+  .noise-help, .signal-check { font-size: .76rem; }
+}
+@media (max-width: 950px) {
+  .result-mode { justify-content: flex-start; }
+  .result-mode .segmented { flex-shrink: 0; }
+}
+@media (max-width: 650px) {
+  .panel-switch button { padding-block: .4em; }
+  #summary { font-size: .75rem; }
+  #noise-panel { gap: 10px; }
+  .result-mode .segmented button { font-size: .8rem; }
+}
+
 @media print {
   @page { size: 330mm 215mm; margin: 9mm; }
   body, .slide { color-adjust: exact; print-color-adjust: exact; }

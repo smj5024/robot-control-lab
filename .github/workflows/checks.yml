@@ -20,6 +20,10 @@ jobs:
             node --check "$file"
           done
           node tools/check_cubini_motion.cjs docs/cubini-motion.js
+      - name: Verify cart-pole interaction and paired noise results
+        run: |
+          node tools/check_lab_ui.cjs docs/lab.html docs/lab-sim.js docs/lab-art.js docs/clean-results.js docs/lab.js
+          node tools/check_lab_noise.cjs docs/lab-sim.js --check docs/noise-results.js
 
   check:
     runs-on: ubuntu-latest

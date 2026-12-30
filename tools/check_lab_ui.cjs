@@ -12,10 +12,11 @@ if (process.argv.length !== 7) {
 }
 const [htmlFile, simFile, artFile, resultsFile, labFile] = process.argv.slice(2).map(p => path.resolve(p));
 const html = fs.readFileSync(htmlFile, "utf8");
+const noiseFile = path.join(path.dirname(resultsFile),"noise-results.js");
 const labSrc = fs.readFileSync(labFile, "utf8");
 
 const sources = [...html.matchAll(/<script defer src="([^"]+)"><\/script>/g)].map(m=>m[1]);
-assert.deepEqual(sources, [resultsFile, simFile, artFile, labFile].map(p=>path.basename(p)));
+assert.deepEqual(sources, [resultsFile, noiseFile, simFile, artFile, labFile].map(p=>path.basename(p)));
 assert.doesNotMatch(html + labSrc + fs.readFileSync(artFile,"utf8"), /LQG|PPO|SAC|强化学习|LabLearning|极点配置/);
 assert.ok(html.includes('href="index.html"'));
 const methods = ["pid","lqr","mpc"];
@@ -87,7 +88,10 @@ function boot(search, hash) {
   const ctrlBtns = methods.map(controller=>makeEl("button",{dataset:{controller}}));
   const traceBtns = ["vCm","angleDeg","x","force"].map(trace=>makeEl("button",{dataset:{trace}}));
   const metrics = ["success","position_cm","angle_deg","settle_s","energy","delta_n"];
-  const metricBtns = metrics.map(metric=>makeEl("button",{dataset:{metric}}));
+  const counts = ["success","timeout","tailPosition","tailAngle","tailVelocity","tailDelta"];
+  const buttons = ids => ids.map(metric=>makeEl("button",{dataset:{metric}}));
+  const metricBtns = buttons(metrics);
+  const noiseBtns = buttons(counts);
   const slides = [1,2,3,4,5].map(i=>byId.get("slide-"+i));
   const navLinks = slides.map((_,i)=>makeEl("a", {href:"#slide-"+(i+1)}));
   const progressBar = makeEl("i");
@@ -109,7 +113,7 @@ function boot(search, hash) {
       "[data-method]": methodBtns,
       "[data-controller]": ctrlBtns,
       "[data-trace]": traceBtns,
-      "[data-metric]": metricBtns,
+      "[data-metric]": byId.get("clean-shortcuts").hidden ? noiseBtns : metricBtns,
       ".slide": slides,
       "#pages a": navLinks,
     }[sel] || []),
@@ -133,16 +137,19 @@ function boot(search, hash) {
   win.globalThis = win;
   const ctx = vm.createContext(win);
 
-  for (const file of [resultsFile,simFile,artFile,labFile]) {
+  for (const file of [resultsFile,noiseFile,simFile,artFile,labFile]) {
     vm.runInContext(fs.readFileSync(file, "utf8"), ctx, {filename:file});
   }
-  return {el:id=>byId.get(id), ctrlBtns, methodBtns, traceBtns, metricBtns, ctx};
+  return {el:id=>byId.get(id), ctrlBtns, methodBtns, traceBtns, metricBtns, noiseBtns, ctx};
 }
 
 for (const key of methods) {
   const app=boot("?policy="+key,"#slide-2");
   assert.equal(app.el("try-method").href,"?policy="+key+"#slide-3");
-  assert.ok(app.el("loop").innerHTML.includes("车与摆杆"));
+  const labels = {pid:[],lqr:["离线求 K","反馈 K"],mpc:["在线优化","取首拍","上拍实加力"]};
+  for (const name of ["车与摆杆","电机噪声","测量噪声", ...labels[key]]) {
+    assert.ok(app.el("loop").innerHTML.includes(name), key+" 缺少 "+name);
+  }
   app.el("next").click();
   assert.equal(app.el("slide-3").hidden,false);
 }
@@ -207,6 +214,39 @@ assert.equal(input("initial",2).value,20);
 assert.equal(input("gains",0).value,app.ctx.LabSim.defaults.mpc.horizon);
 assert.equal(el("pulse").checked,false);
 
+el("edit-noise").click();
+assert.equal(el("noise-panel").hidden,false);
+const original = el("trace").innerHTML;
+el("both").click();
+assert.equal(input("noise-inputs",0).value,1);
+assert.equal(input("noise-inputs",1).value,.15);
+const noisy = el("trace").innerHTML;
+assert.notEqual(noisy,original);
+assert.match(el("motor-readout").textContent,/实加/);
+el("resample").click();
+assert.notEqual(el("trace").innerHTML,noisy);
+el("seed").valueAsNumber=42;
+el("seed").onchange();
+assert.equal(el("trace").innerHTML,noisy);
+ctrlBtns[0].click();
+assert.equal(el("both").getAttribute("aria-pressed"),"true");
+ctrlBtns[2].click();
+el("tail").click();
+assert.equal(el("tail").getAttribute("aria-pressed"),"true");
+assert.match(el("trace").innerHTML,/>4s</);
+el("seek").oninput({target:{value:1}});
+assert.equal(el("tail").getAttribute("aria-pressed"),"false");
+el("next").click();
+assert.match(el("plan-caption").textContent,/种子 42.*实加/);
+el("prev").click();
+el("quiet").click();
+assert.equal(el("trace").innerHTML,original);
+el("motor-only").click();
+change("noise-inputs",1,.3);
+assert.equal(input("noise-inputs",0).value,0);
+el("reset").click();
+assert.equal(el("trace").innerHTML,original);
+
 const final=boot("","#slide-5");
 const groups=final.ctx.CleanResults.groups;
 assert.equal(groups.length,11);
@@ -232,4 +272,36 @@ for(const g of groups) {
     assert.match(final.el("bars").innerHTML,/PID.*LQR.*MPC/);
   }
 }
-console.log("五页演示的三种方法、调参、回放、预测与工况对照检查通过。");
+final.el("noise-study").click();
+assert.equal(final.el("scene").value,"both");
+for (const g of final.ctx.NoiseResults.groups) {
+  final.el("view-"+g.id).click();
+  assert.equal(final.el("scene").value,g.id);
+  for (const k of methods) assert.ok(final.el("score-body").innerHTML.includes(g[k].success+" / "+g.n));
+  for (const button of final.noiseBtns) {
+    button.click();
+    assert.doesNotMatch(final.el("bars").innerHTML,/NaN|undefined|Infinity/);
+  }
+}
+final.el("view-both").click();
+final.el("diagnose").click();
+assert.match(final.el("score-body").innerHTML,/车速超限/);
+for(const m of methods) {
+  const group=final.ctx.NoiseResults.groups.find(g=>g.id==="both");
+  assert.ok(final.el("score-body").innerHTML.includes(group[m].exceeded.v+" / 64"));
+}
+final.el("diagnose").click();
+assert.match(final.el("score-body").innerHTML,/推力变化/);
+const linked=boot("?policy=mpc&noise=both&window=tail&trace=vCm","#slide-3");
+assert.equal(linked.el("noise-panel").hidden,false);
+assert.equal(linked.el("tail").getAttribute("aria-pressed"),"true");
+assert.equal(linked.el("both").getAttribute("aria-pressed"),"true");
+assert.match(linked.el("summary").textContent,/超限/);
+assert.match(linked.el("trace").innerHTML,/data-band/);
+assert.equal(linked.el("trace").innerHTML.match(/<circle /g).length,8);
+linked.traceBtns[3].click();
+assert.doesNotMatch(linked.el("trace").innerHTML,/data-band/);
+assert.equal(linked.el("band-key").hidden,true);
+final.el("clean-study").click();
+assert.match(final.el("sample-size").textContent,/640/);
+console.log("控制环路、调参、噪声、回放、滚动预测与两批对照检查通过。");

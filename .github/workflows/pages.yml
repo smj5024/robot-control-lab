@@ -30,13 +30,15 @@ jobs:
           persist-credentials: false
       - name: Check the offline cart-pole presentation
         run: node tools/check_lab_ui.cjs docs/lab.html docs/lab-sim.js docs/lab-art.js docs/clean-results.js docs/lab.js
+      - name: Check paired noise examples
+        run: node tools/check_lab_noise.cjs docs/lab-sim.js --check docs/noise-results.js
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Stage public website only
         run: |
           mkdir -p "$RUNNER_TEMP/site"
           git archive HEAD:docs .nojekyll index.html lab.html trace-v2.html \
-            lab.css lab-sim.js lab-art.js clean-results.js lab.js \
+            lab.css lab-sim.js lab-art.js clean-results.js noise-results.js lab.js \
             control-loop.svg spirit.css spirit-reels.js spirit.js \
             vendor cubini-motion.js cubini-model.js cubini-ground.js cubini-landscape.js cubini-lens.js \
             art/lakeside.webp art/sky.webp art/team.webp \

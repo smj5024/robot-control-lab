@@ -1,4 +1,4 @@
-// 倒立摆教学仿真。三种控制器共用无噪声测量、执行器和非线性物理步进。
+// 倒立摆教学仿真。三种控制器共用可复现的传感器误差、电机扰动和非线性物理步进。
 (function () {
   "use strict";
 
@@ -385,15 +385,40 @@
     return state => -dot(gain, state);
   }
 
-  /** 输入初始角度（度）、限幅与外力（N）、扰动开始秒数和控制参数，返回轨迹及指标。 */
+  // 教学用标称标准差，测量顺序为车位、车速、杆角、角速度。内部使用 SI 制。
+  const sensorSigma = Object.freeze([0.002, 0.01, 0.15 * RAD, RAD]);
+
+  /** 用 32 位种子生成标准正态样本。每拍固定取五个值，不因关闭某通道改变其余噪声。 */
+  function gaussian(seed) {
+    // Mulberry32 取开区间均匀数，再用 Box–Muller 变换，避免 log(0)。
+    function uniform() {
+      seed = (seed + 0x6d2b79f5) >>> 0;
+      let x = Math.imul(seed ^ (seed >>> 15), seed | 1);
+      x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296 + 0.5 / 4294967296;
+    }
+    return () => Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform());
+  }
+
+  /** 输入初始角度（度）、执行器限制（N）、控制参数及噪声设置，返回真实轨迹和指标。
+   * noiseScale 是四个测量标准差的共同比例，motorSigma 是电机力误差标准差（N）。
+   * seed 是无符号 32 位整数，每回合重置，三种控制器共享同一批样本。
+   */
   function run({
     method = "lqr", params = {}, angleDeg = 10, forceLimit = 10,
     pulseN = 0, pulseAt = 2, slewLimit = 20,
+    noiseScale = 0, motorSigma = 0, seed = 42,
   } = {}) {
     if (![angleDeg, forceLimit, pulseN, pulseAt, slewLimit].every(Number.isFinite) ||
         Math.abs(angleDeg) > 90 || forceLimit <= 0 || slewLimit <= 0 || pulseAt < 0) {
       throw new RangeError("初始角度、外力或执行器设置无效");
     }
+    if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff ||
+        !Number.isFinite(noiseScale) || noiseScale < 0 ||
+        !Number.isFinite(motorSigma) || motorSigma < 0) {
+      throw new RangeError("噪声标准差须为非负有限数，种子须为 32 位无符号整数");
+    }
+    const normal = gaussian(seed);
     const act = controller(method, params, forceLimit, slewLimit);
     const start = Math.round(pulseAt * HZ);
     let state = [0, 0, angleDeg * RAD, 0];
@@ -407,16 +432,19 @@
     let angleSq = 0;
     const frames = [];
     for (let i = 0; i < STEPS; i++) {
-      // 只读本拍四状态和上拍实加力，未知外力在算完控制量后才施加。
-      const output = act(state, previous);
+      // 控制器只读带误差的测量与上拍电机回读。真值用于物理步进、动画和评分。
+      const measurement = state.map((x, j) => x + noiseScale * sensorSigma[j] * normal());
+      const output = act(measurement, previous);
       if (method === "mpc") plans.push(output);
       const request = method === "mpc" ? output[0] : output;
+      // 电机误差是进入动力学的输入扰动。先叠加误差，再执行硬件限幅和限差。
+      const motorNoise = motorSigma * normal();
       const force = Math.max(previous - slewLimit,
-        Math.min(previous + slewLimit, clip(request, forceLimit)));
+        Math.min(previous + slewLimit, clip(request + motorNoise, forceLimit)));
       if (i > 0) deltaSq += (force - previous) ** 2;
       previous = force;
       const pulse = i >= start && i < start + 4 ? pulseN : 0;
-      frames.push(frame(i / HZ, state, force, pulse));
+      frames.push({ ...frame(i / HZ, state, force, pulse), measurement, request, motorNoise });
       // 外力在限幅之后叠加，控制开销只计电机实际推力。
       state = advance(state, force + pulse, SUBSTEPS);
       xSq += state[0] ** 2;
@@ -434,7 +462,11 @@
     // 与 harness.clean_trials 一致，稳定时间为最后一段持续达标的首个采样时刻。
     const settling = n - lastOut >= 8 ? (lastOut + 1) / HZ : null;
     const status = failed(state) ? "failure" : settling === null ? "timeout" : "success";
+    // 同一回合可有多个越线项。提前终止的轨迹不填充末窗。
+    const missed = status==="timeout" ? ["x","v","theta","omega"].filter((key,j) =>
+      frames.slice(-8).some(f=>Math.abs(f[key])>LIMITS[j])) : [];
     return {
+      missed,
       plan: plans[0] ?? [], plans,
       positionRmse: Math.sqrt(xSq / n),
       deltaRms: Math.sqrt(deltaSq / Math.max(1, n - 1)),
@@ -458,7 +490,7 @@
     return frame(start.t + steps * DT, state, force, pulse);
   }
 
-  const api = Object.freeze({ defaults, run, sample });
+  const api = Object.freeze({ defaults, run, sample, sensorSigma });
   if (typeof module === "object" && module.exports) module.exports = api;
   else globalThis.LabSim = api;
 })();
