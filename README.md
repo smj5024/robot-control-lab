@@ -4,6 +4,33 @@
 基线，再在相同的初态和外界输入下比较学习策略。每个回合都保存真实状态、
 观测、目标和执行器动作，包含失败和超时。当前成果来自数学模型和物理仿真。
 
+## 倒立摆 · PID、LQR、独立 MPC
+
+[五页交互演示](docs/lab.html)第 2 页可切换反馈环路。第 3 页在同一工况叠加三条轨迹。
+点“噪声实验”，分别开启传感器、电机或两者，再点“放大末 2 秒”观察车速和推力。
+切换控制器会沿用同一随机种子。第 4 页显示 MPC 规划与实加力。
+第 5 页切到“噪声对照”可查看超限项。手动调参只影响当前演示。
+
+噪声教学对照每组 64 例。关闭时三者全部通过。叠加两种噪声后，
+PID、LQR、MPC 各通过 21、22、18 例。三者最常超过的都是车速阈值。
+可用 `node tools/check_lab_noise.cjs docs/lab-sim.js --check docs/noise-results.js` 复算。
+教学噪声只在网页模型中加入，参数与统计方法见下文的带噪声实验归档。
+
+**无噪声基准**沿用选定的串级 PID 和离散 LQR。三种方法读取车位、车速、摆角和角速度，
+共用非线性倒立摆模型与执行器。未知外力和参数偏差仍可存在。
+在仓库根目录运行以下命令，分别使用新的输出目录。
+
+```shell
+python -m pip install ".[linear]"
+python -m harness.clean_study --out runs/clean-dev
+python -m harness.clean_study --validation --out runs/clean-validation
+python -m tools.export_clean runs/clean-validation --out runs/rebuilt-results.js
+```
+
+[无噪声对照实验](docs/experiments/cart-clean.md)说明等价性检查、选参和全新工况复验。
+开发组用于选参，复验组按冻结配置运行。[带噪声实验归档](docs/experiments/noise-archive.md)
+保留状态估计、推力修正与旧预测控制的结果和复算方法。
+
 ## 看 Cubini 三维演示
 
 用支持 WebGL 2 的浏览器打开 [官网](docs/index.html#promo-reels)。
@@ -26,7 +53,7 @@ GitHub Actions 的 Cubini 3D motion 单独运行此项检查，Python 基础检�
 node tools/check_cubini_motion.cjs docs/cubini-motion.js
 ```
 
-## 倒立摆强基线
+## 历史倒立摆基线 · servo-v1（包含测量噪声）
 
 PID 与 LQR 各用 9 个新设计，在开发组选择后冻结。新 96 个工况上两者各通过
 77 例，校准 PPO、SAC 与变增益反馈各通过 78 例。传统方案回中更快，综合分更高。
@@ -38,57 +65,6 @@ PID 与 LQR 各用 9 个新设计，在开发组选择后冻结。新 96 个工�
 ```shell
 python -m harness.servo_tune --replay
 python -m harness.servo_study --out runs/my-servo-dev
-```
-
-## 固定 LQR，比较状态估计
-
-[估计精度、闭环效果和车速超限原因](docs/experiments/estimation.md)使用六类新开发工况。
-三档纯噪声下，现有观测器通过 43/144，线性 KF 和 EKF 各通过 46/144。
-摆杆测量噪声对真实车速影响明显，未知外力下现有方案恢复更好，默认观测器保持不变。
-
-```shell
-python -m harness.estimation_study --out runs/my-estimation
-python -m harness.estimation_study --verify runs/my-estimation
-```
-
-### 卡尔曼滤波的 Q、R 整定
-
-[九套候选与独立验证](docs/experiments/kalman-qr.md)保持 LQR 8 不变。
-新保留组中，调优 KF 比原 KF 多通过 10/768 例，成功率差的 95% 区间跨零。
-脉冲后的恢复例数从 58/128 增至 74/128，纯噪声下角速度误差增加 4.38%。
-现有观测器仍然保留。复算需包含预审提交的 Git 历史。
-
-```shell
-python -m harness.kalman_study --out runs/my-kf-dev --workers 4
-python -m harness.kalman_study --holdout --out runs/my-kf-check --workers 4
-python -m harness.kalman_study --holdout --verify runs/my-kf-check --workers 4
-```
-
-### 新息自适应卡尔曼滤波
-
-[新息自适应与两条基线的对照](docs/experiments/innovation.md)固定 LQR 8。
-1,152 个新工况中，原观测器、固定 KF q22 和自适应 KF 分别通过 432、447、455 例。
-自适应方案改善了两项摆杆估计精度，外力恢复从 q22 的 102/192 提至 126/192。
-两者外力组最终均通过 44 例。总成功率差的区间跨零，保留现有默认方案。
-
-```shell
-python -m harness.innovation_study --out runs/my-innovation-dev --workers 4
-python -m harness.innovation_study --holdout --out runs/my-innovation-check --workers 4
-python -m harness.innovation_study --holdout --verify runs/my-innovation-check --workers 4
-```
-
-### 推力抖动与真实车速
-
-[消噪对照和独立验证](docs/experiments/jitter.md)保持 LQR 8 和 a12 不变。
-在 1,536 个新工况上，增加推力修正 g13 后通过数从 548 提至 604，外力恢复从
-165/256 提至 188/256。末段推力抖动降低 6.70%，闭环两项估计误差增加均低于 0.03%。
-末段车速均方根增加 3.62%，位置超限增多，仍保留原默认方案。
-
-```shell
-python -m harness.jitter_probe --out runs/my-jitter-probe --workers 5
-python -m harness.jitter_study --out runs/my-jitter-dev --workers 5
-python -m harness.jitter_study --holdout --out runs/my-jitter-check --workers 5
-python -m harness.jitter_study --holdout --verify runs/my-jitter-check --workers 5
 ```
 
 ## 倒立摆专项（上一版）
@@ -221,19 +197,13 @@ python -m robot_control_lab.world_model --out runs/my-world.json
 
 ## 倒立摆旧版与教学演示
 
-浏览器打开 [五页演示](docs/lab.html)，可离线翻页。第 2 页介绍串级 PID、离散 LQR、LQG 及其扩展等控制结构。
-第 3 页对 PID 2 和 LQR 8 各保留唯一默认参数，支持滑块和数值实时调参与重置；另提供“LQG 与扩展”模式
-（`?policy=lqg#slide-3` 直达固定 KF 标准 LQG 示例 `q22`，`?policy=guard#slide-3` 默认同噪对比 `a12 + g13`、
-`a12` 与 `q22`），可切换噪声、2 秒脉冲与“末 2 秒”视角。第 5 页默认展示 PPO/SAC 训练曲线及 96 例基线成绩，
-可切换查看 1,536 例独立抗扰对照（原观测器单列，不与 96 例混算）。
+用 Node.js 对照仿真、交互参数和页面跳转。第 3 页可通过
+`?policy=pid#slide-3`、`?policy=lqr#slide-3` 或 `?policy=mpc#slide-3` 直接选择方法。
 
-- 用 Node.js 将仿真逐拍对照 Python，并检查动画中的车位、摆角与推力修正指示。运行
-  `node tools/check_lab_sim.cjs docs/lab-sim.js docs/lab-art.js`，
-  界面措辞、参数精简与 URL 路由复核运行
-  `node tools/check_lab_ui.cjs docs/lab.html docs/lab-sim.js docs/lab-art.js docs/lab-learning.js docs/lab.js`。
-- 安装 train 依赖后运行 `python -B tools/check_lab_learning.py`。按训练种子
-  11、22、33 各复跑 32,768 步，核对开发集成绩和入选网络，输出每段平均损失。
-  每个检查点的达标数合计三次训练各 24 例。复算不会覆盖权重。
+```shell
+node tools/check_lab_sim.cjs docs/lab-sim.js docs/lab-art.js
+node tools/check_lab_ui.cjs docs/lab.html docs/lab-sim.js docs/lab-art.js docs/clean-results.js docs/lab.js
+```
 
 以下入口保留旧版四组教学工况、120 个历史回合和回放脚本。
 历史教学 PPO 与新版使用不同的奖励、观测和预算，结果分开报告。

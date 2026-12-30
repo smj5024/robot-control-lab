@@ -5,11 +5,11 @@
   const all = selector => [...document.querySelectorAll(selector)];
   const policies = {
     pid: ["串级 PID","先根据车位偏差给出目标倾角，再让角度环驱动小车追上摆杆。"],
-    lqr: ["离散 LQR","把车位、车速、杆角和角速度一起反馈。提高用力代价后，控制器会更节制地施力。"],
-    lqg: ["LQG 及其扩展","标准 LQG 用卡尔曼滤波从带噪测量估计状态，再由 LQR 计算推力。图中还加入了自适应滤波和推力修正，仿真含非线性动力学与推力限幅。"],
-    poles: ["极点配置","先指定希望系统多快回稳，再计算反馈增益。适合对响应速度有明确要求的任务。"],
-    mpc: ["模型预测控制","预测未来几拍的动作和位置，每次只执行第一拍。适合需要同时处理多种约束的任务。"],
+    lqr: ["离散 LQR","先用模型和权重 Q、R 算出增益 K。每拍把直立回中的目标减去四项测量，再乘以 K，得到请求推力。电机随后执行限幅和限差。"],
+    mpc: ["独立 MPC","从当前测量和上拍实加力出发，在限力、限差约束下规划未来 12 拍（默认 0.8 秒）。只执行第一拍，收到新测量后重算。"],
   };
+  const keys = Object.keys(policies);
+  const colors = {pid:"#ffa969", lqr:"#6ae1ff", mpc:"#b7a0ff"};
   let page = 0, method = "lqr";
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
   $("illustration").innerHTML = LabArt.hero();
@@ -19,27 +19,25 @@
   $("matrix").onclick = e => { if (e.target === $("matrix")) $("matrix").close(); };
 
   function describe(key) {
-    const k = key === "guard" ? "lqg" : key;
-    const available = k === "pid" || k === "lqr" || k === "lqg";
-    all("[data-method]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.method===k));
-    $("method-title").textContent = policies[k][0];
-    $("tested").textContent = available ? "已接入仿真" : "方法示意";
-    $("loop").innerHTML = LabArt.classic(k);
-    $("loop").setAttribute("aria-label",policies[k].join("。"));
-    $("method-caption").textContent = policies[k][1];
-    $("try-method").hidden = !available;
-    if (available) {
-      $("try-method").textContent = k === "lqg" ? "去 LQG 与扩展 →" : "试调参数 →";
-      $("try-method").href = "?policy="+(k === "lqg" ? "guard" : k)+"#slide-3";
-    }
+    all("[data-method]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.method===key));
+    $("method-title").textContent = policies[key][0];
+    $("tested").textContent = {pid:"位置外环 · 角度内环",lqr:"离线设计 · 在线反馈",mpc:"在线预测 · 滚动优化"}[key];
+    $("loop").innerHTML = LabArt.classic(key);
+    $("loop").setAttribute("aria-label",policies[key].join("。"));
+    $("method-caption").textContent = policies[key][1];
+    $("try-method").href = "?policy="+key+"#slide-3";
   }
   all("[data-method]").forEach(b=>b.onclick=()=>describe(b.dataset.method));
   describe("pid");
 
   // Q 和 R 跨多个数量级，滑块按对数移动，数字输入保留物理值。PID 2 与 LQR 8 为唯一默认。
   const specs = {
+    noise: [
+      ["noiseScale","传感器 ×",0,3,.05], ["motorSigma","电机 σ N",0,.6,.01],
+    ],
     shared: [
       ["angleDeg","初始角 °",-45,45,1],["forceLimit","力上限 N",1,10,.1],
+      ["slewLimit","每拍限差 N",1,20,.1],
     ],
     pid: [
       ["position_kp","位置 P",.02,.55,.001],
@@ -54,34 +52,77 @@
       ["q_angle","Q · 杆角",.01,100],["q_omega","Q · 角速度",.000001,10],
       ["r_force","R · 推力",.0001,1],
     ],
+    mpc: [
+      ["horizon","预测步数",6,18,1],
+      ["q_position","Q · 车位",25,1000],["q_velocity","Q · 车速",.001,50],
+      ["q_angle","Q · 杆角",100,2000],["q_omega","Q · 角速度",.0001,40],
+      ["r_force","R · 推力",.1,10],["s_delta","S · 力差",0,5,.001],
+    ],
   };
-  // [方案键, 下拉中文标签, 紧凑表格/图例短标签]：q22 属 LQG 结构，a12/g13 为扩展。
-  const guardVariants = [
-    ["g13", "自适应 + 修正（g13）", "自适应+修正"],
-    ["a12", "自适应滤波（a12）", "自适应滤波"],
-    ["q22", "标准 LQG（q22）", "标准 LQG"],
-  ];
-  const variantShort = key => guardVariants.find(([k]) => k === key)[2];
-  const noiseChoices = [
-    [0, "无噪声"],
-    [0.001, "0.10%"],
-    [0.0015, "0.15%"],
-    [0.002, "0.20%"],
-  ];
-  const seedLabels = [
-    [LabSim.frozen.demoSeeds[0], "#1 典型"],
-    [LabSim.frozen.demoSeeds[1], "#2 抖动"],
-    [LabSim.frozen.demoSeeds[2], "#3 代价"],
-  ];
-  let setup = {angleDeg:12,forceLimit:10};
-  let guardSetup = {angleDeg:LabSim.frozen.demo.angleDeg,forceLimit:LabSim.frozen.demo.forceLimit};
-  let guardConfig = {variant:LabSim.frozen.demo.variant,noise:LabSim.frozen.demo.noise,seed:LabSim.frozen.demo.seed};
-  let guardBundle = null;
-  const gain = {pid:{...LabSim.defaults.pid},lqr:{...LabSim.defaults.lqr}};
-  let experiment, compareExperiment = null, elapsed = 0, animation = 0, last, trace = "angleDeg", zoomTail = false, windowStart = 0, line;
+
+  const initial = {angleDeg:12,forceLimit:10,slewLimit:20};
+  let setup = {...initial};
+  // 工况、噪声和控制器参数分别保存。换方法、回放或改变增益都不重新抽样。
+  const noiseModes = {
+    quiet: [0,0], sensor:[1,0], "motor-only":[0,.15], both:[1,.15],
+  };
+  const noise = {noiseScale:0, motorSigma:0, seed:42};
+  const launch = new URLSearchParams(location.search);
+  const launchNoise = launch.get("noise")==="motor" ? "motor-only" : launch.get("noise");
+  if (Object.hasOwn(noiseModes,launchNoise)) {
+    [noise.noiseScale,noise.motorSigma]=noiseModes[launchNoise];
+  }
+  let zoom = launch.get("window")==="tail", from = 0;
+  const stateNames = {x:"车位",v:"车速",theta:"杆角",omega:"角速度"};
+  function editNoise(active) {
+    $("edit-gains").setAttribute("aria-pressed", !active);
+    $("edit-noise").setAttribute("aria-pressed", active);
+    $("gains").hidden = active;
+    $("noise-panel").hidden = !active;
+    if (page===3 && experiment) plotTrace();
+  }
+  if (Object.hasOwn(noiseModes,launchNoise)) editNoise(true);
+  $("edit-gains").onclick=()=>editNoise(false);
+  $("edit-noise").onclick=()=>editNoise(true);
+
+  function noiseLabel() {
+    const {noiseScale:s, motorSigma:m, seed} = noise;
+    if (!s && !m) return "噪声关闭";
+    const text = [s && "传感器 ×"+s, m && "电机 σ "+m+" N"].filter(Boolean);
+    return text.join(" · ")+" · 种子 "+seed;
+  }
+  function refreshNoise() {
+    const {noiseScale:s, motorSigma:m, seed} = noise;
+    $("seed").value = seed;
+    $("edit-noise").dataset.active = String(Boolean(s || m));
+    $("noise-note").textContent = noiseLabel();
+    $("noise-help").textContent = "1 倍测量标准差依次为车位 2 mm、车速 1 cm/s、杆角 0.15°、角速度 1°/s。电机误差在限幅、限差前叠加。";
+    for (const [id,[a,b]] of Object.entries(noiseModes)) {
+      $(id).setAttribute("aria-pressed", s===a && m===b);
+    }
+  }
+  for (const [id,[scale,motor]] of Object.entries(noiseModes)) {
+    $(id).onclick=()=>{
+      noise.noiseScale = scale;
+      noise.motorSigma = motor;
+      choose(method);
+    };
+  }
+  $("seed").onchange = () => {
+    const n = $("seed").valueAsNumber;
+    if (Number.isInteger(n) && n>=0 && n<=0xffffffff) noise.seed=n;
+    run(true);
+  };
+  $("resample").onclick = () => {
+    noise.seed=(noise.seed+1)>>>0;
+    run(true);
+  };
+  const gain = Object.fromEntries(keys.map(k=>[k,{...LabSim.defaults[k]}]));
   const statusText = {success:"达标",timeout:"超时",failure:"越界"};
-  const baseFootnote = "单次无噪声仿真 · 默认 PID 2 / LQR 8 · 控制 15 Hz · 物理步进 750 Hz · 最后 8 拍四项真值都在稳定范围内才达标。";
-  const noisyFootnote = "教学单次演示（与 1,536 例正式实验分开） · 动画和实线显示所选方案；车速图虚线用于同噪对比，推力图查看修正前后差别；噪声按传感器量程比例计算，推力抖动取末 30 拍相邻实加力差的 RMS。";
+  const cache = {};
+  let runs = {}, experiment, elapsed = 0, animation = 0, last, trace = "angleDeg";
+  let length = 6, xStart = 0, xSpan = 1;
+
   function mark(input) {
     const ratio=(+input.value - +input.min)/(+input.max - +input.min);
     input.style.setProperty("--fill",100*ratio+"%");
@@ -110,6 +151,7 @@
         mark(slider);
       };
       const update = value => {
+        if (key === "horizon") value = Math.round(value);
         config[key] = Math.max(min,Math.min(max,value))/degree;
         reflect();
         run(false);
@@ -131,219 +173,107 @@
     }
   }
 
-  function renderGuardPanel() {
-    const host = $("gains");
-    host.replaceChildren();
-    const block = document.createElement("div");
-    block.className = "noise-block";
-    const noiseButtons = noiseChoices.map(([val, label]) =>
-      `<button type="button" data-noise="${val}" aria-pressed="${guardConfig.noise === val}">${label}</button>`).join("");
-    const seedButtons = seedLabels.map(([val, label]) =>
-      `<button type="button" data-demo-seed="${val}" aria-pressed="${guardConfig.seed === val}">${label}</button>`).join("");
-    block.innerHTML = `
-      <div class="noise-row"><span>传感器噪声</span><div class="pill-group" role="group" aria-label="选择传感器噪声">${noiseButtons}</div></div>
-      <div class="noise-row"><span>固定噪声</span><div class="pill-group" role="group" aria-label="选择可复现噪声序列">${seedButtons}</div></div>
-      <table class="compare-mini" aria-label="同噪声单次教学对比">
-        <thead><tr><th>控制方案</th><th>结果</th><th>末8拍峰速</th><th>推力抖动</th></tr></thead>
-        <tbody id="guard-compare"></tbody>
-      </table>
-      <div class="lock-note" id="guard-lock">固定 LQR 8 · 同一噪声序列 · 种子 ${guardConfig.seed}</div>`;
-    block.querySelectorAll("[data-noise]").forEach(btn => {
-      btn.onclick = () => {
-        guardConfig.noise = +btn.dataset.noise;
-        renderGuardPanel();
-        run(true);
-      };
-    });
-    block.querySelectorAll("[data-demo-seed]").forEach(btn => {
-      btn.onclick = () => {
-        guardConfig.seed = +btn.dataset.demoSeed;
-        renderGuardPanel();
-        run(true);
-      };
-    });
-    host.append(block);
-  }
 
-  function timeoutDetail(r) {
-    const out = r.tailOutside;
-    if (!out) return "超时";
-    const [x, v, th, om] = out;
-    if (x && !v && !th && !om) return "车位超限";
-    if (v && !x && !th && !om) return "车速超限";
-    if (x && v && !th && !om) return "车位/车速";
-    if (th || om) return "姿态超限";
-    return "超时";
-  }
-
-  function renderGuardTable() {
-    const body = $("guard-compare");
-    if (!body || !guardBundle) return;
-    body.innerHTML = guardVariants.map(([key, fullLabel, shortLabel]) => {
-      const r = guardBundle[key];
-      const active = guardConfig.variant === key;
-      const cls = r.status === "success" ? "ok" : "warn";
-      let outcome;
-      if (r.status === "failure") {
-        outcome = "提前越界";
-      } else if (r.status === "success") {
-        outcome = r.recoveryS !== null ? `达标·复${r.recoveryS.toFixed(1)}s` : "达标";
-      } else {
-        const why = timeoutDetail(r);
-        outcome = r.recoveryS !== null ? `复${r.recoveryS.toFixed(1)}s·${why.replace("超限","")}` : why;
-      }
-      const hasTail = r.tailPeakSpeedCm !== null;
-      const spdCls = !hasTail ? "warn" : r.tailOverspeed ? "warn" : "ok";
-      const spdText = hasTail ? `${r.tailPeakSpeedCm.toFixed(2)} cm/s` : "无末窗";
-      return `<tr data-variant="${key}" data-active="${active}" title="${fullLabel}">
-        <td>${shortLabel}</td>
-        <td class="${cls}">${outcome}</td>
-        <td class="${spdCls}">${spdText}</td>
-        <td>${r.duN.toFixed(3)} N</td>
-      </tr>`;
-    }).join("");
-    body.querySelectorAll("tr").forEach(tr => {
-      tr.onclick = () => {
-        guardConfig.variant = tr.dataset.variant;
-        $("preset").value = guardConfig.variant;
-        selectGuardVariant(true);
-      };
-    });
-  }
-
-  function selectGuardVariant(auto) {
-    if (!guardBundle) return;
-    experiment = guardBundle[guardConfig.variant];
-    compareExperiment = guardConfig.variant === "a12" ? guardBundle.g13 : guardBundle.a12;
-    if (experiment.status === "failure" || experiment.duration <= 4) zoomTail = false;
-    elapsed = Math.min(elapsed, experiment.duration);
-    if (zoomTail && elapsed < 4) elapsed = 4;
-    renderGuardTable();
-    $("play").disabled = $("seek").disabled = false;
-    $("seek").max = experiment.duration;
-    plotTrace();
-    if (auto && !reduceMotion.matches) start();
-  }
-
-  function choose(key, auto = false) {
-    const prev = method;
+  function choose(key, auto = true) {
     method = key;
-    const noisy = method === "guard";
-    all("[data-controller]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.controller === method));
-    document.querySelector(".readings").dataset.noisy = noisy;
-    $("speed-read").hidden = !noisy;
-    $("force-label").textContent = noisy ? "实加力" : "推力";
-    $("delta-tag").hidden = !noisy;
-    $("lab-footnote").textContent = noisy ? noisyFootnote : baseFootnote;
-    const vBtn = document.querySelector('[data-trace="vCm"]');
-    if (vBtn) vBtn.hidden = !noisy;
-    if (!noisy) zoomTail = false;
-    if (noisy) {
-      if (prev !== "guard") { trace = "vCm"; zoomTail = false; }
-      $("panel-title").hidden = true;
-      $("preset-label").hidden = false;
-      $("preset").hidden = false;
-      $("preset-label").textContent = "控制方案";
-      $("preset").setAttribute("aria-label", "选择控制方案");
-      $("preset").innerHTML = guardVariants.map(([v, label]) =>
-        `<option value="${v}">${label}</option>`).join("");
-      $("preset").value = guardConfig.variant;
-      settings($("initial"), specs.shared, guardSetup);
-      renderGuardPanel();
-    } else {
-      if (trace === "vCm") trace = "angleDeg";
-      $("panel-title").hidden = false;
-      $("preset-label").hidden = true;
-      $("preset").hidden = true;
-      $("panel-title").textContent = "控制参数";
-      settings($("initial"),specs.shared,setup);
-      settings($("gains"),specs[method],gain[method]);
-    }
+    all("[data-controller]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.controller === key));
+    settings($("initial"),specs.shared,setup);
+    settings($("gains"),specs[key],gain[key]);
+    settings($("noise-inputs"),specs.noise,noise);
     run(auto);
   }
-  $("preset").onchange = e => {
-    if (method !== "guard") return;
-    guardConfig.variant = e.target.value;
-    stop();
-    elapsed = zoomTail ? 4 : 0;
-    selectGuardVariant(true);
-  };
   $("reset").onclick = () => {
-    if (method === "guard") {
-      guardSetup = {angleDeg:LabSim.frozen.demo.angleDeg,forceLimit:LabSim.frozen.demo.forceLimit};
-      guardConfig = {variant:LabSim.frozen.demo.variant,noise:LabSim.frozen.demo.noise,seed:LabSim.frozen.demo.seed};
-      $("pulse").checked = false;
-      $("speed").value = "1";
-      trace = "vCm";
-      zoomTail = false;
-      choose("guard", true);
-      return;
-    }
     gain[method] = {...LabSim.defaults[method]};
-    setup = {angleDeg:12,forceLimit:10};
+    setup = {...initial};
+    Object.assign(noise, {noiseScale:0,motorSigma:0,seed:42});
+    zoom=false;
     $("pulse").checked = false;
     $("speed").value = "1";
     choose(method);
   };
   $("pulse").onchange = () => run(true);
-
-  function compareSeries(startIdx) {
-    if (method !== "guard" || !experiment || !guardBundle) return null;
-    const endIdx = experiment.frames.length;
-    if (trace === "force" && guardConfig.variant === "g13") {
-      return {
-        values: experiment.frames.slice(startIdx, endIdx).map(f => f.rawForce),
-        legend: `实线 实加力 · 虚线 原请求 · 推力修正 ${experiment.guardSteps} 拍`,
-      };
-    }
-    const peerKey = guardConfig.variant === "a12" ? "g13" : "a12";
-    const peerName = variantShort(peerKey);
-    const curName = variantShort(guardConfig.variant);
-    const extra = trace === "vCm" ? " · 绿虚线 ±5 cm/s" : "";
-    const peerFrames = compareExperiment.frames.slice(startIdx, endIdx);
-    return {
-      values: peerFrames.length ? peerFrames.map(f => f[trace]) : null,
-      legend: `实线 ${curName} · 虚线 同噪 ${peerName}${extra}`,
+  const scenarios = {
+    standard:{slewLimit:20,pulse:false},
+    limited:{slewLimit:1,pulse:false},
+    disturbed:{slewLimit:20,pulse:true},
+  };
+  for (const [id,preset] of Object.entries(scenarios)) {
+    $(id).onclick=()=>{
+      setup = {...initial,slewLimit:preset.slewLimit};
+      $("pulse").checked = preset.pulse;
+      choose(method);
     };
+  }
+
+  // 初态和执行器限制对三者同时生效。只改某一项增益时复用其余两条计算结果。
+  function calculate(key) {
+    const config = {...setup,...noise,method:key,params:gain[key],pulseN:$("pulse").checked ? 2.4 : 0};
+    const signature = JSON.stringify(config);
+    if (cache[key]?.signature !== signature) {
+      cache[key] = {signature, result: LabSim.run(config)};
+    }
+    return cache[key].result;
+  }
+
+  function valueAt(f) {
+    return trace === "vCm" ? f.v * 100 : f[trace];
   }
 
   function plotTrace() {
     if (!experiment) return;
-    const canZoom = method === "guard" && (trace === "vCm" || trace === "force") &&
-      experiment.status !== "failure" && experiment.duration > 4;
-    if (!canZoom) zoomTail = false;
-    const zoomBtn = $("zoom-trace");
-    if (zoomBtn) {
-      zoomBtn.hidden = !canZoom;
-      zoomBtn.setAttribute("aria-pressed", zoomTail);
-    }
-    const startIdx = canZoom && zoomTail ? Math.min(60, experiment.frames.length - 2) : 0;
-    windowStart = startIdx;
-    const values = experiment.frames.slice(startIdx).map(f=>f[trace]);
-    const ref = compareSeries(startIdx);
-    const refVals = ref && ref.values ? ref.values : null;
-    const allVals = refVals ? values.concat(refVals) : values;
-    const digits = trace==="x" ? 2 : 1;
-    const minSpan = trace === "x" ? .01 : trace === "vCm" ? 6 : canZoom && zoomTail ? .3 : 1;
-    const limit = Math.max(...allVals.map(Math.abs), minSpan);
-    const bound = Math.ceil(limit*(10**digits))/(10**digits);
-    const length = values.length - 1;
     const graph = $("trace");
-    const marks = graph.clientWidth < 400 ? [0,length/2,length] :
-      [0,length/4,length/2,3*length/4,length];
-    const bands = trace === "vCm"
-      ? [{value:5,color:"#70e5be"},{value:-5,color:"#70e5be"}]
-      : null;
-    line = LabLearning.graph(graph,values,{
-      lo:-bound,hi:bound,count:2,color:"#6ae1ff",format:v=>Number(v.toFixed(digits)),
-      hold:trace==="force",marks,xLabel:i=>Number(((startIdx+i)/15).toFixed(2))+"s",
-      bands,compare:refVals,compareColor:"#ffa969",
-    });
-    if (ref) {
-      $("summary").textContent = experiment.status === "failure"
-        ? `提前越界 · ${experiment.duration.toFixed(2)} s · 无末窗`
-        : ref.legend;
+    const w = Math.max(230,graph.clientWidth), h = Math.max(90,graph.clientHeight);
+    xStart = 45;
+    xSpan = w - xStart - 14;
+    // 只放大真实末段。提前越界的曲线绝不外推，暂停、切换和定位共用同一时间轴。
+    from = zoom ? 4 : 0;
+    $("tail").setAttribute("aria-pressed",zoom);
+    $("tail").textContent = zoom ? "查看全程" : "放大末 2 秒";
+    const visible = k => runs[k]?.frames.filter(f=>f.t>=from) || [];
+    const band = zoom ? {angleDeg:1,x:.02,vCm:5}[trace] : undefined;
+    const floor = band ? band*1.2 : trace==="x" ? .02 : 1;
+    const span = Math.max(floor,...keys.flatMap(k=>visible(k).map(f=>Math.abs(valueAt(f)))));
+    const x = t => xStart + (t-from)/(length-from)*xSpan;
+    const y = v => 9 + (1-v/span)*(h-30)/2;
+    let svg = '<svg aria-hidden="true" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none">';
+    // 评判只取末 8 个真值采样点。绿色框从第 83 拍结束开始，推力没有稳定阈值。
+    if (band) {
+      const left = x(experiment.frames.at(-8).t);
+      svg += '<rect data-band="true" x="'+left+'" y="'+y(band)+'" width="'+(x(length)-left)+
+        '" height="'+(y(-band)-y(band))+'" fill="#70e5be" fill-opacity=".12" stroke="#70e5be" stroke-dasharray="3 3"/>';
     }
+    for (const v of [span,0,-span]) {
+      const label = Number(v.toFixed(trace==="x" ? 2 : 1));
+      svg += '<path stroke="#2c4459" d="M'+xStart+' '+y(v)+'h'+xSpan+'"/>';
+      svg += '<text x="39" text-anchor="end" y="'+(4+y(v))+'">'+label+'</text>';
+    }
+    for (let i=0;i<=4;i++) {
+      const t = from + (length-from)*i/4;
+      svg += '<text x="'+x(t)+'" y="'+(h-3)+'" text-anchor="middle">'+Number(t.toFixed(2))+'s</text>';
+    }
+    // 同一时间轴上按真实时长截断失败轨迹。推力是零阶保持，不能斜线插值。
+    for (const k of [...keys.filter(k=>k!==method),method]) {
+      if (!runs[k]) continue;
+      let d = "";
+      for (const f of visible(k)) {
+        const yNow = y(valueAt(f));
+        if (!d) d = "M"+x(f.t)+" "+yNow;
+        else if (trace === "force") d += "H"+x(f.t)+"V"+yNow;
+        else d += "L"+x(f.t)+" "+yNow;
+      }
+      if (!d) continue;
+      const style = k===method ? 'stroke-width="2.4"' : 'stroke-width="1.6" stroke-dasharray="5 3"';
+      svg += '<path data-series="'+k+'" fill="none" stroke="'+colors[k]+'" '+style+' d="'+d+'"/>';
+    }
+    if (band) {
+      for (const f of experiment.frames.slice(-8)) {
+        const value = valueAt(f);
+        const color = Math.abs(value)>band ? "#ff8686" : "#70e5be";
+        svg += '<circle cx="'+x(f.t)+'" cy="'+y(value)+'" r="2.6" fill="'+color+'" stroke="#07101b"/>';
+      }
+    }
+    $("band-key").hidden = !band;
+    graph.innerHTML = svg+'<path id="cursor" stroke="#e0eeff" opacity=".75" d="M0 2V'+(h-17)+'"/></svg>';
     all("[data-trace]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.trace===trace));
     draw();
   }
@@ -355,25 +285,17 @@
     $("angle").textContent = f.angleDeg.toFixed(2);
     $("x").textContent = f.x.toFixed(3);
     $("force").textContent = f.force.toFixed(2);
-    if (method === "guard") {
-      const vCm = Number.isFinite(f.vCm) ? f.vCm : f.v * 100;
-      $("vcm").textContent = vCm.toFixed(2);
-      $("speed-read").dataset.over = Math.abs(vCm) > 5;
-      const d = Number.isFinite(f.guardDelta) ? f.guardDelta : 0;
-      const clipped = Number.isFinite(f.requestedForce) && Math.abs(f.requestedForce - f.force) > 1e-6;
-      const tag = $("delta-tag");
-      tag.hidden = false;
-      if (guardConfig.variant === "g13" && Math.abs(d) > 0.005) {
-        tag.dataset.active = "true";
-        tag.textContent = `g13 ${d > 0 ? "+" : ""}${d.toFixed(2)} N`;
-      } else if (clipped) {
-        tag.dataset.active = "false";
-        tag.textContent = "已限幅 · 修正 0";
-      } else {
-        tag.dataset.active = "false";
-        tag.textContent = guardConfig.variant === "g13" ? "g13 0.00 N" : "原请求";
-      }
-    }
+
+    $("vcm").textContent = (f.v*100).toFixed(1);
+    $("cursor").setAttribute("visibility", elapsed<from ? "hidden" : "visible");
+    $("cursor").setAttribute("transform","translate("+(xStart+xSpan*(elapsed-from)/(length-from))+" 0)");
+    // 终点只有真实状态，面板保留最后一个已执行控制拍的测量及请求。
+    const i = Math.min(experiment.frames.length-2, Math.floor(elapsed*15+1e-12));
+    const beat = experiment.frames[i];
+    const measured = beat.measurement[2]*180/Math.PI;
+    $("sensor-readout").textContent = "第 "+(i+1)+" 拍 · 杆角 "+beat.angleDeg.toFixed(2)+
+      "° → 测量 "+measured.toFixed(2)+"°";
+    $("motor-readout").textContent = "请求 "+beat.request.toFixed(2)+" N → 实加 "+beat.force.toFixed(2)+" N";
     $("time").textContent = elapsed.toFixed(2)+" / "+experiment.duration.toFixed(2)+" s";
     $("seek").value = elapsed;
     mark($("seek"));
@@ -392,24 +314,6 @@
       $("play").innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${icon}</svg>`;
       $("play").dataset.mode = text;
     }
-    // 曲线按控制拍连线，光标和动画共用同一个模拟时钟；对照轨迹提前结束则隐藏对照光点。
-    const t = elapsed * 15;
-    const i = Math.min(Math.floor(t), experiment.frames.length - 1);
-    const a = experiment.frames[i][trace], b = experiment.frames[i+1]?.[trace] ?? a;
-    const val = trace === "force" ? f.force : a + (b - a) * (t - i);
-    const localT = Math.max(0, Math.min(experiment.frames.length - 1 - windowStart, t - windowStart));
-    let refVal;
-    if (method === "guard" && guardBundle) {
-      if (trace === "force" && guardConfig.variant === "g13") {
-        refVal = f.rawForce;
-      } else if (compareExperiment && t <= compareExperiment.frames.length - 1 + 1e-9) {
-        const j = Math.min(Math.floor(t), compareExperiment.frames.length - 1);
-        const ca = compareExperiment.frames[j][trace];
-        const cb = compareExperiment.frames[j + 1]?.[trace] ?? ca;
-        refVal = trace === "force" ? ca : ca + (cb - ca) * (t - j);
-      }
-    }
-    line.set(localT, val, refVal);
   }
 
   function stop() {
@@ -427,110 +331,299 @@
   function start() {
     if (!experiment || page!==3) return;
     stop();
-    if (elapsed>=experiment.duration) {
-      elapsed = 0;
-      if (zoomTail) { zoomTail = false; plotTrace(); }
-    }
+    if (elapsed>=experiment.duration) elapsed = from;
     animation=requestAnimationFrame(tick);
     draw();
   }
+
   function run(auto) {
     stop();
     elapsed = 0;
-    zoomTail = false;
-    try {
-      if (method === "guard") {
-        guardBundle = LabSim.compareNoisy({
-          ...guardSetup,
-          noise: guardConfig.noise,
-          seed: guardConfig.seed,
-          pulseN: $("pulse").checked ? 2.4 : 0,
-        });
-        selectGuardVariant(auto);
-        return;
-      }
-      guardBundle = null;
-      compareExperiment = null;
-      experiment = LabSim.run({...setup,method,params:gain[method],pulseN:$("pulse").checked ? 2.4 : 0});
-    } catch (error) {
-      experiment=null;
+    refreshNoise();
+    for (const [id,preset] of Object.entries(scenarios)) {
+      const active = setup.angleDeg === initial.angleDeg && setup.forceLimit === initial.forceLimit
+        && setup.slewLimit === preset.slewLimit && $("pulse").checked === preset.pulse;
+      $(id).setAttribute("aria-pressed",active);
+    }
+    runs = {};
+    for (const key of keys) {
+      try { runs[key] = calculate(key); }
+      catch (error) { runs[key] = null; }
+    }
+    experiment = runs[method];
+    $("legend").innerHTML = keys.map(k => {
+      const r = runs[k];
+      const status = !r ? "参数无效" : r.status==="success"
+        ? "回稳 "+r.settling.toFixed(2)+" s"
+        : statusText[r.status]+" "+r.duration.toFixed(2)+" s";
+      return '<button data-play-method="'+k+'" style="--color:'+colors[k]+
+        '" aria-pressed="'+(k===method)+'" title="切换至 '+k.toUpperCase()+' 回放">'+
+        k.toUpperCase()+' '+status+'</button>';
+    }).join("");
+    all("[data-play-method]").forEach(b=>b.onclick=()=>selectController(b.dataset.playMethod));
+    $("play").disabled=$("seek").disabled=!experiment;
+    if (!experiment) {
+      $("band-key").hidden=true;
       $("state").textContent="参数无效";
-      $("summary").textContent=error.message;
+      $("state").dataset.status="failure";
+      $("summary").textContent="请调整参数或重置";
+      $("sensor-readout").textContent=$("motor-readout").textContent="—";
+      $("tail").disabled=true;
       $("trace").replaceChildren();
-      $("play").disabled=$("seek").disabled=true;
+      $("stage").style.visibility="hidden";
+      for (const id of ["angle","vcm","x","force","time"]) $(id).textContent="—";
       return;
     }
-    $("play").disabled=$("seek").disabled=false;
+    $("stage").style.visibility="visible";
     $("seek").max=experiment.duration;
-    const t = experiment.settling;
-    $("summary").textContent = t===null ? statusText[experiment.status]+" · "+experiment.duration.toFixed(2)+" s" :
-      "调节时间 "+t.toFixed(2)+" s";
+    length = Math.max(...keys.map(k=>runs[k]?.duration || 0),1/15);
+    $("tail").disabled = experiment.duration<6;
+    if ($("tail").disabled) zoom=false;
+    if (zoom) elapsed=4;
+    const why = experiment.missed.map(k=>stateNames[k]).join("、");
+    $("summary").textContent = method.toUpperCase() + (why ? " 末 8 拍超限 · "+why : " 实线 · 点击曲线定位");
     plotTrace();
     if (auto && !reduceMotion.matches) start();
   }
+  $("tail").onclick = () => {
+    if (!experiment || experiment.duration<6) return;
+    stop();
+    zoom=!zoom;
+    if (zoom) elapsed=4;
+    plotTrace();
+  };
   $("play").onclick = () => { if (animation) {stop();draw();} else start(); };
   $("seek").oninput = e => {
+    if (!experiment) return;
     stop();
-    elapsed = +e.target.value;
-    if (zoomTail && elapsed < windowStart / 15) {
-      zoomTail = false;
-      plotTrace();
-      return;
-    }
-    draw();
+    // Chrome 会把 14/15 秒等非整拍秒数序列化成较短的小数。拖到末端时
+    // 恢复实际终止时刻，避免末帧显示“暂停”或读到前一拍的力。
+    const value = +e.target.value;
+    elapsed = value >= experiment.duration - 1e-8
+      ? experiment.duration : Math.max(0,value);
+    if (elapsed<from) { zoom=false; plotTrace(); }
+    else draw();
   };
   function scrubTrace(e) {
     if (!experiment) return;
     stop();
-    const startSec = windowStart / 15;
-    elapsed = startSec + line.index(e.clientX) * (experiment.duration - startSec);
+    const x = e.clientX - $("trace").getBoundingClientRect().left;
+    elapsed = Math.max(from,Math.min(experiment.duration,from+(length-from)*(x-xStart)/xSpan));
     draw();
   }
   $("trace").onclick = scrubTrace;
-  $("trace").onpointermove = e => { if (e.buttons === 1) scrubTrace(e); };
+  $("trace").onpointermove = e => { if (e.buttons===1) scrubTrace(e); };
   all("[data-trace]").forEach(b=>b.onclick=()=>{trace=b.dataset.trace;plotTrace();});
-  if ($("zoom-trace")) {
-    $("zoom-trace").onclick = () => {
-      if (!experiment || experiment.status === "failure" || experiment.duration <= 4) return;
-      zoomTail = !zoomTail;
-      if (zoomTail && elapsed < 4) { stop(); elapsed = 4; }
-      plotTrace();
+  document.addEventListener("visibilitychange",()=>{if(document.hidden){stop();draw();}});
+
+  // 第四页沿用互动页的工况，左右移动时逐拍展示真正求出的预测序列。
+  let plans = [];
+  function drawPlan() {
+    const slider = $("plan-step");
+    const index = +slider.value;
+    const sequence = plans[index] || [];
+    $("plan-back").disabled = !index;
+    $("plan-next").disabled = index >= plans.length-1;
+    slider.disabled = plans.length<2;
+    if (!sequence.length) {
+      $("plan").replaceChildren();
+      $("plan-size").textContent = "无规划";
+      $("planned-force").textContent = "—";
+      $("plan-time").textContent = "";
+      $("plan-caption").textContent = "当前参数无法完成规划，请回第 3 页调整 MPC 参数。";
+      return;
+    }
+    mark(slider);
+    $("plan-size").textContent = sequence.length+" 拍 · "+(sequence.length/15).toFixed(2)+" s";
+    $("planned-force").textContent = sequence[0].toFixed(2);
+    $("plan-time").textContent = "第 "+(index+1)+" 拍 · "+(index/15).toFixed(2)+" s";
+    const span = setup.forceLimit;
+    const w = Math.max(250,$("plan").clientWidth);
+    const h = Math.max(120,$("plan").clientHeight);
+    const center = (h-20)/2;
+    const step = (w-41)/sequence.length;
+    let svg = '<svg viewBox="0 0 '+w+' '+h+'" aria-hidden="true">';
+    for (const dir of [1,0,-1]) {
+      const y = center - dir*(center-12);
+      svg += '<path d="M34 '+y+'H'+w+'" stroke="#355064" stroke-dasharray="'+(dir ? "4 5":"none")+'"/>';
+      svg += '<text text-anchor="end" x="30" y="'+(y+4)+'">'+Number((span*dir).toFixed(1))+'</text>';
+    }
+    sequence.forEach((force,i)=>{
+      const x=35+step*(i+.5), value=force/span*(center-12);
+      const color=i===0 ? colors.mpc : "#438aa9";
+      svg += '<rect x="'+(x-.32*step)+'" y="'+(center-Math.max(value,0))+'" width="'+(.64*step)+
+        '" height="'+Math.max(1,Math.abs(value))+'" rx="2" fill="'+color+'"><title>第 '+(i+1)+
+        ' 拍 '+force.toFixed(3)+' N</title></rect>';
+      if (step>19 || i===0 || i===sequence.length-1 || (i%3===0 && i<sequence.length-2)) {
+        svg += '<text x="'+x+'" y="'+(h-4)+'" text-anchor="middle">'+(i+1)+'</text>';
+      }
+    });
+    $("plan").innerHTML = svg+"</svg>";
+    const kick = $("pulse").checked ? "，第 2 秒加外力" : "";
+    const applied = calculate("mpc").frames[index].force;
+    $("plan-caption").textContent = "初始 "+setup.angleDeg+"°"+kick+" · "+noiseLabel()+
+      "。本拍实加 "+applied.toFixed(2)+" N。上方为右推，下方为左推。";
+  }
+  function showPlan() {
+    try { plans = calculate("mpc").plans; }
+    catch (error) { plans = []; }
+    const slider=$("plan-step");
+    slider.max = Math.max(1,plans.length-1);
+    slider.value=0;
+    drawPlan();
+  }
+  $("plan-step").oninput=drawPlan;
+  function incrementPlan(delta) {
+    const slider = $("plan-step");
+    slider.value = Math.max(0,Math.min(plans.length-1,+slider.value+delta));
+    drawPlan();
+  }
+  $("plan-back").onclick=()=>incrementPlan(-1);
+  $("plan-next").onclick=()=>incrementPlan(1);
+
+  // 第五页只读冻结后的独立数据，当前用户在浏览器调整的权重不会混入。
+  const cleanMetrics = {
+    success:["达标数","例","末 8 拍的车位、车速、杆角和角速度全部达标才计为成功。越界与超时都计入分母。"],
+    position_cm:["车位误差","cm","全程车位均方根误差，越小表示小车离中心越近。"],
+    angle_deg:["摆角误差","°","全程摆角均方根误差，越小表示摆杆越接近直立。"],
+    settle_s:["回稳时间","s","从起步到最后一次进入稳定带且不再离开的时间，越短越好。"],
+    energy:["用力代价","N²·s","实际电机推力平方的时间积分，越小表示总体用力越少。"],
+    delta_n:["推力变化","N","逐回合相邻推力变化的均方根再取平均，越小越平稳。"],
+  };
+  const noiseMetrics = {
+    success: cleanMetrics.success,
+    timeout: ["超时数","例","跑满 6 秒，但最后 8 拍未能持续满足全部要求。越界另计。"],
+    tailVelocity:["车速","cm/s","末 2 秒真实车速的均方根。即使最终未达标，完整回合也计入。"],
+    tailPosition:["车位","cm","末 2 秒小车偏离中心的均方根，越小越接近中心。"],
+    tailAngle:["杆角","°","末 2 秒真实摆角的均方根，越小表示摆杆越接近直立。"],
+    tailDelta:["推力变化","N","末 2 秒相邻实加推力差的均方根。越小越平稳，但未必更容易达标。"],
+  };
+  const diagnosticMetrics = {
+    timeout: noiseMetrics.timeout,
+    x:["车位超限","例","末 8 拍中至少一次偏离中心超过 2 cm。"],
+    v:["车速超限","例","末 8 拍中至少一次车速绝对值超过 5 cm/s。"],
+    theta:["杆角超限","例","末 8 拍中至少一次偏离直立超过 1°。"],
+    omega:["角速度超限","例","末 8 拍中至少一次角速度绝对值超过 5°/s。"],
+  };
+  const cleanGroups = window.CleanResults?.groups || [];
+  const noiseGroups = window.NoiseResults?.groups || [];
+  const cleanNote = $("results-note").textContent;
+  let noisy = false, metrics = cleanMetrics, groups = cleanGroups;
+  const shortcuts = {"all-scenarios":"all","slew-scenario":"slew","rail-scenario":"rail"};
+  const noiseShortcuts = {"view-quiet":"quiet","view-sensor":"sensor","view-motor":"motor","view-both":"both"};
+  const sceneInfo = {
+    quiet:"关闭两类噪声，与其余三组使用相同的 64 个初态。",
+    sensor:"仅在四个状态读数上叠加 1 倍测量噪声，电机不加随机误差。",
+    motor:"状态读数准确。电机在限幅和限差前叠加标准差 0.15 N 的误差。",
+    both:"同时施加 1 倍测量噪声和 0.15 N 电机噪声。比较推力变化与车速，看平稳性和精度的取舍。",
+    all:"10 类工况等量配对。MPC 在力差受限时达标更多，窄轨上达标更少。",
+    angle:"从静止出发，摆杆向左或向右偏离竖直方向 3° 至 17°。",
+    position:"摆杆初始直立，小车与中心相距 18 至 55 cm。",
+    velocity:"小车从中心起步，初速大小为 0.35 至 1.10 m/s。",
+    spin:"摆杆初始直立，初始角速度大小为 25 至 85°/s。",
+    mass:"小车质量比标称值增大或减小 10% 至 25%。控制器不知道实际质量。",
+    length:"摆杆长度比标称值增大或减小 10% 至 25%。控制器不知道实际长度。",
+    pulse:"第 2 秒起施加 1.4 至 3.8 N 的未知水平外力，持续 4 拍。",
+    force:"三者使用相同的电机推力上限，每组在 3 至 7 N 间取值。",
+    slew:"每拍最多改变 1 至 3 N，首拍从零开始。共同成功样本少，误差均值仅供参考。",
+    rail:"轨道半宽为 16 至 43 cm。小车一旦越界，立即终止这一回合。",
+  };
+  let metric = "success";
+  function results() {
+    if (!groups.length) {
+      $("comparison").hidden=true;
+      $("scene").disabled=true;
+      $("results-note").textContent="暂无复验数据。请查看第 3 页的单次仿真。";
+      return;
+    }
+    const g = groups.find(item=>item.id===$("scene").value) || groups[0];
+    const diagnosing = metrics===diagnosticMetrics;
+    const raw = (k,id) => g[k].exceeded?.[id] ?? g[k][id];
+    const format = (id,v) => !Number.isFinite(v) ? "—" : diagnosing || ["success","timeout"].includes(id)
+      ? v+" / "+g.n : Number(v).toFixed(["delta_n","tailDelta"].includes(id) ? 3:2);
+    $("sample-size").textContent = g.name+" · "+g.n+" 例";
+    $("metric-title").textContent = metrics[metric][0]+" · "+metrics[metric][1];
+    $("metric-copy").textContent = metrics[metric][2];
+    const common = Number.isInteger(g.common) ? "三者共同达标 "+g.common+" / "+g.n+" 例。" : "";
+    $("results-title").textContent = diagnosing ? "末 8 拍 · 超限项" : noisy ? "达标与末 2 秒表现" : "无噪声配对复验";
+    $("diagnose").textContent = diagnosing ? "← 返回表现" : "查看超限项 →";
+    $("diagnose").setAttribute("aria-pressed",diagnosing);
+    $("sample-caption").textContent = diagnosing
+      ? "按回合统计，每项只计一次。同一回合可有多项超限，各项之和可能大于超时数。"
+      : (noisy ? "三者共同跑满 "+g.commonFull+" / "+g.n+" 例。" : common)+sceneInfo[g.id];
+    for (const [id,group] of Object.entries(noisy ? noiseShortcuts : shortcuts)) {
+      $(id).setAttribute("aria-pressed",group===g.id);
+    }
+    $("score-body").innerHTML = Object.entries(metrics).map(([id,[name,unit]])=>{
+      const cells = keys.map(k=>'<td>'+format(id,raw(k,id))+'</td>').join("");
+      return '<tr data-active="'+(metric===id)+'"><th scope="row"><button data-metric="'+id+
+        '" aria-pressed="'+(metric===id)+'">'+name+' <small>'+unit+'</small></button></th>'+cells+'</tr>';
+    }).join("");
+    all("[data-metric]").forEach(b=>b.onclick=()=>{
+      metric=b.dataset.metric;
+      results();
+      document.querySelector('[data-metric="'+metric+'"]')?.focus();
+    });
+    const count = diagnosing || metric==="success" || metric==="timeout";
+    const peak = count ? g.n : Math.max(1e-12,...keys.map(k=>g[k][metric] || 0));
+    $("bars").innerHTML=keys.map(k=>{
+      const value = raw(k,metric);
+      const label = count && g.n ? (100*value/g.n).toFixed(1)+"%" : format(metric,value);
+      const width = Number.isFinite(value) ? 100*value/peak : 0;
+      return '<div style="--color:'+colors[k]+'"><div class="row"><b>'+k.toUpperCase()+'</b><span>'+
+        label+'</span></div><div class="track"><i style="width:'+width+'%"></i></div></div>';
+    }).join("");
+  }
+  function selectStudy(useNoise) {
+    noisy = useNoise;
+    metric = "success";
+    metrics = noisy ? noiseMetrics : cleanMetrics;
+    groups = noisy ? noiseGroups : cleanGroups;
+    $("noise-study").setAttribute("aria-pressed",noisy);
+    $("clean-study").setAttribute("aria-pressed",!noisy);
+    $("clean-shortcuts").hidden = noisy;
+    $("noise-shortcuts").hidden = !noisy;
+    $("comparison").hidden = $("scene").disabled = !groups.length;
+    $("diagnose").hidden=!noisy;
+    $("metric-hint").hidden=noisy;
+    $("results-note").textContent = noisy ?
+      "独立教学样本 · 固定默认参数，初始摆角 ±4° 至 ±18°。计数用全部回合，其余按共同跑满 6 秒的回合计算，含超时。第 3 页调参不改变本表。" : cleanNote;
+    $("scene").innerHTML=groups.map(g=>'<option value="'+g.id+'">'+g.name+'</option>').join("");
+    $("scene").value=noisy ? "both" : "all";
+    results();
+  }
+  $("diagnose").onclick=()=>{
+    if (!noisy) return;
+    metrics = metrics===noiseMetrics ? diagnosticMetrics : noiseMetrics;
+    metric = metrics===diagnosticMetrics ? "v" : "success";
+    results();
+  };
+  $("noise-study").onclick=()=>selectStudy(true);
+  $("clean-study").onclick=()=>selectStudy(false);
+  $("scene").onchange=results;
+  selectStudy(false);
+  for (const [id,group] of Object.entries({...shortcuts,...noiseShortcuts})) {
+    $(id).onclick=()=>{
+      $("scene").value=group;
+      results();
     };
   }
-  document.addEventListener("visibilitychange",()=>{if (document.hidden) {stop();draw();}});
 
   let shownUrl;
   function show() {
     shownUrl = location.href;
     const params = new URLSearchParams(location.search);
     const policy = params.get("policy");
-    const noisyAlias = ["guard","lqg","g13","a12","q22"].includes(policy);
-    const classic = ["lqr","pid"].includes(policy) || noisyAlias;
-    const learning = ["ppo","sac"].includes(policy);
-    const benchParam = params.get("bench");
-    const old = location.hash==="#control-loops" || location.hash==="#slide-13";
-    let n = Number(location.hash.match(/^#slide-(\d+)$/)?.[1]) || 1;
-    const legacy = {6:2,7:3,8:2,9:4,10:5,11:3,12:5};
-    if (old || (!location.hash && policy)) n = learning ? 4 : classic ? 3 : 2;
-    else if (!location.hash && benchParam === "jitter") n = 5;
-    else n = legacy[n] || (n>5 ? 1 : n);
-    if (noisyAlias) {
-      // policy=lqg 直达固定 KF 标准 LQG 示例（q22），guard/g13/a12/q22 保持原有兼容。
-      guardConfig.variant = policy === "lqg" ? "q22" : policy === "guard" ? "g13" : policy;
-      const noiseParam = params.get("noise");
-      if (noiseParam !== null) {
-        const parsed = Number(noiseParam);
-        const mapped = parsed > 0.05 ? parsed / 100 : parsed;
-        if (LabSim.frozen.noiseLevels.includes(mapped)) guardConfig.noise = mapped;
-      }
-      const seedParam = params.get("seed");
-      if (seedParam !== null && Number.isInteger(Number(seedParam))) {
-        guardConfig.seed = Number(seedParam);
-      }
-      if (params.get("pulse") === "1") $("pulse").checked = true;
-    }
+    const classic = keys.includes(policy);
     const traceParam = params.get("trace");
     if (["vCm","angleDeg","x","force"].includes(traceParam)) trace = traceParam;
+    let n = Number(location.hash.match(/^#slide-(\d+)$/)?.[1]) || 1;
+    if (location.hash==="#control-loops" || n===13 || (!location.hash && policy)) {
+      n = classic ? 3 : 2;
+    } else {
+      const legacy = {6:2,7:3,8:2,9:4,10:5,11:3,12:5};
+      n = legacy[n] || (n>5 ? 1 : n);
+    }
     stop();
     page = n;
     all(".slide").forEach((s,i) => { s.hidden = n !== i+1; });
@@ -542,41 +635,40 @@
     $("prev").disabled=n===1;
     $("next").innerHTML = n===5 ? "回到开头 <span>↺</span>" : "下一页 <span>→</span>";
     document.title=$("title"+n).textContent+" · Cubini 控制实验室";
-    if (n===2 && classic) describe(noisyAlias ? "lqg" : policy);
-    if (n===3) {
-      choose(noisyAlias ? "guard" : classic ? policy : method, true);
-      if (["vCm","angleDeg","x","force"].includes(traceParam) && (method === "guard" || traceParam !== "vCm")) {
-        trace = traceParam;
-        plotTrace();
-      }
-    }
-    if ((n===4 || n===5) && learning) LabLearning.setMethod(policy);
+
+    if (n===2 && classic) describe(policy);
+    if (n===3) choose(classic ? policy : method, true);
+    if (n===4) showPlan();
     if (n===5) {
-      if (benchParam === "jitter" || benchParam === "servo") LabLearning.setBench(benchParam);
-      LabLearning.renderPlot();
+      if (params.get("study")==="noise" && !noisy) selectStudy(true);
+      else results();
     }
     window.scrollTo(0,0);
   }
   function go(n) {
     if (n<1 || n>5 || n===page) return;
-    const query = [4,5].includes(n) && [4,5].includes(page) ? location.search : "";
-    history.pushState(null,"",location.pathname+query+"#slide-"+n);
+    history.pushState(null,"",location.pathname+"#slide-"+n);
     show();
   }
   all("#pages a").forEach((a,i)=>a.onclick=e=>{
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault(); go(i+1);
   });
-  all("[data-controller]").forEach(b=>b.onclick=()=>{
-    const key=b.dataset.controller;
+  function selectController(key) {
     history.replaceState(null,"","?policy="+key+"#slide-3");
     shownUrl = location.href;
     choose(key,true);
-  });
-  all("[data-rl]").forEach(b=>b.addEventListener("click",()=>{
-    history.replaceState(null,"","?policy="+b.dataset.rl+"#slide-"+page);
-    shownUrl = location.href;
-  }));
+  }
+  all("[data-controller]").forEach(b=>b.onclick=()=>selectController(b.dataset.controller));
+  // 使用同页导航，以便从预测页回来时保留滑块、外力和控制器参数。
+  for (const link of [$("try-method"),$("try-mpc")]) {
+    link.onclick=e=>{
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+      e.preventDefault();
+      history.pushState(null,"",link.getAttribute("href"));
+      show();
+    };
+  }
   $("prev").onclick=()=>go(page-1);
   $("next").onclick=()=>go(page===5 ? 1 : page+1);
   // 返回时可能只变更策略查询参数。两个事件同时到达时只重画一次。
@@ -606,11 +698,13 @@
   });
   window.addEventListener("resize",()=>{
     if(page===3) plotTrace();
-    if(page===5) LabLearning.renderPlot();
+
+    if(page===4) drawPlan();
   });
   window.addEventListener("beforeprint",()=>{
-    if (!experiment) choose(method); else plotTrace();
-    LabLearning.renderPlot();
+    if (!experiment) choose(method,false); else plotTrace();
+    showPlan();
+    results();
   });
   show();
 })();

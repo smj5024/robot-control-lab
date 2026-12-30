@@ -1,0 +1,6 @@
+{
+  "by": "Antigravity",
+  "commit": "1b49a7bf573bdfe337199f5ad9dfbc6ae251e545",
+  "passed": true,
+  "summary": "已核对冻结的 LQR 8、a12、g13、m33、阶段切换、力差、种子与开发复验，允许 cart-recovery-v1 新正式组做一次诊断对照。预审不代表性能通过，不更换基准。"
+}

@@ -1,0 +1,19 @@
+{
+  "id": "cart-fallback-v1",
+  "dev": {
+    "pairs": 96,
+    "initial": 30750031,
+    "sensor": 30750100,
+    "bootstrap": 30938031
+  },
+  "resamples": 4000,
+  "noise": 0.0015,
+  "pulses_N": [
+    1.2,
+    1.9,
+    2.5,
+    3.1
+  ],
+  "policy": "m33",
+  "trials": ["relax", "edge"]
+}

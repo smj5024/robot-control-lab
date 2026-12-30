@@ -1,0 +1,6 @@
+{
+  "by": "Antigravity",
+  "commit": "08a88b911ed9cb4f0509b7d35cfc71f710fc2f47",
+  "passed": true,
+  "summary": "已核对 LQR 8、a12、g13、m33、r22、渐进制动、未接管时轨迹、持续率及开发冻结。允许 cart-brake-v1 在预登记的 224 个新正式镜像块做一次诊断对照。未通过性能验收，不替换基准。"
+}

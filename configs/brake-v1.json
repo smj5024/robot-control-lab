@@ -1,0 +1,133 @@
+{
+  "id": "cart-brake-v1",
+  "dev": {
+    "pairs": 96,
+    "initial": 8750031,
+    "sensor": 8750100,
+    "bootstrap": 9838031
+  },
+  "replica": {
+    "pairs": 128,
+    "initial": 8750531,
+    "sensor": 8750600,
+    "bootstrap": 9838032
+  },
+  "holdout": {
+    "pairs": 224,
+    "initial": 8751031,
+    "sensor": 8751200,
+    "bootstrap": 9838033
+  },
+  "groups": [
+    "clean",
+    "noise10",
+    "noise15",
+    "noise20",
+    "changed",
+    "pulse"
+  ],
+  "pulses_N": [
+    1.2,
+    1.9,
+    2.5,
+    3.1
+  ],
+  "rounds": [
+    {
+      "b11": {
+        "position": 2.5,
+        "velocity": 1.8,
+        "slew": 10,
+        "near_velocity": 3.5,
+        "near_slew": 25,
+        "radius_mm": 50,
+        "horizon": 24,
+        "dwell": 4
+      },
+      "b12": {
+        "position": 3,
+        "velocity": 2,
+        "slew": 17,
+        "near_velocity": 4.5,
+        "near_slew": 38,
+        "radius_mm": 42,
+        "horizon": 28,
+        "dwell": 6
+      },
+      "b13": {
+        "position": 2,
+        "velocity": 1.7,
+        "slew": 9,
+        "near_velocity": 2.8,
+        "near_slew": 18,
+        "radius_mm": 60,
+        "horizon": 20,
+        "dwell": 3
+      }
+    },
+    {
+      "b21": {
+        "position": 4.5,
+        "velocity": 2,
+        "slew": 17,
+        "near_velocity": 5.5,
+        "near_slew": 50,
+        "radius_mm": 52,
+        "horizon": 30,
+        "dwell": 6
+      },
+      "b22": {
+        "position": 5,
+        "velocity": 2,
+        "slew": 12,
+        "near_velocity": 4.5,
+        "near_slew": 42,
+        "radius_mm": 44,
+        "horizon": 33,
+        "dwell": 9
+      },
+      "b23": {
+        "position": 3.5,
+        "velocity": 1.5,
+        "slew": 7,
+        "near_velocity": 4,
+        "near_slew": 50,
+        "radius_mm": 60,
+        "horizon": 35,
+        "dwell": 10
+      }
+    },
+    {
+      "b31": {
+        "position": 4.2,
+        "velocity": 2,
+        "slew": 15,
+        "near_velocity": 4.6,
+        "near_slew": 43,
+        "radius_mm": 48,
+        "horizon": 26,
+        "dwell": 5
+      },
+      "b32": {
+        "position": 3.2,
+        "velocity": 2,
+        "slew": 13,
+        "near_velocity": 4.8,
+        "near_slew": 48,
+        "radius_mm": 44,
+        "horizon": 29,
+        "dwell": 7
+      },
+      "b33": {
+        "position": 4,
+        "velocity": 2,
+        "slew": 10,
+        "near_velocity": 4.8,
+        "near_slew": 55,
+        "radius_mm": 47,
+        "horizon": 26,
+        "dwell": 4
+      }
+    }
+  ]
+}

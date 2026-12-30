@@ -1,4 +1,4 @@
-// 灵伴 · 倒立摆演示。反馈使用估计状态，显示、评分与越界判断使用真值。
+// 倒立摆教学仿真。三种控制器共用可复现的传感器误差、电机扰动和非线性物理步进。
 (function () {
   "use strict";
 
@@ -6,20 +6,25 @@
   const STEPS = 6 * HZ;
   const SUBSTEPS = 50;
   const DT = 1 / (HZ * SUBSTEPS);
-  const STEP_DT = 1 / HZ;
   const RAD = Math.PI / 180;
   const LIMITS = [0.02, 0.05, RAD, 5 * RAD];
-  // 与 robot_control_lab.models.cartpole.CartPole.states 的通道量程严格一致。
-  const RANGES = Object.freeze([4.8, 10, Math.PI, 20]);
-  const EYE4 = [
-    [1, 0, 0, 0],
-    [0, 1, 0, 0],
-    [0, 0, 1, 0],
-    [0, 0, 0, 1],
-  ];
+  // 页面与独立离线演示共用 configs/clean-selected.json 的最优 MPC 参数。
+  const chosen = globalThis.CleanResults?.mpc ?? {
+    horizon: 12, q: [145, 4, 590, 0.1], r: 1, slew_cost: 1.5,
+  };
+  const weights = chosen.q;
 
   // 来自 configs/servo-v1.json 中的 PID 2 和 LQR 8，离线打开页面无需请求数据。
   const defaults = Object.freeze({
+    mpc: Object.freeze({
+      q_position: weights[0],
+      q_velocity: weights[1],
+      q_angle: weights[2],
+      q_omega: weights[3],
+      r_force: chosen.r,
+      s_delta: chosen.slew_cost,
+      horizon: chosen.horizon,
+    }),
     pid: Object.freeze({
       position_kp: 0.14944305429878665,
       position_ki: 0.00019999999999999985,
@@ -34,51 +39,6 @@
       q_angle: 2.9793374614093824,
       q_omega: 4.9829306045537e-5,
       r_force: 0.004982930604553698,
-    }),
-  });
-
-  // 锁定实验冻结参数：LQR 8（servo-v1）、q22（kalman-qr-v1）、a12（innovation-v1）、g13（jitter-v1）。
-  const frozen = Object.freeze({
-    lqr8: Object.freeze({
-      gain: Object.freeze([
-        -8.955110165503008,
-        -9.062317797856604,
-        -55.6955295478866,
-        -13.787849355962873,
-      ]),
-      weights: defaults.lqr,
-    }),
-    q22: Object.freeze({
-      acceleration: 0.003,
-      angular: 0.009,
-      force: 0.035,
-      velocity_ratio: 0.44028775152185456,
-      angle_ratio: 0.40181948587021554,
-      omega_ratio: 0.4,
-    }),
-    a12: Object.freeze({
-      quiet_force: 0.005,
-      arrival: 0.001,
-      persistence: 0.65,
-      shock_std: 2.0,
-    }),
-    g13: Object.freeze({
-      attenuation: 0.12,
-      speed: 0.044,
-      margin: 0.32,
-      preview: false,
-    }),
-    ranges: RANGES,
-    noiseLevels: Object.freeze([0, 0.001, 0.0015, 0.002]),
-    demoSeeds: Object.freeze([20261225, 20261257, 20261229]),
-    demo: Object.freeze({
-      variant: "g13",
-      angleDeg: 10,
-      forceLimit: 10,
-      noise: 0.0015,
-      pulseN: 0,
-      pulseAt: 2,
-      seed: 20261225,
     }),
   });
 
@@ -105,8 +65,8 @@
   const B = [0.0021688873847178227, 0.06509265338452493,
     -0.003271078019347652, -0.09870504112621496];
 
-  /** 按四项正状态权重及力权重迭代离散 Riccati 方程，返回状态到推力的函数。 */
-  function lqr(p) {
+  /** 按四项正状态权重及力权重迭代离散 Riccati 方程，返回终端代价 P 和反馈增益。 */
+  function riccati(p) {
     const q = [p.q_position, p.q_velocity, p.q_angle, p.q_omega];
     let P = q.map((v, i) => q.map((_, j) => i === j ? v : 0));
     // 位置权重 0.01、速度权重 10 时收敛较慢，边界组合实测最多需要约 5550 步。
@@ -128,15 +88,211 @@
           scale = Math.max(scale, Math.abs(value));
         }
       }
-      if (change < 1e-14 * scale) return state => -dot(gain, state);
+      if (change < 1e-14 * scale) return { P: next, gain };
       P = next;
     }
     throw new RangeError("当前权重下 LQR 迭代未收敛");
   }
 
+
+  /** 对向量 a、b（相同长度实数组）求内积。 */
+  function inner(a, b) {
+    let sum = 0;
+    for (let i = 0; i < a.length; i++) sum += a[i] * b[i];
+    return sum;
+  }
+
+  /** 将对称正定代价 H 分解为 L Lᵀ，返回下三角 L。 */
+  function cholesky(H) {
+    const L = H.map(row => row.map(() => 0));
+    for (let i = 0; i < H.length; i++) {
+      for (let j = 0; j <= i; j++) {
+        const d = H[i][j] - inner(L[i], L[j]);
+        if (i === j && !(d > 0)) throw new RangeError("MPC 二次项不正定");
+        L[i][j] = i === j ? Math.sqrt(d) : d / L[j][j];
+      }
+    }
+    return L;
+  }
+
+  /** 前代求解 L x = b，返回同维向量 x。 */
+  function forward(L, b) {
+    const x = Array(b.length).fill(0);
+    for (let i = 0; i < x.length; i++) x[i] = (b[i] - inner(L[i], x)) / L[i][i];
+    return x;
+  }
+
+  /** 回代求解 Lᵀ x = b，返回同维向量 x。 */
+  function backward(L, b) {
+    const x = b.slice();
+    for (let i = x.length - 1; i >= 0; i--) {
+      x[i] /= L[i][i];
+      for (let j = 0; j < i; j++) x[j] -= L[i][j] * x[i];
+    }
+    return x;
+  }
+
+  /** 用正交化对当前紧约束 G z = h 求最小范数点和对应乘子。 */
+  function onFace(rows, bounds, active) {
+    // 将紧约束行正交化为 G = L Q。两遍正交化避免长时域导致的精度损失。
+    const basis = [];
+    const L = [];
+    for (const index of active) {
+      const row = rows[index].slice();
+      const factors = Array(active.length).fill(0);
+      for (let pass = 0; pass < 2; pass++) {
+        for (const [i, q] of basis.entries()) {
+          const c = inner(row, q);
+          factors[i] += c;
+          for (let j = 0; j < row.length; j++) row[j] -= c * q[j];
+        }
+      }
+      const d = Math.sqrt(inner(row, row));
+      if (d < 1e-13) throw new RangeError("MPC 约束行相关");
+      factors[basis.length] = d;
+      basis.push(row.map(x => x / d));
+      L.push(factors);
+    }
+    const coeff = forward(L, active.map(i => bounds[i]));
+    const point = Array(rows[0].length).fill(0);
+    for (const [i, q] of basis.entries()) {
+      for (let j = 0; j < point.length; j++) point[j] += q[j] * coeff[i];
+    }
+    return { point, multipliers: backward(L, coeff.map(x => -x)) };
+  }
+
+  /** 在所有半空间 rows·z ≤ bounds 内求距离原点最近的向量，从可行点 z 启动。 */
+  function project(rows, bounds, z) {
+    const active = [];
+    for (let step = 0; step < rows.length * 6; step++) {
+      const { point, multipliers } = onFace(rows, bounds, active);
+      // 从当前可行点走向该面上的最优点，遇到新的约束就停下来。
+      let alpha = 1;
+      let stop = -1;
+      for (const [i, row] of rows.entries()) {
+        const excess = inner(row, point) - bounds[i];
+        if (excess <= 1e-9 || active.includes(i)) continue;
+        const room = Math.max(0, bounds[i] - inner(row, z));
+        const fraction = room / (room + excess);
+        if (fraction < alpha) {
+          stop = i;
+          alpha = fraction;
+        }
+      }
+      if (stop >= 0) {
+        z = z.map((v, j) => v + alpha * (point[j] - v));
+        active.push(stop);
+        continue;
+      }
+      // 只有非负乘子才能证明已找到全局最优点，否则撤去相应约束。
+      const low = Math.min(0, ...multipliers);
+      if (low >= -1e-9) return point;
+      active.splice(multipliers.indexOf(low), 1);
+      z = point;
+    }
+    throw new RangeError("MPC 在迭代上限内未收敛");
+  }
+
+  /** 拼装离散预测和二次代价。每列依次对应未来 N 拍推力、当前四状态和上拍推力。 */
+  function prediction(p) {
+    const n = p.horizon;
+    const m = n + 5;
+    const terminal = riccati(p).P;
+    const q = [p.q_position, p.q_velocity, p.q_angle, p.q_omega];
+    const A = A_COLS.map((_, j) => A_COLS.map(col => col[j]));
+    const H = Array.from({ length: n }, () => Array(m).fill(0));
+    const unit = i => Array.from({ length: m }, (_, j) => Number(j === i));
+    let X = A.map((_, j) => unit(n + j));
+    let last = unit(n + 4);
+    const limits = [];
+    for (let k = 0; k < n; k++) {
+      const u = unit(k);
+      const delta = u.map((v, j) => v - last[j]);
+      // x(k + 1) = A x(k) + B u(k)，预测器只知道标称模型和实测初值。
+      X = A.map((row, i) => u.map((v, j) => row[0] * X[0][j] + row[1] * X[1][j]
+        + row[2] * X[2][j] + row[3] * X[3][j] + B[i] * v));
+      const weighted = k + 1 === n
+        ? terminal.map(row => u.map((_, j) => dot(row, X.map(x => x[j]))))
+        : X.map((x, i) => x.map(v => q[i] * v));
+      for (let i = 0; i <= k; i++) {
+        for (let j = 0; j < m; j++) {
+          H[i][j] += p.r_force * u[i] * u[j] + p.s_delta * delta[i] * delta[j];
+          for (let s = 0; s < 4; s++) H[i][j] += X[s][i] * weighted[s][j];
+        }
+      }
+      limits.push({ u, delta, position: X[0] });
+      last = u;
+    }
+    return {
+      limits,
+      L: cholesky(H.map(row => row.slice(0, n))),
+      F: H.map(row => row.slice(n)),
+    };
+  }
+
+  /** 生成独立 MPC。输入权重 p、限力 forceLimit（N）和相邻限差 slewLimit（N/拍）。 */
+  function mpc(p, forceLimit, slewLimit) {
+    const n = p.horizon;
+    const { limits, L, F } = prediction(p);
+    const penalty = Math.sqrt(50000);
+    const rows = [];
+    const constraints = [];
+    // 令 z = Lᵀ (U − U₀)，目标等价于 ||z||²。位置超限按平方惩罚，
+    // 每个预测时刻使用一个独立松弛量，真实非线性模型的越界检测仍是硬限制。
+    /** 将系数数组 c 与标量上限 bound 展开成两行约束。step 非负时加入该拍松弛量。 */
+    function append(c, bound, step = -1) {
+      const row = forward(L, c.slice(0, n));
+      const offset = c.slice(n);
+      for (const sign of [1, -1]) {
+        const normal = row.map(x => sign * x).concat(Array(n).fill(0));
+        if (step >= 0) normal[n + step] = -1 / penalty;
+        rows.push(normal);
+      }
+      constraints.push({ bound, row: c.slice(0, n), offset });
+    }
+
+    for (const [k, item] of limits.entries()) {
+      append(item.u, forceLimit);
+      if (slewLimit < 2 * forceLimit) append(item.delta, slewLimit);
+      append(item.position, 2.4, k);
+    }
+
+    /** 由当前四状态 state 和上一拍实加力 previous（N）返回 N 拍推力数组。 */
+    return (state, previous) => {
+      const initial = [...state, previous];
+      const u0 = backward(L, forward(L, F.map(row => -inner(row, initial))));
+      const bounds = [];
+      for (const { bound, row, offset } of constraints) {
+        const value = inner(row, u0) + inner(offset, initial);
+        bounds.push(bound - value, bound + value);
+      }
+      if (bounds.every(v => v >= 0)) return u0;
+      // 每拍先构造一条满足真实电机关联限制的可行推力序列。
+      let last = previous;
+      const start = u0.map(force => {
+        last = clip(last + clip(force - last, slewLimit), forceLimit);
+        return last;
+      });
+      const diff = start.map((value, i) => value - u0[i]);
+      const z = diff.map((_, i) => {
+        let value = 0;
+        for (let j = i; j < n; j++) value += L[j][i] * diff[j];
+        return value;
+      });
+      const extended = start.concat(initial);
+      for (const { position } of limits) {
+        z.push(penalty * Math.max(0, Math.abs(inner(position, extended)) - 2.4));
+      }
+      const optimum = project(rows, bounds, z);
+      const correction = backward(L, optimum.slice(0, n));
+      return u0.map((u, i) => u + correction[i]);
+    };
+  }
+
   /** 每回合新建串级控制器。位置环输出目标倾角（rad），角度环输出推力（N）。 */
   function pid(p) {
     let integral = 0;
+    /** 用车位、车速、摆角和角速度（SI 制）计算本拍推力（N）。 */
     return ([x, v, theta, omega]) => {
       const base = -p.position_kp * x - p.position_kd * v;
       const next = integral - x / HZ;
@@ -198,27 +354,6 @@
     return state;
   }
 
-  // 与 robot_control_lab.observer.CartObserver 的稳态增益与测量标准差一致。
-  const SIGMA = [0.0072, 0.015, 0.0015 * Math.PI, 0.03];
-  const CORRECTION = [
-    [0.11062974708131644, 0.029134467154784262, -0.0019164086630387898,
-      -7.567611656365833e-5],
-    [0.12645168035930673, 0.1065712298111004, -0.03167224866496884,
-      -0.002319600210511961],
-    [-0.0008209286187071793, -0.0031259256481617286, 0.3000484091787014,
-      0.030506350069427653],
-    [-0.0013138214681190671, -0.009278400842047837, 1.2363757990567685,
-      0.18484233298929426],
-  ];
-
-  /** 用上拍估计、实际电机力及本拍测量生成估计，不向观测器透露外力。 */
-  function observe(previous, motor, measurement) {
-    const prior = rk4(previous, motor, 1 / HZ);
-    const diff = measurement.map((value, i) => value - prior[i]);
-    if (diff.some((value, i) => Math.abs(value) > 4 * SIGMA[i])) return measurement;
-    return prior.map((x, i) => x + dot(CORRECTION[i], diff));
-  }
-
   /** 返回 t 秒处的轨迹帧。力按当前拍保持，角度同时提供弧度和度数。 */
   function frame(t, state, force, pulse) {
     const [x, v, theta, omega] = state;
@@ -227,45 +362,92 @@
   }
 
   /** 根据方法名及其可选参数覆盖，创建每回合独立的控制器。 */
-  function controller(method, params) {
-    if (!["pid", "lqr"].includes(method)) throw new RangeError("未知控制器");
+  function controller(method, params, forceLimit, slewLimit) {
+    if (!["pid", "lqr", "mpc"].includes(method)) throw new RangeError("未知控制器");
     const allowed = defaults[method];
     const p = { ...allowed, ...params };
     for (const [key, value] of Object.entries(p)) {
-      const positive = method === "lqr" || ["tilt_limit_rad", "angle_kp"].includes(key);
+      const positive = (method === "mpc" && key !== "s_delta") ||
+        method === "lqr" || ["tilt_limit_rad", "angle_kp"].includes(key);
       if (!Object.hasOwn(allowed, key) || !Number.isFinite(value) ||
           value < 0 || (positive && !value)) {
         throw new RangeError("控制器参数无效：" + key);
       }
     }
-    return method === "lqr" ? lqr(p) : pid(p);
+    if (method === "mpc") {
+      if (!Number.isInteger(p.horizon) || p.horizon < 6 || p.horizon > 18) {
+        throw new RangeError("预测步数须为 6 至 18 之间的整数");
+      }
+      return mpc(p, forceLimit, slewLimit);
+    }
+    if (method === "pid") return pid(p);
+    const { gain } = riccati(p);
+    return state => -dot(gain, state);
   }
 
-  /** 输入初始角度（度）、限幅与外力（N）、扰动开始秒数和控制参数，返回轨迹及指标。 */
+  // 教学用标称标准差，测量顺序为车位、车速、杆角、角速度。内部使用 SI 制。
+  const sensorSigma = Object.freeze([0.002, 0.01, 0.15 * RAD, RAD]);
+
+  /** 用 32 位种子生成标准正态样本。每拍固定取五个值，不因关闭某通道改变其余噪声。 */
+  function gaussian(seed) {
+    // Mulberry32 取开区间均匀数，再用 Box–Muller 变换，避免 log(0)。
+    function uniform() {
+      seed = (seed + 0x6d2b79f5) >>> 0;
+      let x = Math.imul(seed ^ (seed >>> 15), seed | 1);
+      x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+      return ((x ^ (x >>> 14)) >>> 0) / 4294967296 + 0.5 / 4294967296;
+    }
+    return () => Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform());
+  }
+
+  /** 输入初始角度（度）、执行器限制（N）、控制参数及噪声设置，返回真实轨迹和指标。
+   * noiseScale 是四个测量标准差的共同比例，motorSigma 是电机力误差标准差（N）。
+   * seed 是无符号 32 位整数，每回合重置，三种控制器共享同一批样本。
+   */
   function run({
     method = "lqr", params = {}, angleDeg = 10, forceLimit = 10,
-    pulseN = 0, pulseAt = 2,
+    pulseN = 0, pulseAt = 2, slewLimit = 20,
+    noiseScale = 0, motorSigma = 0, seed = 42,
   } = {}) {
-    if (![angleDeg, forceLimit, pulseN, pulseAt].every(Number.isFinite) ||
-        Math.abs(angleDeg) > 90 || forceLimit < 0 || pulseAt < 0) {
+    if (![angleDeg, forceLimit, pulseN, pulseAt, slewLimit].every(Number.isFinite) ||
+        Math.abs(angleDeg) > 90 || forceLimit <= 0 || slewLimit <= 0 || pulseAt < 0) {
       throw new RangeError("初始角度、外力或执行器设置无效");
     }
-    const act = controller(method, params);
+    if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff ||
+        !Number.isFinite(noiseScale) || noiseScale < 0 ||
+        !Number.isFinite(motorSigma) || motorSigma < 0) {
+      throw new RangeError("噪声标准差须为非负有限数，种子须为 32 位无符号整数");
+    }
+    const normal = gaussian(seed);
+    const act = controller(method, params, forceLimit, slewLimit);
     const start = Math.round(pulseAt * HZ);
     let state = [0, 0, angleDeg * RAD, 0];
-    let estimate = state;
+    let previous = 0;
+    let xSq = 0;
+    let deltaSq = 0;
+    const plans = [];
     let lastOut = 0;
     let effort = 0;
     let peakForce = 0;
     let angleSq = 0;
     const frames = [];
     for (let i = 0; i < STEPS; i++) {
-      const force = clip(act(estimate), forceLimit);
+      // 控制器只读带误差的测量与上拍电机回读。真值用于物理步进、动画和评分。
+      const measurement = state.map((x, j) => x + noiseScale * sensorSigma[j] * normal());
+      const output = act(measurement, previous);
+      if (method === "mpc") plans.push(output);
+      const request = method === "mpc" ? output[0] : output;
+      // 电机误差是进入动力学的输入扰动。先叠加误差，再执行硬件限幅和限差。
+      const motorNoise = motorSigma * normal();
+      const force = Math.max(previous - slewLimit,
+        Math.min(previous + slewLimit, clip(request + motorNoise, forceLimit)));
+      if (i > 0) deltaSq += (force - previous) ** 2;
+      previous = force;
       const pulse = i >= start && i < start + 4 ? pulseN : 0;
-      frames.push(frame(i / HZ, state, force, pulse));
+      frames.push({ ...frame(i / HZ, state, force, pulse), measurement, request, motorNoise });
       // 外力在限幅之后叠加，控制开销只计电机实际推力。
       state = advance(state, force + pulse, SUBSTEPS);
-      estimate = observe(estimate, force, state);
+      xSq += state[0] ** 2;
       effort += force ** 2;
       peakForce = Math.max(peakForce, Math.abs(force));
       angleSq += state[2] ** 2;
@@ -277,9 +459,17 @@
     const duration = n / HZ;
     frames.push(frame(duration, state, last.force, last.pulse));
     // 必须在截止时刻连续 8 个控制采样点满足全部四个稳定条件。
-    const settling = n - lastOut >= 8 ? lastOut / HZ : null;
+    // 与 harness.clean_trials 一致，稳定时间为最后一段持续达标的首个采样时刻。
+    const settling = n - lastOut >= 8 ? (lastOut + 1) / HZ : null;
     const status = failed(state) ? "failure" : settling === null ? "timeout" : "success";
+    // 同一回合可有多个越线项。提前终止的轨迹不填充末窗。
+    const missed = status==="timeout" ? ["x","v","theta","omega"].filter((key,j) =>
+      frames.slice(-8).some(f=>Math.abs(f[key])>LIMITS[j])) : [];
     return {
+      missed,
+      plan: plans[0] ?? [], plans,
+      positionRmse: Math.sqrt(xSq / n),
+      deltaRms: Math.sqrt(deltaSq / Math.max(1, n - 1)),
       frames, status, duration, settling, effort: effort / HZ, peakForce,
       rmseDeg: Math.sqrt(angleSq / n) / RAD,
     };
@@ -297,544 +487,10 @@
     if (steps <= 0) return start;
     const { x, v, theta, omega, force, pulse } = start;
     const state = advance([x, v, theta, omega], force + pulse, steps);
-    const base = frame(start.t + steps * DT, state, force, pulse);
-    if (!Object.hasOwn(start, "rawForce")) return base;
-    return {
-      ...base,
-      vCm: state[1] * 100,
-      rawForce: start.rawForce,
-      requestedForce: start.requestedForce,
-      guardDelta: start.guardDelta,
-      shockProb: start.shockProb,
-      modified: start.modified,
-      forecastCm: start.forecastCm,
-      estimate: start.estimate,
-      measurement: start.measurement,
-    };
+    return frame(start.t + steps * DT, state, force, pulse);
   }
 
-  // 按行排布的 4×4 标称离散转移矩阵 A，与 robot_control_lab.cart_filters.CartKalman 一致。
-  const A_ROWS = Array.from({ length: 4 }, (_, i) =>
-    Array.from({ length: 4 }, (_, j) => A_COLS[j][i]),
-  );
-
-  /** 返回 4×4 矩阵与四维向量的乘积。 */
-  function matVec(m, v) {
-    return [dot(m[0], v), dot(m[1], v), dot(m[2], v), dot(m[3], v)];
-  }
-
-  /** 返回两个 4×4 矩阵的乘积 A @ B。 */
-  function matMul(a, b) {
-    const out = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
-    for (let i = 0; i < 4; i++) {
-      for (let j = 0; j < 4; j++) {
-        out[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] +
-          a[i][2] * b[2][j] + a[i][3] * b[3][j];
-      }
-    }
-    return out;
-  }
-
-  /** 返回 A @ B^T，用于协方差传播与 Joseph 形式更新。 */
-  function matMulT(a, b) {
-    const out = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
-    for (let i = 0; i < 4; i++) {
-      for (let j = 0; j < 4; j++) out[i][j] = dot(a[i], b[j]);
-    }
-    return out;
-  }
-
-  /** 返回 4×4 矩阵转置。 */
-  function transpose4(m) {
-    return Array.from({ length: 4 }, (_, i) =>
-      Array.from({ length: 4 }, (_, j) => m[j][i]),
-    );
-  }
-
-  /** 返回两个 4×4 矩阵之和。 */
-  function addMat(a, b) {
-    return a.map((row, i) => row.map((v, j) => v + b[i][j]));
-  }
-
-  /** 返回两个 4×4 矩阵之差。 */
-  function subMat(a, b) {
-    return a.map((row, i) => row.map((v, j) => v - b[i][j]));
-  }
-
-  /** 强制对称化 4×4 协方差矩阵，消除浮点微差。 */
-  function sym4(m) {
-    return Array.from({ length: 4 }, (_, i) =>
-      Array.from({ length: 4 }, (_, j) => 0.5 * (m[i][j] + m[j][i])),
-    );
-  }
-
-  /** 按列主元高斯消元求解 4×4 线性方程组 M @ X = RHS（RHS 可为向量或 4×k 矩阵）。 */
-  function solve4(m, rhs, isMatrix) {
-    const cols = isMatrix ? rhs[0].length : 1;
-    const aug = m.map((row, i) =>
-      row.concat(isMatrix ? rhs[i].slice() : [rhs[i]]),
-    );
-    for (let p = 0; p < 4; p++) {
-      let best = p;
-      let peak = Math.abs(aug[p][p]);
-      for (let r = p + 1; r < 4; r++) {
-        const val = Math.abs(aug[r][p]);
-        if (val > peak) { peak = val; best = r; }
-      }
-      if (peak === 0) throw new RangeError("协方差矩阵奇异，无法求解卡尔曼增益");
-      if (best !== p) [aug[p], aug[best]] = [aug[best], aug[p]];
-      const diag = aug[p][p];
-      for (let c = p; c < 4 + cols; c++) aug[p][c] /= diag;
-      for (let r = 0; r < 4; r++) {
-        if (r === p) continue;
-        const factor = aug[r][p];
-        if (factor === 0) continue;
-        for (let c = p; c < 4 + cols; c++) aug[r][c] -= factor * aug[p][c];
-      }
-    }
-    return isMatrix ? aug.map(row => row.slice(4)) : aug.map(row => row[4]);
-  }
-
-  /** 与 robot_control_lab.kalman_noise.CartNoise.matrices 完全一致地构造 Q、R。 */
-  function cartNoiseMatrices(cfg) {
-    const g0 = [0.5 * STEP_DT * STEP_DT, STEP_DT, 0, 0];
-    const g1 = [0, 0, 0.5 * STEP_DT * STEP_DT, STEP_DT];
-    const a2 = cfg.acceleration ** 2;
-    const w2 = cfg.angular ** 2;
-    const f2 = cfg.force ** 2;
-    const q = Array.from({ length: 4 }, (_, i) =>
-      Array.from({ length: 4 }, (_, j) =>
-        g0[i] * g0[j] * a2 + g1[i] * g1[j] * w2 + f2 * B[i] * B[j],
-      ),
-    );
-    const ratios = [1, cfg.velocity_ratio, cfg.angle_ratio, cfg.omega_ratio];
-    const r = Array.from({ length: 4 }, (_, i) =>
-      Array.from({ length: 4 }, (_, j) =>
-        i === j ? (SIGMA[i] * ratios[i]) ** 2 : 0,
-      ),
-    );
-    return { q, r };
-  }
-
-  /** 固定协方差线性卡尔曼滤波（对应 TunedKalman，含 q22）。首拍直接使用测量、P0=R。 */
-  function createTunedKalman(noiseCfg) {
-    const { q, r } = cartNoiseMatrices(noiseCfg);
-    let state = null;
-    let cov = r.map(row => row.slice());
-    return {
-      get probability() { return 0; },
-      get prior() { return null; },
-      update(measurement, action) {
-        if (state === null) {
-          if (action !== null) throw new RangeError("首拍还没有上拍推力");
-          state = measurement.slice();
-          cov = r.map(row => row.slice());
-          return state.slice();
-        }
-        if (action === null) throw new RangeError("预测需要上拍实际施加的推力");
-        const pred = matVec(A_ROWS, state).map((v, i) => v + B[i] * action);
-        const priorP = addMat(matMulT(matMul(A_ROWS, cov), A_ROWS), q);
-        const sMat = addMat(priorP, r);
-        const gain = transpose4(solve4(transpose4(sMat), transpose4(priorP), true));
-        const innov = measurement.map((v, i) => v - pred[i]);
-        const corr = matVec(gain, innov).map((v, i) => pred[i] + v);
-        const res = subMat(EYE4, gain);
-        const post = addMat(matMulT(matMul(res, priorP), res), matMulT(matMul(gain, r), gain));
-        state = corr;
-        cov = sym4(post);
-        return state.slice();
-      },
-    };
-  }
-
-  /** 双模式新息自适应卡尔曼滤波（对应 InnovationKalman + FeedbackEstimate，含 a12）。 */
-  function createInnovationKalman(cfg) {
-    const quietCfg = {
-      acceleration: 0.003,
-      angular: 0.009,
-      force: cfg.quiet_force,
-      velocity_ratio: 1,
-      angle_ratio: 1,
-      omega_ratio: 1,
-    };
-    const { q, r } = cartNoiseMatrices(quietCfg);
-    let state = null;
-    let cov = r.map(row => row.slice());
-    let prior = null;
-    let probability = 0;
-    let zScore = 0;
-    return {
-      get probability() { return probability; },
-      get z() { return zScore; },
-      get prior() { return prior; },
-      update(measurement, action) {
-        if (state === null) {
-          if (action !== null) throw new RangeError("首拍还没有上拍推力");
-          prior = null;
-          state = measurement.slice();
-          cov = r.map(row => row.slice());
-          probability = 0;
-          zScore = 0;
-          return state.slice();
-        }
-        if (action === null) throw new RangeError("预测需要上拍实加力");
-        // 先用上拍后验与上拍限幅后实加力计算预测 prior，再更新状态，不泄露真值与外力。
-        const pred = matVec(A_ROWS, state).map((v, i) => v + B[i] * action);
-        prior = pred.slice();
-        const priorP = addMat(matMulT(matMul(A_ROWS, cov), A_ROWS), q);
-        const innov = measurement.map((v, i) => v - pred[i]);
-        const s0 = addMat(priorP, r);
-        const weighted = solve4(s0, B, false);
-        const s = dot(B, weighted);
-        const t = dot(innov, weighted);
-        zScore = t / Math.sqrt(s);
-
-        const predP = (1 - probability) * cfg.arrival + probability * cfg.persistence;
-        const vShock = cfg.shock_std ** 2;
-        const m = vShock / (1 + vShock * s);
-        const odds = Math.log(predP) - Math.log1p(-predP) +
-          0.5 * (m * t * t - Math.log1p(vShock * s));
-        const w = Math.exp(-Math.abs(odds));
-        const p = (odds >= 0 ? 1 : w) / (1 + w);
-
-        // 平静分支 Joseph 形式更新，再用秩一后验差值与均值分歧合并受扰分支。
-        const gain = transpose4(solve4(transpose4(s0), transpose4(priorP), true));
-        const quiet = matVec(gain, innov).map((v, i) => pred[i] + v);
-        const res = subMat(EYE4, gain);
-        const quietCov = sym4(
-          addMat(matMulT(matMul(res, priorP), res), matMulT(matMul(gain, r), gain)),
-        );
-        const direction = matVec(r, weighted);
-        const shift = m * t;
-        state = quiet.map((v, i) => v + p * shift * direction[i]);
-        const spread = p * m + p * (1 - p) * shift * shift;
-        cov = quietCov.map((row, i) =>
-          row.map((val, j) => val + spread * direction[i] * direction[j]),
-        );
-        probability = p;
-        return state.slice();
-      },
-    };
-  }
-
-  /** 原稳态观测器 CartObserver（与 robot_control_lab.observer.CartObserver 一致）。 */
-  function createCurrentObserver() {
-    let state = null;
-    return {
-      get probability() { return 0; },
-      get prior() { return null; },
-      update(measurement, action) {
-        if (state === null) {
-          state = measurement.slice();
-          return state.slice();
-        }
-        state = observe(state, action, measurement);
-        return state.slice();
-      },
-    };
-  }
-
-  /** 四拍标称回稳预测检查，对应 SpeedGuard._room。只用标称线性模型，不读取真值。 */
-  function hasRecoveryRoom(state, force, gain) {
-    let predicted = matVec(A_ROWS, state).map((v, i) => v + B[i] * force);
-    for (let k = 0; k < 4; k++) {
-      const cmd = -dot(gain, predicted);
-      predicted = matVec(A_ROWS, predicted).map((v, i) => v + B[i] * cmd);
-      if (Math.abs(predicted[1]) >= 0.07 || Math.abs(predicted[2]) >= 0.018) return false;
-    }
-    return true;
-  }
-
-  /** 推力修正器（对应 robot_control_lab.speed_guard.SpeedGuard，锁定 LQR 8 增益）。 */
-  function actWithGuard(observation, observer, cfg) {
-    const gain = frozen.lqr8.gain;
-    const raw = -dot(gain, observation);
-    const b = B[1];
-    const forecast = dot(A_ROWS[1], observation) + b * raw;
-    const delta = observer.prior === null ? 0 : raw - (-dot(gain, observer.prior));
-    const [x, v, theta, omega] = observation;
-    if (
-      observer.prior === null ||
-      observer.probability >= 0.1 ||
-      Math.abs(raw) >= 0.8 ||
-      Math.abs(x) >= 0.04 ||
-      Math.abs(v) >= 0.07 ||
-      Math.abs(theta) >= 0.018 ||
-      Math.abs(omega) >= 0.08
-    ) {
-      return { request: raw, raw, delta, forecast, modified: false };
-    }
-    let change = -cfg.attenuation * delta;
-    const predicted = forecast + b * change;
-    if (cfg.margin && Math.abs(predicted) > cfg.speed && Math.abs(predicted) > Math.abs(v)) {
-      const clipped = clip(predicted, cfg.speed);
-      change += (clipped - predicted) / b;
-      if (Math.abs(change) > cfg.margin) {
-        return { request: raw, raw, delta, forecast, modified: false };
-      }
-      if (cfg.preview && !hasRecoveryRoom(observation, raw + change, gain)) {
-        return { request: raw, raw, delta, forecast, modified: false };
-      }
-    }
-    const request = raw + change;
-    return { request, raw, delta, forecast, modified: Math.abs(change) > 1e-12 };
-  }
-
-  /** 确定性 32 位伪随机数发生器（Mulberry32），仅用于前端可复现教学噪声演示。 */
-  function mulberry32(seed) {
-    let s = seed >>> 0;
-    return () => {
-      s = (s + 0x6d2b79f5) >>> 0;
-      let t = Math.imul(s ^ (s >>> 15), 1 | s);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  /** 生成可复现的逐拍四通道测量噪声序列（单位 SI），支持零噪声与全量程比例噪声。 */
-  function noiseSequence({ seed = frozen.demo.seed, noise = 0.0015, steps = STEPS + 1 } = {}) {
-    if (!Number.isInteger(seed) || !Number.isInteger(steps) || steps < 1) {
-      throw new RangeError("噪声种子与步数须为有效整数");
-    }
-    if (!Number.isFinite(noise) || noise < 0 || noise > 0.05) {
-      throw new RangeError("传感器噪声比例超出允许范围");
-    }
-    if (noise === 0) return Array.from({ length: steps }, () => [0, 0, 0, 0]);
-    const rand = mulberry32(seed);
-    const nextGauss = () => {
-      const u1 = Math.max(1e-12, rand());
-      const u2 = rand();
-      const mag = Math.sqrt(-2 * Math.log(u1));
-      const ang = 2 * Math.PI * u2;
-      return [mag * Math.cos(ang), mag * Math.sin(ang)];
-    };
-    const table = [];
-    for (let i = 0; i < steps; i++) {
-      const [z0, z1] = nextGauss();
-      const [z2, z3] = nextGauss();
-      table.push([
-        RANGES[0] * noise * z0,
-        RANGES[1] * noise * z1,
-        RANGES[2] * noise * z2,
-        RANGES[3] * noise * z3,
-      ]);
-    }
-    return table;
-  }
-
-  /** 校验外部注入的逐拍四通道测量噪声表，拒绝缺通道、长度不足或非有限数。 */
-  function validateNoiseTable(noiseTable) {
-    if (!Array.isArray(noiseTable) || noiseTable.length < STEPS + 1) {
-      throw new RangeError("测量噪声序列长度不足");
-    }
-    return noiseTable.slice(0, STEPS + 1).map((row, idx) => {
-      if (!Array.isArray(row) || row.length !== 4) {
-        throw new RangeError("测量噪声通道数无效：第 " + idx + " 拍");
-      }
-      return row.map((v, j) => {
-        if (typeof v !== "number" || !Number.isFinite(v)) {
-          throw new RangeError("测量噪声含非有限值：第 " + idx + " 拍通道 " + j);
-        }
-        return v;
-      });
-    });
-  }
-
-  /** 固定 LQR 8 带噪闭环仿真：支持 g13（a12+g13）、a12、q22 与 current，严格因果。 */
-  function runNoisy({
-    variant = "g13",
-    angleDeg = frozen.demo.angleDeg,
-    forceLimit = 10,
-    pulseN = 0,
-    pulseAt = 2,
-    noise = frozen.demo.noise,
-    seed = frozen.demo.seed,
-    noiseTable = null,
-  } = {}) {
-    if (!["g13", "a12", "q22", "current"].includes(variant)) {
-      throw new RangeError("未知带噪方案：" + variant);
-    }
-    if (![angleDeg, forceLimit, pulseN, pulseAt].every(Number.isFinite) ||
-        Math.abs(angleDeg) > 90 || forceLimit < 0 || pulseAt < 0) {
-      throw new RangeError("初始角度、外力或执行器设置无效");
-    }
-    const table = noiseTable !== null
-      ? validateNoiseTable(noiseTable)
-      : noiseSequence({ seed, noise, steps: STEPS + 1 });
-
-    const observer = variant === "q22"
-      ? createTunedKalman(frozen.q22)
-      : variant === "current"
-        ? createCurrentObserver()
-        : createInnovationKalman(frozen.a12);
-    const useGuard = variant === "g13";
-    const gain = frozen.lqr8.gain;
-    const start = Math.round(pulseAt * HZ);
-    const pulseEnd = pulseN !== 0 ? start + 4 : 0;
-
-    let state = [0, 0, angleDeg * RAD, 0];
-    let measurement = state.map((v, j) => v + table[0][j]);
-    let estimate = observer.update(measurement, null);
-    let lastOut = 0;
-    let effort = 0;
-    let peakForce = 0;
-    let angleSq = 0;
-    let guardSteps = 0;
-    let recoveryS = null;
-    let recoveryCount = 0;
-    const frames = [];
-    const appliedForces = [];
-    const afterStates = [];
-
-    for (let i = 0; i < STEPS; i++) {
-      const action = useGuard
-        ? actWithGuard(estimate, observer, frozen.g13)
-        : {
-          request: -dot(gain, estimate),
-          raw: -dot(gain, estimate),
-          delta: 0,
-          forecast: dot(A_ROWS[1], estimate) + B[1] * (-dot(gain, estimate)),
-          modified: false,
-        };
-      const applied = clip(action.request, forceLimit);
-      const pulse = i >= start && i < start + 4 ? pulseN : 0;
-      if (action.modified) guardSteps++;
-      const base = frame(i / HZ, state, applied, pulse);
-      // guardDelta 仅表示纯 g13 修正（requestedForce - rawForce），不混入下游电机限幅。
-      frames.push({
-        ...base,
-        vCm: state[1] * 100,
-        rawForce: action.raw,
-        requestedForce: action.request,
-        guardDelta: action.request - action.raw,
-        shockProb: observer.probability,
-        modified: action.modified,
-        forecastCm: action.forecast * 100,
-        estimate: estimate.slice(),
-        measurement: measurement.slice(),
-      });
-      appliedForces.push(applied);
-
-      // 物理真值受实加电机力与未知外力共同驱动；无论是否越界，均先采样并更新估计器再退出。
-      state = advance(state, applied + pulse, SUBSTEPS);
-      afterStates.push(state.slice());
-      effort += applied ** 2;
-      peakForce = Math.max(peakForce, Math.abs(applied));
-      angleSq += state[2] ** 2;
-      const isStable = state.every((val, j) => Math.abs(val) <= LIMITS[j]);
-      if (!isStable) lastOut = i + 1;
-      if (pulseEnd && i + 1 > pulseEnd && recoveryS === null) {
-        recoveryCount = isStable ? recoveryCount + 1 : 0;
-        if (recoveryCount >= 8) recoveryS = (i + 1 - pulseEnd) / HZ;
-      }
-      measurement = state.map((v, j) => v + table[i + 1][j]);
-      estimate = observer.update(measurement, applied);
-      if (failed(state)) break;
-    }
-
-    const n = frames.length;
-    const last = frames[n - 1];
-    const duration = n / HZ;
-    frames.push({
-      ...frame(duration, state, last.force, last.pulse),
-      vCm: state[1] * 100,
-      rawForce: last.rawForce,
-      requestedForce: last.requestedForce,
-      guardDelta: last.guardDelta,
-      shockProb: observer.probability,
-      modified: last.modified,
-      forecastCm: last.forecastCm,
-      estimate: estimate.slice(),
-      measurement: measurement.slice(),
-    });
-
-    const settling = n - lastOut >= 8 ? lastOut / HZ : null;
-    const status = failed(state) ? "failure" : settling === null ? "timeout" : "success";
-    // 与 harness/estimation_score.terminal 一致：提前越界回合无末窗指标，均返回 null。
-    let tailOutside = null;
-    let tailOverspeed = null;
-    let tailPeakSpeedCm = null;
-    if (status !== "failure") {
-      const tailStates = afterStates.slice(-8);
-      tailOutside = [0, 1, 2, 3].map(j =>
-        tailStates.some(s => Math.abs(s[j]) > LIMITS[j]),
-      );
-      tailOverspeed = tailOutside[1];
-      tailPeakSpeedCm = Math.max(...tailStates.map(s => Math.abs(s[1]) * 100));
-    }
-    const forceDiffs = [];
-    for (let i = 1; i < appliedForces.length; i++) {
-      forceDiffs.push((appliedForces[i] - appliedForces[i - 1]) ** 2);
-    }
-    const tailDiffs = forceDiffs.slice(-30);
-    const duN = tailDiffs.length
-      ? Math.sqrt(tailDiffs.reduce((a, b) => a + b, 0) / tailDiffs.length)
-      : 0;
-    const tailSpeedWindow = afterStates.slice(-30);
-    const speedRmsCm = tailSpeedWindow.length
-      ? Math.sqrt(
-        tailSpeedWindow.reduce((a, s) => a + s[1] ** 2, 0) / tailSpeedWindow.length,
-      ) * 100
-      : 0;
-    let maxGuardDelta = 0;
-    for (const f of frames) maxGuardDelta = Math.max(maxGuardDelta, Math.abs(f.guardDelta));
-
-    return {
-      variant,
-      seed,
-      noise,
-      frames,
-      noiseTable: table,
-      status,
-      duration,
-      settling,
-      recoveryS,
-      effort: effort / HZ,
-      peakForce,
-      rmseDeg: Math.sqrt(angleSq / n) / RAD,
-      tailPeakSpeedCm,
-      tailOverspeed,
-      tailOutside,
-      duN,
-      speedRmsCm,
-      guardSteps,
-      maxGuardDelta,
-    };
-  }
-
-  /** 在相同初态与同一串可复现测量噪声下，同步对比 g13、a12 与 q22（固定 LQR 8）。 */
-  function compareNoisy({
-    angleDeg = frozen.demo.angleDeg,
-    forceLimit = 10,
-    pulseN = 0,
-    pulseAt = 2,
-    noise = frozen.demo.noise,
-    seed = frozen.demo.seed,
-    noiseTable = null,
-  } = {}) {
-    const table = noiseTable !== null
-      ? validateNoiseTable(noiseTable)
-      : noiseSequence({ seed, noise, steps: STEPS + 1 });
-    const shared = { angleDeg, forceLimit, pulseN, pulseAt, noise, seed, noiseTable: table };
-    return {
-      seed,
-      noise,
-      noiseTable: table,
-      g13: runNoisy({ ...shared, variant: "g13" }),
-      a12: runNoisy({ ...shared, variant: "a12" }),
-      q22: runNoisy({ ...shared, variant: "q22" }),
-    };
-  }
-
-  const api = Object.freeze({
-    defaults,
-    frozen,
-    run,
-    sample,
-    noiseSequence,
-    runNoisy,
-    compareNoisy,
-  });
+  const api = Object.freeze({ defaults, run, sample, sensorSigma });
   if (typeof module === "object" && module.exports) module.exports = api;
   else globalThis.LabSim = api;
 })();

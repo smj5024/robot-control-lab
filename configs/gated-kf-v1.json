@@ -1,0 +1,23 @@
+{
+  "id": "cart-gated-kf-v1",
+  "noise": 0.0015,
+  "pulses_N": [
+    1.2,
+    1.9,
+    2.5,
+    3.1
+  ],
+  "dev": {
+    "pairs": 192,
+    "initial": 51750031,
+    "sensor": 51750100,
+    "bootstrap": 51751801
+  },
+  "validation": {
+    "pairs": 256,
+    "initial": 52750031,
+    "sensor": 52750100,
+    "bootstrap": 52751801
+  },
+  "resamples": 4000
+}

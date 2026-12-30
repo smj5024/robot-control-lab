@@ -125,7 +125,6 @@
           <text x="-336" y="100">−2.4 m</text><text x="0" y="100">0</text><text x="336" y="100">+2.4 m</text>
         </g>
         <g id="rig"><g transform="scale(.5)">${cart("m",0)}</g>
-          <path id="rawmotor" stroke="${amber}" stroke-width="2.5" stroke-dasharray="5 4" stroke-linecap="round" opacity=".82"/>
           <path id="motor" stroke="${cyan}" stroke-width="4" stroke-linecap="round" marker-end="url(#ma)"/>
         </g>
         <text id="kick" fill="${amber}" x="395" y="-125" font-size="18" text-anchor="end">外力 +2.4 N</text>
@@ -136,110 +135,131 @@
     const el = id => document.getElementById(id);
     el("rig").setAttribute("transform", `translate(${140 * f.x} 0)`);
     el("mpole").setAttribute("transform", `rotate(${f.angleDeg})`);
-    const rawEl = el("rawmotor");
-    // 仅在纯 g13 修正生效时显示修正前原请求虚线，不把执行器限幅混成 g13 修正。
-    const showRaw = Boolean(
-      rawEl && Number.isFinite(f.guardDelta) && Math.abs(f.guardDelta) > 0.015 &&
-      Number.isFinite(f.rawForce) && Math.abs(f.rawForce) > 1e-6,
-    );
     const dir = Math.sign(f.force);
-    const showMotor = Math.abs(f.force) >= 0.4 || (showRaw && Math.abs(f.force) > 1e-6);
-    el("motor").setAttribute("d", showMotor && dir
+    el("motor").setAttribute("d", Math.abs(f.force) >= 0.4
       ? `M${dir * 58} 10h${dir * 14 + f.force * 6}`
       : "");
-    if (rawEl) {
-      const rdir = Math.sign(f.rawForce || 0);
-      rawEl.setAttribute("d", showRaw && rdir
-        ? `M${rdir * 58} 20h${rdir * 14 + f.rawForce * 6}`
-        : "");
-    }
     const kick = el("kick");
     kick.style.visibility = f.pulse ? "visible" : "hidden";
     if (f.pulse) kick.textContent = `外力 ${f.pulse > 0 ? "+" : ""}${f.pulse.toFixed(1)} N`;
   }
-  // 控制器方框图采用短标签，信号路径按箭头方向读取。
-  function drawing(body, height = 270) {
-    return `<svg viewBox="0 0 640 ${height}" aria-hidden="true">
-      <defs>
-        ${[cyan,muted,amber,"#b7a0ff"].map((c,i) =>
-          `<marker id="arr${height}-${i}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-          <path d="M0 0L10 5L0 10Z" fill="${c}"/></marker>`).join("")}
-      </defs>
-      <g text-anchor="middle" font-size="19" fill="${pale}">${body}</g></svg>`;
+  // 两种版式共用符号。紫色表示两处噪声，橙色表示电机施力，灰色表示测量反馈。
+  const violet = "#b7a0ff";
+  const colors = {drive:cyan, sense:muted, force:amber, noise:violet};
+
+  function drawing(size, viewBox, body) {
+    const markers = Object.entries(colors).map(([key, color]) =>
+      `<marker id="loop-${size}-${key}" viewBox="0 0 10 10" refX="9" refY="5"
+        markerWidth="5" markerHeight="5" orient="auto">
+        <path d="M0 0L10 5L0 10Z" fill="${color}"/></marker>`);
+    const wire = (d, key = "drive") =>
+      `<path d="${d}" fill="none" stroke="${colors[key]}" stroke-width="2"
+        stroke-linejoin="round" marker-end="url(#loop-${size}-${key})"/>`;
+    return `<svg class="loop-${size}" viewBox="0 0 ${viewBox}" aria-hidden="true">
+      <defs>${markers.join("")}</defs>
+      <g text-anchor="middle">${body(wire)}</g></svg>`;
   }
 
-  function wire(d, index = 0, height = 270) {
-    const tint = [cyan, muted, amber, "#b7a0ff"][index];
-    return `<path d="${d}" fill="none" stroke="${tint}" stroke-width="2.2" stroke-linejoin="round" marker-end="url(#arr${height}-${index})"/>`;
+  function label(x, y, text, color = muted, size = 18) {
+    return `<text x="${x}" y="${y}" fill="${color}" font-size="${size}">${text}</text>`;
   }
 
-  function label(x, y, name, color = muted, size = 18) {
-    return `<text x="${x}" y="${y}" fill="${color}" font-size="${size}">${name}</text>`;
+  function box(x, y, width, text, color = cyan) {
+    return `<rect x="${x}" y="${y - 23}" width="${width}" height="46" rx="8"
+      fill="${color}" fill-opacity=".08" stroke="${color}" stroke-opacity=".8"/>`
+      + label(x + width / 2, y + 7, text, color, 20);
   }
 
-  function box(x, y, width, name, color = cyan) {
-    return `<rect x="${x}" y="${y - 32}" width="${width}" height="64" rx="9" fill="${color}" fill-opacity=".08" stroke="${color}" stroke-opacity=".8"/>
-      ${label(x + width/2,y+7,name,color,20)}`;
+  function sum(x, y, color = violet, symbol = "+") {
+    return `<circle cx="${x}" cy="${y}" r="15" stroke="${color}" fill="#101f30"/>`
+      + label(x, y + 7, symbol, color, 22);
+  }
+
+  function dot(x, y, color = muted) {
+    return `<circle cx="${x}" cy="${y}" r="4" fill="${color}"/>`;
+  }
+
+  function wideLoop(method, wire) {
+    // 请求叠加电机噪声后才限幅、限差。传感器噪声只进入反馈端。
+    const plant = sum(333, 119) + label(333, 54, "电机噪声", violet)
+      + wire("M333 65V103", "noise") + wire("M348 119H367", "force")
+      + box(368, 119, 96, "限幅限差", amber) + wire("M464 119H496", "force")
+      + label(480, 84, "推力", amber) + box(497, 119, 104, "车与摆杆", amber)
+      + wire("M601 119H637", "sense") + dot(619, 119)
+      + wire("M619 119V234H556", "sense") + label(558, 190, "真实状态")
+      + box(466, 234, 89, "传感器", muted) + wire("M466 234H430", "sense")
+      + sum(414, 234) + label(414, 188, "测量噪声", violet)
+      + wire("M414 196V218", "noise");
+    if (method === "pid") {
+      return plant + label(43, 88, "目标位置") + wire("M4 119H65")
+        + box(66, 119, 86, "位置环") + wire("M152 119H202")
+        + label(177, 73, "目标倾角", cyan) + box(203, 119, 86, "角度环")
+        + wire("M289 119H317") + wire("M399 234H109V143", "sense")
+        + label(197, 222, "车位、车速") + dot(335, 234)
+        + wire("M335 234V184H246V143", "sense") + label(312, 174, "杆角、角速度");
+    }
+    if (method === "lqr") {
+      // e = 目标 − 测量，在线推力为 K e，等价于零目标下的 −K x。
+      return plant + label(23, 89, "目标") + wire("M4 119H55")
+        + sum(71, 119, cyan, "Σ") + label(42, 112, "+", cyan)
+        + label(53, 150, "−") + wire("M86 119H135")
+        + label(111, 96, "偏差", cyan) + box(136, 119, 115, "反馈 K")
+        + label(48, 42, "A, B · Q, R", cyan) + wire("M99 36H135")
+        + box(136, 36, 115, "离线求 K") + wire("M194 59V95")
+        + wire("M251 119H317") + label(281, 99, "指令", cyan)
+        + wire("M399 234H71V135", "sense") + label(223, 222, "车位、车速、杆角、角速度");
+    }
+    return plant + label(22, 92, "目标") + wire("M3 119H51")
+      + box(52, 119, 105, "在线优化") + label(104, 28, "线性模型 · 代价 · 约束", cyan)
+      + wire("M104 40V95") + wire("M157 119H212")
+      + label(183, 86, "N 拍推力", cyan) + box(213, 119, 82, "取首拍")
+      + wire("M295 119H317") + dot(480, 119, amber)
+      + wire("M480 119V160H133V143", "force") + label(234, 184, "上拍实加力", amber)
+      + wire("M399 234H84V143", "sense") + label(237, 222, "车位、车速、杆角、角速度");
+  }
+
+  function phoneLoop(method, wire) {
+    // 窄屏将控制器和小车竖排，右侧自下而上读取反馈，避免缩小字号。
+    const plant = sum(70, 211) + label(123, 198, "电机噪声", violet)
+      + wire("M157 211H86", "noise") + wire("M70 226V245", "force")
+      + box(10, 269, 120, "限幅限差", amber) + wire("M70 292V325", "force")
+      + label(35, 315, "推力", amber) + box(10, 349, 120, "车与摆杆", amber)
+      + wire("M70 372V409", "sense") + dot(70, 392)
+      + wire("M70 392H295V373", "sense") + label(184, 380, "真实状态")
+      + box(242, 349, 106, "传感器", muted) + wire("M295 326V281", "sense")
+      + sum(295, 265) + label(236, 252, "测量噪声", violet)
+      + wire("M193 265H279", "noise");
+    if (method === "pid") {
+      return plant + label(43, 19, "目标位置") + wire("M70 25V40")
+        + box(10, 64, 120, "位置环") + wire("M70 87V120")
+        + label(120, 110, "目标倾角", cyan) + box(10, 144, 120, "角度环")
+        + wire("M70 167V195") + wire("M295 250V64H131", "sense")
+        + label(213, 52, "车位、车速") + dot(295, 144)
+        + wire("M295 144H131", "sense") + label(214, 132, "杆角、角速度");
+    }
+    if (method === "lqr") {
+      return plant + label(23, 27, "目标") + wire("M4 51H54")
+        + sum(70, 51, cyan, "Σ") + label(43, 45, "+", cyan)
+        + label(97, 44, "−") + wire("M70 66V120")
+        + label(98, 101, "偏差", cyan) + box(10, 144, 120, "反馈 K")
+        + label(214, 88, "A、B、Q、R", cyan) + wire("M214 96V120")
+        + box(162, 144, 104, "离线求 K") + wire("M162 144H131")
+        + wire("M70 167V195") + wire("M295 250V51H86", "sense")
+        + label(224, 35, "车位、车速、杆角、角速度");
+    }
+    return plant + label(26, 26, "目标") + wire("M33 33V48")
+      + box(10, 72, 120, "在线优化") + label(183, 18, "线性模型 · 代价 · 约束", cyan)
+      + wire("M104 27V48") + wire("M70 95V120")
+      + label(120, 114, "N 拍推力", cyan) + box(10, 144, 120, "取首拍")
+      + wire("M70 167V195") + dot(70, 308, amber)
+      + wire("M70 308H172V84H131", "force") + label(230, 158, "上拍实加力", amber)
+      + wire("M295 250V60H131", "sense") + label(230, 51, "四状态测量");
   }
 
   function classic(method) {
-    if (method === "lqg" || method === "guard") {
-      // 明确标注为 LQG 扩展示意（固定 LQR 8 + 自适应滤波 a12 + 推力修正 g13），复用原色板与字号。
-      const s = label(320,24,"扩展示意：固定 LQR 8 + 自适应滤波 a12 + 推力修正 g13",cyan,15)
-        + label(38,68,"目标",muted,17)
-        + wire("M12 84H73")
-        + box(74,84,126,"固定 LQR 8",cyan)
-        + wire("M200 84H253") + label(227,68,"原请求",cyan,15)
-        + box(254,84,134,"推力修正 g13",cyan)
-        + wire("M388 84H487",2) + label(438,68,"实加力",amber,16)
-        + box(488,84,118,"车与摆杆",amber)
-        + wire("M606 84H634",1) + '<circle cx="619" cy="84" r="4" fill="#a8c3d6"/>'
-        + '<circle cx="438" cy="84" r="4" fill="#ffa969"/>'
-        + wire("M619 84V204H441",1) + label(530,192,"带噪测量",muted,16)
-        + box(262,204,178,"自适应 KF a12",cyan)
-        + wire("M438 84V144H388V171",2) + label(494,149,"上拍实加力",amber,15)
-        + wire("M312 172V117",0) + label(248,149,"先验与概率",cyan,15)
-        + wire("M262 204H137V117",1) + label(198,225,"四维估计",muted,16);
-      return drawing(s);
-    }
-    const pid = method === "pid";
-    const name = {lqr:"最优状态反馈",poles:"指定极点的状态反馈",mpc:"滚动优化"}[method];
-    let s = label(46,76,"目标位置") + box(474,101,124,"车与摆杆",amber)
-      + wire("M385 101H473",2) + label(429,85,"推力",amber)
-      + wire("M598 101H634",1) + '<circle cx="616" cy="101" r="4" fill="#a8c3d6"/>';
-    if (pid) {
-      s += wire("M12 101H89") + box(90,101,110,"位置环")
-        + wire("M200 101H274") + label(237,52,"目标倾角",cyan)
-        + box(275,101,110,"角度环")
-        + wire("M616 101V175H330V134",1) + label(448,166,"杆角、角速度")
-        + wire("M616 175V229H145V134",1) + label(322,219,"车位、车速")
-        + '<circle cx="616" cy="175" r="4" fill="#a8c3d6"/>';
-    } else {
-      s += wire("M12 101H142") + box(143,101,242,name)
-        + wire("M616 101V212H264V134",1) + label(439,200,"四个状态的估计值")
-        + label(264,26, {lqr:"状态权重与用力代价",poles:"期望闭环极点",mpc:"预测模型与约束"}[method], cyan)
-        + wire("M264 35V68");
-    }
-    return drawing(s);
+    return drawing("wide", "640 268", wire => wideLoop(method, wire))
+      + drawing("phone", "360 414", wire => phoneLoop(method, wire));
   }
 
-  function training(method) {
-    const ppo = method === "ppo";
-    const col = ppo ? cyan : "#b7a0ff";
-    const policy = ppo ? 0 : 3;
-    let s = box(22,84,142,"仿真环境",amber) + wire("M164 84H284",1,310)
-      + label(224,68,"状态与目标") + box(285,84,148,"策略网络",col)
-      + wire("M433 84H519",policy,310) + label(476,68,"动作",col)
-      + box(520,84,100,"电机",amber)
-      + wire("M570 52V15H93V51",2,310)
-      + label(315,36,"实际推力  ±10 N",amber,16)
-      + wire("M93 116V239H188",1,310)
-      + label(145,174,"奖励与",muted) + label(145,199,"新状态",muted)
-      + box(189,239,144,ppo ? "近期轨迹" : "经验回放",muted)
-      + wire("M333 239H402",1,310) + box(403,239,200,ppo ? "价值估计与更新" : "双 Q 估计与更新",col)
-      + wire("M503 207V165H359V117",policy,310)
-      + label(431,155,"更新策略",col);
-    return drawing(s,310);
-  }
-  window.LabArt = {hero,stage,drawFrame,classic,training};
+  window.LabArt = {hero,stage,drawFrame,classic};
 })();

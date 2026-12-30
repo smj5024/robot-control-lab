@@ -1,0 +1,122 @@
+{
+  "id": "cart-recovery-v1",
+  "dev": {
+    "pairs": 64,
+    "initial": 7750031,
+    "sensor": 7750100,
+    "bootstrap": 9738031
+  },
+  "replica": {
+    "pairs": 160,
+    "initial": 7750531,
+    "sensor": 7750600,
+    "bootstrap": 9738032
+  },
+  "holdout": {
+    "pairs": 192,
+    "initial": 7751031,
+    "sensor": 7751200,
+    "bootstrap": 9738033
+  },
+  "groups": [
+    "clean",
+    "noise10",
+    "noise15",
+    "noise20",
+    "changed",
+    "pulse"
+  ],
+  "pulses_N": [
+    1.2,
+    1.9,
+    2.5,
+    3.1
+  ],
+  "rounds": [
+    {
+      "r11": {
+        "position": 2,
+        "velocity": 2,
+        "slew": 10,
+        "horizon": 20
+      },
+      "r12": {
+        "position": 3,
+        "velocity": 2.5,
+        "slew": 6,
+        "horizon": 28
+      },
+      "r13": {
+        "position": 2.5,
+        "velocity": 2.5,
+        "slew": 3,
+        "horizon": 36
+      }
+    },
+    {
+      "r21": {
+        "position": 3,
+        "velocity": 3,
+        "slew": 4,
+        "horizon": 24,
+        "confirm": 2,
+        "rest_slew": 25
+      },
+      "r22": {
+        "position": 3,
+        "velocity": 3,
+        "slew": 4,
+        "horizon": 24,
+        "confirm": 2,
+        "rest_slew": 34,
+        "drift_mm": 18,
+        "drift_slew": 12
+      },
+      "r23": {
+        "position": 4,
+        "velocity": 3,
+        "slew": 4,
+        "horizon": 22,
+        "confirm": 2,
+        "rest_slew": 40,
+        "drift_mm": 12,
+        "drift_slew": 10
+      }
+    },
+    {
+      "r31": {
+        "position": 3.5,
+        "velocity": 3.5,
+        "slew": 3,
+        "horizon": 22,
+        "confirm": 2,
+        "rest_slew": 31,
+        "rest_position": 2,
+        "rest_velocity": 3,
+        "quiet_slew": 3.8
+      },
+      "r32": {
+        "position": 3,
+        "velocity": 3.5,
+        "slew": 3.5,
+        "horizon": 28,
+        "confirm": 2,
+        "rest_slew": 47,
+        "rest_position": 2.7,
+        "rest_velocity": 5.4,
+        "quiet_slew": 4.5
+      },
+      "r33": {
+        "position": 4,
+        "velocity": 4,
+        "slew": 2.5,
+        "horizon": 20,
+        "confirm": 2,
+        "rest_slew": 25,
+        "rest_position": 1.65,
+        "rest_velocity": 2.6,
+        "quiet_slew": 4.1
+      }
+    }
+  ]
+}
