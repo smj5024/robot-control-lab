@@ -107,7 +107,7 @@ def _request(policy: Controller, obs: Vector, ref: Vector) -> Vector:
     gap = (error - policy.bounds)[: policy.hard]
     if not np.isfinite(plan).all() or gap.max(initial=0) > 1e-7:
         raise ArithmeticError("换算后预测输入违反幅值或力差约束")
-    policy.plan = plan
+    np.copyto(policy.plan, plan)
     policy.previous = float(plan[0])
     return (policy.previous,)
 
