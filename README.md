@@ -4,6 +4,11 @@
 基线，再在相同的初态和外界输入下比较学习策略。每个回合都保存真实状态、
 观测、目标和执行器动作，包含失败和超时。当前成果来自数学模型和物理仿真。
 
+## 样机练习
+
+[POWSOS 双轮平衡车](example/powsos_balance/README.md)从 STM32 主控诊断、
+姿态测量和单轮台架点动开始。先备份固件，核对跳线、SWD 与电源。尚未上板验证。
+
 ## 倒立摆 · PID、LQR、独立 MPC
 
 [五页交互演示](docs/lab.html)第 2 页可切换反馈环路。第 3 页在同一工况叠加三条轨迹。
@@ -13,13 +18,30 @@
 第 5 页“噪声对照”可切换反馈和超限项。手动调参只影响当前演示。
 
 **网页教学对照**每组 64 例。关闭噪声时三者全部通过。两种噪声叠加时，
-PID、LQR、MPC 直接测量分别通过 21、22、18 例，同频卡尔曼滤波后通过 31、35、22 例。
-把传感器采样提高到每秒 75 次再滤波，分别通过 60、61、46 例。
+PID、LQR、MPC 直接测量分别通过 21、22、22 例，同频卡尔曼滤波后通过 31、35、25 例。
+把传感器采样提高到每秒 75 次再滤波，分别通过 60、61、53 例。
 增加采样需要更多独立读数。另两批新工况的结果、限制及复算见[状态估计实验](docs/experiments/cart-feedback.md)。
 可用 `node tools/check_lab_noise.cjs docs/lab-sim.js --check docs/noise-results.js` 复算网页。
 
 [固定 KF 75 Hz 复调 MPC](docs/experiments/mpc-kf75.md)使用独立的六组带噪仿真。
-双噪声达标从 134/192 提到 148/192，末段实际推力差增加 3.80%。网页保留原版。
+双噪声达标从 134/192 提到 148/192，末段实际推力差增加 3.80%。当前演示和 Python 默认都用分段调权 MPC。
+所有工况保持同一套切换条件。参数滑块调近直立段，起步或强扰动时自动切换。
+
+安装 `.[linear]` 后可直接使用控制器。下例在仓库中运行，使用当前默认反馈方案。
+
+```python
+from harness.cartpole_default import simulate
+from harness.feedback_cases import NoiseCase
+from robot_control_lab.impact_filter import ImpactKalman
+
+case = NoiseCase(seed=42, angle_deg=12)
+result, trace = simulate(case, estimator=ImpactKalman(case.scale))
+print(result["status"], len(trace))
+```
+
+外部项目从 `robot_control_lab.cartpole_mpc` 导入 `CartpoleMPC`，每拍调用
+`act(observation, (0.0, 0.0))` 得到请求力，再用 `applied(force)` 回读实际力。
+以下 clean_study 入口只复算历史实验。
 
 **无噪声基准**沿用选定的串级 PID 和离散 LQR。三种方法读取车位、车速、摆角和角速度，
 共用非线性倒立摆模型与执行器。未知外力和参数偏差仍可存在。

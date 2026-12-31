@@ -8,22 +8,18 @@
   const DT = 1 / (HZ * SUBSTEPS);
   const RAD = Math.PI / 180;
   const LIMITS = [0.02, 0.05, RAD, 5 * RAD];
-  // 页面与独立离线演示共用 configs/clean-selected.json 的最优 MPC 参数。
-  const chosen = globalThis.CleanResults?.mpc ?? {
-    horizon: 12, q: [145, 4, 590, 0.1], r: 1, slew_cost: 1.5,
-  };
-  const weights = chosen.q;
+  // 起步、较大偏差与强扰动共用一组固定权重，历史结果文件不参与本次控制。
+  const largeError = Object.freeze({
+    q_position: 145, q_velocity: 4, q_angle: 590, q_omega: .1,
+    r_force: 1, s_delta: 1.5,
+  });
 
   // 来自 configs/servo-v1.json 中的 PID 2 和 LQR 8，离线打开页面无需请求数据。
   const defaults = Object.freeze({
+    // mpc-kf75-v1 的近直立权重。预测步数对两个阶段同时生效。
     mpc: Object.freeze({
-      q_position: weights[0],
-      q_velocity: weights[1],
-      q_angle: weights[2],
-      q_omega: weights[3],
-      r_force: chosen.r,
-      s_delta: chosen.slew_cost,
-      horizon: chosen.horizon,
+      q_position: 380, q_velocity: 50, q_angle: 2000, q_omega: .09,
+      r_force: 1, s_delta: 3.05, horizon: 12,
     }),
     pid: Object.freeze({
       position_kp: 0.14944305429878665,
@@ -363,6 +359,13 @@
     return { t, x, v, theta, omega, angleDeg: theta / RAD, force, pulse, stable };
   }
 
+  /** 当前反馈在直立点附近、上拍实加力较小时，启用精细纠偏权重。 */
+  function nearUpright(state, previous) {
+    return Math.abs(state[0]) <= .06 && Math.abs(state[1]) <= .15 &&
+      Math.abs(state[2]) <= 2 * RAD && Math.abs(state[3]) <= 10 * RAD &&
+      Math.abs(previous) <= 1.2;
+  }
+
   /** 根据方法名及其可选参数覆盖，创建每回合独立的控制器。 */
   function controller(method, params, forceLimit, slewLimit) {
     if (!["pid", "lqr", "mpc"].includes(method)) throw new RangeError("未知控制器");
@@ -380,7 +383,13 @@
       if (!Number.isInteger(p.horizon) || p.horizon < 6 || p.horizon > 18) {
         throw new RangeError("预测步数须为 6 至 18 之间的整数");
       }
-      return mpc(p, forceLimit, slewLimit);
+      // 两组矩阵预先计算，每拍只解一次，切换时保留真实执行器回读。
+      const outer = mpc({ ...largeError, horizon: p.horizon }, forceLimit, slewLimit);
+      const inner = mpc(p, forceLimit, slewLimit);
+      return (state, previous) => {
+        const solve = nearUpright(state, previous) ? inner : outer;
+        return solve(state, previous);
+      };
     }
     if (method === "pid") return pid(p);
     const { gain } = riccati(p);
@@ -521,6 +530,7 @@
       }
       const estimate = estimateState ? estimateState(aligned,previous,measurement) : measurement.slice();
       const output = act(estimate, previous);
+      const fine = method === "mpc" && nearUpright(estimate, previous);
       if (method === "mpc") plans.push(output);
       const request = method === "mpc" ? output[0] : output;
       // 电机误差是进入动力学的输入扰动。先叠加误差，再执行硬件限幅和限差。
@@ -530,7 +540,7 @@
       if (i > 0) deltaSq += (force - previous) ** 2;
       previous = force;
       const pulse = i >= start && i < start + 4 ? pulseN : 0;
-      frames.push({ ...frame(i / HZ, state, force, pulse), measurement, estimate, request, motorNoise });
+      frames.push({ ...frame(i / HZ, state, force, pulse), measurement, estimate, request, motorNoise, fine });
       // 外力在限幅之后叠加，控制开销只计电机实际推力。
       state = advance(state, force + pulse, SUBSTEPS, sampleBetween);
       xSq += state[0] ** 2;

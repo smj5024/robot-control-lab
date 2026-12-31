@@ -47,7 +47,7 @@ const reference = `
 import json
 import sys
 from harness.feedback_cases import NoiseCase
-from harness.feedback_study import policies, simulate
+from harness.cartpole_default import policies, simulate
 from robot_control_lab.cart_filter import CartKalman
 from robot_control_lab.impact_filter import ImpactKalman
 
