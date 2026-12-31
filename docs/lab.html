@@ -77,6 +77,7 @@
         <article class="board method-view">
           <div class="row"><h3 id="method-title"></h3><span class="badge" id="tested"></span></div>
           <div id="loop" role="img"></div>
+          <p class="filter-key">虚线框为可选的卡尔曼滤波（KF）。用上拍实加力预测当前状态，再用本拍测量修正。</p>
           <div class="method-foot"><p id="method-caption"></p><a class="text-btn" id="try-method" href="#slide-3">试调参数 →</a></div>
         </article>
       </div>
@@ -84,9 +85,16 @@
 
     <section class="slide" id="slide-3" aria-labelledby="title3" hidden>
       <div class="heading compact">
-        <div><div class="eyebrow">LIVE SIMULATION</div><h2 id="title3">调参，看小车如何回中</h2></div>
-        <div class="segmented" id="methods" role="group" aria-label="切换控制器">
-          <button data-controller="pid">串级 PID</button><button data-controller="lqr">离散 LQR</button><button data-controller="mpc">独立 MPC</button>
+        <div><div class="eyebrow">LIVE SIMULATION <span>控制 15 Hz</span></div><h2 id="title3">调参，看小车如何回中</h2></div>
+        <div class="live-switches">
+          <div class="segmented feedback-switch" role="group" aria-label="三种控制器共用的状态反馈">
+            <button id="feedback-raw" aria-pressed="true">直接测量</button>
+            <button id="feedback-kf" aria-pressed="false" title="每拍测量一次，卡尔曼滤波后反馈">KF 15 Hz</button>
+            <button id="feedback-fast" aria-pressed="false" title="每拍多测四次，按上拍实加力推算到当前时刻后平均，再做卡尔曼校正">KF 75 Hz</button>
+          </div>
+          <div class="segmented" id="methods" role="group" aria-label="切换控制器">
+            <button data-controller="pid">串级 PID</button><button data-controller="lqr">离散 LQR</button><button data-controller="mpc">独立 MPC</button>
+          </div>
         </div>
       </div>
       <div class="two lab">
@@ -116,7 +124,9 @@
               <button id="resample" class="text-btn">换一组</button>
             </div>
             <div class="signal-check">
-              <span id="sensor-readout"></span><span id="motor-readout"></span>
+              <span id="sensor-readout"></span>
+              <span id="estimate-readout"></span>
+              <span id="motor-readout"></span>
             </div>
           </div>
           <label class="pulse"><input type="checkbox" id="pulse"><span>第 2 秒向右推一下</span><small>2.4 N · 4 拍</small></label>
@@ -148,10 +158,10 @@
             <small id="summary" aria-live="polite"></small>
           </div>
           <div id="trace" aria-label="同一工况下三种方法的轨迹"></div>
-          <div id="legend" aria-label="各方法的仿真结果"></div>
+          <div id="legend" aria-label="同一工况下各方法的仿真结果及另一种反馈的对照"></div>
         </div>
       </div>
-      <p class="footnote"><span id="band-key" hidden>绿框为末 8 拍达标范围，红点表示当前方法超限。 </span><span id="noise-note">默认无噪声</span> · 三者共用同一初态与随机样本。动画和曲线显示真值。末 8 拍需同时满足 ±2 cm、±5 cm/s、±1°、±5°/s。</p>
+      <p class="footnote"><span id="band-key" hidden>绿框为末 8 拍达标范围，红点表示当前方法超限。 </span><span id="noise-note">默认无噪声</span> · <span id="feedback-note"></span>共用初态与基础噪声。动画和评分用真值。末 8 拍需同时满足 ±2 cm、±5 cm/s、±1°、±5°/s。</p>
     </section>
 
     <section class="slide" id="slide-4" aria-labelledby="title4" hidden>
@@ -172,17 +182,17 @@
           <figcaption id="plan-caption"></figcaption>
         </figure>
         <div class="steps">
-          <div><b>01</b><div><h3>读取当前测量</h3><p>小车与摆杆的运动由非线性模型模拟。每隔 66.7 ms，读取车位、车速、杆角和角速度。</p></div></div>
+          <div><b>01</b><div><h3>读取当前状态</h3><p id="plan-feedback"></p></div></div>
           <div><b>02</b><div><h3>在控制器里预演</h3><p>用直立点附近的线性模型，预测一串推力会把小车和摆杆带到哪里。</p></div></div>
           <div><b>03</b><div><h3>选择整段推力</h3><p>在执行器限制下，权衡状态偏差、用力和推力变化。终端代价考虑预测结束后还要付出的代价。</p></div></div>
-          <div><b>04</b><div><h3>只执行第一拍</h3><p>亮色柱是本拍指令。电机波动会改变实际推力，下一拍再用测量和上拍实加力重新规划。</p></div></div>
+          <div><b>04</b><div><h3>只执行第一拍</h3><p>亮色柱是本拍指令。电机波动会改变实际推力，下一拍再用最新状态反馈和上拍实加力重新规划。</p></div></div>
         </div>
       </div>
     </section>
 
     <section class="slide" id="slide-5" aria-labelledby="title5" hidden>
       <div class="heading compact">
-        <div><div class="eyebrow">PAIRED COMPARISON</div><h2 id="title5">换个工况，谁更稳？</h2></div>
+        <div><div class="eyebrow">PAIRED COMPARISON <span>控制 15 Hz</span></div><h2 id="title5">换个工况，谁更稳？</h2></div>
         <div class="result-mode">
           <div class="segmented" role="group" aria-label="选择实验数据">
             <button id="clean-study" aria-pressed="true">无噪声复验</button>
@@ -201,6 +211,11 @@
             <button id="view-quiet">关闭</button><button id="view-sensor">传感器</button>
             <button id="view-motor">电机</button><button id="view-both">两者叠加</button>
           </div>
+          <div class="quick feedback-switch" id="study-feedback" role="group" aria-label="噪声对照的状态反馈" hidden>
+            <button id="study-raw" aria-pressed="true">直接测量</button>
+            <button id="study-kf" aria-pressed="false" title="卡尔曼滤波，测量频率 15 Hz">KF 15 Hz</button>
+            <button id="study-fast" aria-pressed="false" title="卡尔曼滤波，测量频率 75 Hz，控制频率仍为 15 Hz">KF 75 Hz</button>
+          </div>
           <div id="bars" aria-live="polite"></div>
           <p id="metric-copy"></p>
         </article>
@@ -214,7 +229,7 @@
           <p id="sample-caption"></p>
         </article>
       </div>
-      <p class="footnote" id="results-note">开发组选参，冻结后更换工况。达标数按全部回合统计，其余指标只比较三者都成功的回合。第 3 页手动调参不会改动这里的数据。</p>
+      <p class="footnote" id="results-note">无噪声复验保留原始直接测量结果。达标数按全部回合统计，其余指标只比较三者都成功的回合。第 3 页手动调参不会改动这里的数据。</p>
     </section>
   </main>
 

@@ -147,7 +147,7 @@ for (const key of methods) {
   const app=boot("?policy="+key,"#slide-2");
   assert.equal(app.el("try-method").href,"?policy="+key+"#slide-3");
   const labels = {pid:[],lqr:["离线求 K","反馈 K"],mpc:["在线优化","取首拍","上拍实加力"]};
-  for (const name of ["车与摆杆","电机噪声","测量噪声", ...labels[key]]) {
+  for (const name of ["车与摆杆","电机噪声","测量噪声","可选 KF", ...labels[key]]) {
     assert.ok(app.el("loop").innerHTML.includes(name), key+" 缺少 "+name);
   }
   app.el("next").click();
@@ -304,4 +304,130 @@ assert.doesNotMatch(linked.el("trace").innerHTML,/data-band/);
 assert.equal(linked.el("band-key").hidden,true);
 final.el("clean-study").click();
 assert.match(final.el("sample-size").textContent,/640/);
-console.log("控制环路、调参、噪声、回放、滚动预测与两批对照检查通过。");
+// 对照同一秒、同一控制拍。无锚点的反馈链接可直接打开交互页。
+const compare = boot("?feedback=kf&noise=both&window=tail&trace=vCm&seed=37","");
+const read = compare.el;
+assert.equal(read("slide-3").hidden,false);
+assert.equal(read("feedback-kf").getAttribute("aria-pressed"),"true");
+assert.equal(read("seed").value,37);
+assert.equal(read("tail").getAttribute("aria-pressed"),"true");
+assert.equal(compare.traceBtns.find(b=>b.dataset.trace==="vCm").getAttribute("aria-pressed"),"true");
+const shared = {angleDeg:12,noiseScale:1,motorSigma:.15,seed:37};
+for (const [i,method] of methods.entries()) {
+  compare.ctrlBtns[i].click();
+  const filtered = compare.ctx.LabSim.run({...shared,feedback:"kf",method});
+  read("seek").oninput({target:{value:5}});
+  const frame = filtered.frames[75];
+  const degrees = rad => (rad*180/Math.PI).toFixed(2)+"°";
+  assert.ok(read("sensor-readout").textContent.includes("第 76 拍"));
+  assert.ok(read("sensor-readout").textContent.includes(frame.angleDeg.toFixed(2)+"°"));
+  assert.ok(read("estimate-readout").textContent.includes("测量 "+degrees(frame.measurement[2])));
+  assert.ok(read("estimate-readout").textContent.includes("估计 "+degrees(frame.estimate[2])));
+  assert.equal(read("angle").textContent,frame.angleDeg.toFixed(2));
+  assert.equal(read("vcm").textContent,(frame.v*100).toFixed(1));
+  const paired = read("trace").innerHTML;
+  assert.equal(read("legend").innerHTML.match(/直接测量/g).length,3);
+  read("feedback-raw").click();
+  assert.equal(read("seed").value,37);
+  assert.doesNotMatch(compare.ctx.location.search,/feedback=kf/);
+  assert.equal(read("tail").getAttribute("aria-pressed"),"true");
+  assert.match(read("time").textContent,/^5.00/);
+  assert.doesNotMatch(read("estimate-readout").textContent,/估计/);
+  assert.notEqual(read("trace").innerHTML,paired);
+  assert.equal(read("legend").innerHTML.match(/KF 15 Hz/g).length,3);
+  read("feedback-kf").click();
+  assert.equal(read("trace").innerHTML,paired);
+  assert.match(compare.ctx.location.search,/feedback=kf/);
+  assert.match(compare.ctx.location.search,/seed=37/);
+  read("feedback-fast").click();
+  assert.match(compare.ctx.location.search,/feedback=fast/);
+  assert.equal(read("seed").value,37);
+  assert.match(read("time").textContent,/^5.00/);
+  assert.match(read("feedback-note").textContent,/75 Hz.*多测 4 次.*推算到当拍.*平均/);
+  assert.equal(read("legend").innerHTML.match(/直接测量/g).length,3);
+  const dense = compare.ctx.LabSim.run({...shared,feedback:"fast",method});
+  assert.ok(read("estimate-readout").textContent.includes("本拍测量 "+degrees(dense.frames[75].measurement[2])));
+  assert.ok(read("estimate-readout").textContent.includes("估计 "+degrees(dense.frames[75].estimate[2])));
+  assert.equal(read("angle").textContent,dense.frames[75].angleDeg.toFixed(2));
+  assert.notEqual(read("trace").innerHTML,paired);
+  read("feedback-kf").click();
+  assert.equal(read("trace").innerHTML,paired);
+}
+read("seek").oninput({target:{value:6}});
+assert.match(read("sensor-readout").textContent,/第 90 拍/);
+read("next").click();
+assert.match(read("plan-caption").textContent,/KF 15 Hz.*种子 37/);
+const planned = compare.ctx.LabSim.run({...shared,feedback:"kf",method:"mpc"}).plans[1];
+read("plan-next").click();
+assert.equal(read("planned-force").textContent,planned[0].toFixed(2));
+read("prev").click();
+read("motor-only").click();
+assert.match(read("feedback-note").textContent,/直接采用测量/);
+assert.doesNotMatch(read("estimate-readout").textContent,/估计/);
+const bypass = read("trace").innerHTML;
+read("feedback-raw").click();
+assert.equal(read("trace").innerHTML,bypass);
+read("feedback-kf").click();
+read("reset").click();
+assert.equal(read("feedback-raw").getAttribute("aria-pressed"),"true");
+assert.equal(linked.el("feedback-raw").getAttribute("aria-pressed"),"true");
+
+const fastLink = boot("?policy=mpc&feedback=fast&noise=both&window=tail&trace=vCm&seed=37","#slide-3");
+assert.equal(fastLink.el("feedback-fast").getAttribute("aria-pressed"),"true");
+fastLink.el("next").click();
+assert.match(fastLink.el("plan-caption").textContent,/KF 75 Hz.*种子 37/);
+assert.match(fastLink.el("plan-feedback").textContent,/推算到当拍/);
+fastLink.el("plan-next").click();
+const fastPlan = fastLink.ctx.LabSim.run({...shared,feedback:"fast",method:"mpc"}).plans[1];
+assert.equal(fastLink.el("planned-force").textContent,fastPlan[0].toFixed(2));
+fastLink.el("prev").click();
+fastLink.el("motor-only").click();
+assert.match(fastLink.el("feedback-note").textContent,/直接采用测量/);
+const motorOnly = fastLink.el("trace").innerHTML;
+fastLink.el("feedback-raw").click();
+assert.equal(fastLink.el("trace").innerHTML,motorOnly);
+
+// 第五页只在噪声样本间切换，保持当前工况、指标和超限项，原复验组不可改写。
+const quickStudy = boot("?study=noise&feedback=fast","#slide-5");
+assert.equal(quickStudy.el("study-fast").getAttribute("aria-pressed"),"true");
+assert.match(quickStudy.el("results-title").textContent,/KF 75 Hz/);
+assert.match(quickStudy.el("results-note").textContent,/75 Hz.*提高采样率/);
+
+const study = boot("?study=noise&feedback=kf","#slide-5");
+const see = study.el;
+assert.equal(see("study-feedback").hidden,false);
+assert.equal(see("study-kf").getAttribute("aria-pressed"),"true");
+const {groups:direct,filtered,fast} = study.ctx.NoiseResults;
+assert.equal(filtered.length,direct.length);
+assert.equal(fast.length,direct.length);
+for (const group of filtered) {
+  const original = direct.find(g=>g.id===group.id);
+  assert.equal(group.n,original.n);
+  see("view-"+group.id).click();
+  const highRate = fast.find(g=>g.id===group.id);
+  assert.equal(highRate.n,original.n);
+  for (const [mode,expected] of [["raw",original],["kf",group],["fast",highRate]]) {
+    see("study-"+mode).click();
+    assert.equal(see("scene").value,group.id);
+    for (const k of methods) {
+      assert.ok(see("score-body").innerHTML.includes(expected[k].success+" / "+expected.n));
+    }
+    study.noiseBtns.find(b=>b.dataset.metric==="tailVelocity").click();
+    assert.doesNotMatch(see("bars").innerHTML,/NaN|undefined|Infinity/);
+    for (const k of methods) assert.ok(see("bars").innerHTML.includes(expected[k].tailVelocity.toFixed(2)));
+  }
+}
+see("view-both").click();
+see("diagnose").click();
+see("study-raw").click();
+assert.match(see("metric-title").textContent,/车速超限/);
+assert.equal(see("scene").value,"both");
+see("study-kf").click();
+assert.match(see("metric-title").textContent,/车速超限/);
+see("study-fast").click();
+assert.match(see("metric-title").textContent,/车速超限/);
+assert.match(see("results-title").textContent,/KF 75 Hz/);
+see("clean-study").click();
+assert.equal(see("study-feedback").hidden,true);
+assert.equal(see("score-body").innerHTML,final.el("score-body").innerHTML);
+console.log("控制环路、同种子的直接测量和两档 KF、真值与估计、回放、预测和两批对照检查通过。");

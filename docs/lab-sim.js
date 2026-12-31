@@ -346,10 +346,12 @@
   }
 
   /** 以 750 Hz 推进至给定物理步，遇到越界保留首次失败真值。 */
-  function advance(state, force, steps) {
+  function advance(state, force, steps, sampleBetween = null) {
     for (let i = 0; i < steps; i++) {
       state = rk4(state, force, DT);
       if (failed(state)) break;
+      // 75 Hz 额外采样落在真实物理子步上，末步留给下一个控制时刻。
+      if (sampleBetween && (i+1)%10===0 && i+1<SUBSTEPS) sampleBetween(state);
     }
     return state;
   }
@@ -400,14 +402,76 @@
     return () => Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform());
   }
 
+  /** 根据传感器倍数构造本回合的四状态卡尔曼估计器。只接收本拍测量和上拍力。 */
+  function cartKalman(scale, samples = 1) {
+    // 开发组按未知外力恢复优先选定。电机实加力已回读，不重复计入过程方差。
+    const forceStd = 0.08;
+    const A = A_COLS.map((_,i) => A_COLS.map(col => col[i]));
+    const matrix = fn => A.map((row,i) => row.map((_,j) => fn(i,j)));
+    const R = matrix((i,j) => i===j ? (scale*sensorSigma[i])**2 : 0);
+    // 五次采样的前端也只能用第一条测量启动，不能令初始方差过小。
+    const singleR = matrix((i,j) => R[i][j]*samples);
+    let P = singleR, state;
+
+    // 以下矩阵均为 4×4。求线性方程时用三角回代，避免显式求逆。
+    const transpose = m => matrix((i,j) => m[j][i]);
+    const sandwich = (m,p) => {
+      const cols = transpose(p);
+      const mp = matrix((i,j) => dot(m[i],cols[j]));
+      return matrix((i,j) => dot(mp[i],m[j]));
+    };
+    const factor = (p,noise) => cholesky(matrix((i,j) => p[i][j] + noise[i][j]));
+    const solve = (l,v) => backward(l,forward(l,v));
+    return (measurement,previous,latest) => {
+      if (!state || scale===0) {
+        state = measurement.slice();
+        return state;
+      }
+      // 一拍非线性预测，协方差使用直立点的固定线性化。
+      const prior = rk4(state,previous,1/HZ);
+      const projected = sandwich(A,P);
+      const predict = variance => matrix((i,j) => projected[i][j]+variance*B[i]*B[j]);
+      let p = predict(forceStd**2);
+      // 只试算沿推力方向的新息，不能在挑选测量时提前更新后验。
+      const assess = (reading,noise) => {
+        const residual = reading.map((z,i) => z-prior[i]);
+        const L = factor(p,noise);
+        const weights = solve(L,B);
+        const score = dot(weights,residual), info = dot(weights,B);
+        return { residual, L, score, info, hit: score**2 > 16*info };
+      };
+      let noise = R;
+      let trial = assess(measurement,noise);
+      if (samples===5 && trial.hit) {
+        // 冲击期间，历史读数可能低估当前变化。用同一先验和单次测量方差重新判断。
+        noise = singleR;
+        trial = assess(latest,noise);
+      }
+      const { residual, score, info } = trial;
+      let L = trial.L;
+      if (trial.hit) {
+        const extra = Math.max(0,(score/info)**2-1/info);
+        p = predict(forceStd**2+extra);
+        L = factor(p,noise);
+      }
+      const K = p.map(row => solve(L,row));
+      state = prior.map((x,i) => x+dot(K[i],residual));
+      const left = matrix((i,j) => Number(i===j)-K[i][j]);
+      const model = sandwich(left,p), measured = sandwich(K,noise);
+      P = matrix((i,j) => (model[i][j]+model[j][i]+measured[i][j]+measured[j][i])/2);
+      return state;
+    };
+  }
+
   /** 输入初始角度（度）、执行器限制（N）、控制参数及噪声设置，返回真实轨迹和指标。
+   * feedback 为 raw（测量）、kf（15 Hz）或 fast（75 Hz 测量，15 Hz 校正）。
    * noiseScale 是四个测量标准差的共同比例，motorSigma 是电机力误差标准差（N）。
    * seed 是无符号 32 位整数，每回合重置，三种控制器共享同一批样本。
    */
   function run({
     method = "lqr", params = {}, angleDeg = 10, forceLimit = 10,
     pulseN = 0, pulseAt = 2, slewLimit = 20,
-    noiseScale = 0, motorSigma = 0, seed = 42,
+    noiseScale = 0, motorSigma = 0, seed = 42, feedback = "raw",
   } = {}) {
     if (![angleDeg, forceLimit, pulseN, pulseAt, slewLimit].every(Number.isFinite) ||
         Math.abs(angleDeg) > 90 || forceLimit <= 0 || slewLimit <= 0 || pulseAt < 0) {
@@ -418,6 +482,19 @@
         !Number.isFinite(motorSigma) || motorSigma < 0) {
       throw new RangeError("噪声标准差须为非负有限数，种子须为 32 位无符号整数");
     }
+    if (!["raw","kf","fast"].includes(feedback)) throw new RangeError("未知反馈方式");
+    // 极小倍率下测量协方差近似奇异。保留测量误差，直接反馈本拍测量。
+    const dense = feedback==="fast" && noiseScale>=minFilterScale;
+    const count = dense ? 5 : 1;
+    const estimateState = feedback!=="raw" && noiseScale>=minFilterScale
+      ? cartKalman(noiseScale/Math.sqrt(count),count) : null;
+    // 额外测量用独立随机流，保持每个控制时刻的测量与电机样本完全一致。
+    const extra = gaussian((seed ^ 0xA511E9B3) >>> 0);
+    const history = [];
+    const sampleBetween = dense ? truth => {
+      history.push(truth.map((x,j) => x+noiseScale*sensorSigma[j]*extra()));
+      extra(); // 跳过第五路，电机只在控制拍更新。
+    } : null;
     const normal = gaussian(seed);
     const act = controller(method, params, forceLimit, slewLimit);
     const start = Math.round(pulseAt * HZ);
@@ -434,7 +511,16 @@
     for (let i = 0; i < STEPS; i++) {
       // 控制器只读带误差的测量与上拍电机回读。真值用于物理步进、动画和评分。
       const measurement = state.map((x, j) => x + noiseScale * sensorSigma[j] * normal());
-      const output = act(measurement, previous);
+      let aligned = measurement;
+      if (dense && i>0) {
+        if (history.length!==4) throw new RangeError("中间采样不完整");
+        // 用已回读的力向前推到当前时刻，避免直接平均造成滞后。
+        const batch = history.map((past,j) => rk4(past,previous,(4-j)/(5*HZ)));
+        aligned = measurement.map((z,j) => batch.reduce((sum,x) => sum+x[j],z)/5);
+        history.length = 0;
+      }
+      const estimate = estimateState ? estimateState(aligned,previous,measurement) : measurement.slice();
+      const output = act(estimate, previous);
       if (method === "mpc") plans.push(output);
       const request = method === "mpc" ? output[0] : output;
       // 电机误差是进入动力学的输入扰动。先叠加误差，再执行硬件限幅和限差。
@@ -444,9 +530,9 @@
       if (i > 0) deltaSq += (force - previous) ** 2;
       previous = force;
       const pulse = i >= start && i < start + 4 ? pulseN : 0;
-      frames.push({ ...frame(i / HZ, state, force, pulse), measurement, request, motorNoise });
+      frames.push({ ...frame(i / HZ, state, force, pulse), measurement, estimate, request, motorNoise });
       // 外力在限幅之后叠加，控制开销只计电机实际推力。
-      state = advance(state, force + pulse, SUBSTEPS);
+      state = advance(state, force + pulse, SUBSTEPS, sampleBetween);
       xSq += state[0] ** 2;
       effort += force ** 2;
       peakForce = Math.max(peakForce, Math.abs(force));
@@ -490,7 +576,8 @@
     return frame(start.t + steps * DT, state, force, pulse);
   }
 
-  const api = Object.freeze({ defaults, run, sample, sensorSigma });
+  const minFilterScale = 1e-4;
+  const api = Object.freeze({ defaults, run, sample, sensorSigma, controller, minFilterScale });
   if (typeof module === "object" && module.exports) module.exports = api;
   else globalThis.LabSim = api;
 })();

@@ -222,28 +222,122 @@ function compare(actual, expected, name = "NoiseResults") {
   }
 }
 
+/** 从真实轨迹独立判定稳定窗口，不能用测量或估计替代。 */
+function checkScore(run) {
+  const keys = ["x", "v", "theta", "omega"];
+  const limits = [0.02, 0.05, Math.PI / 180, Math.PI / 36];
+  const { frames } = run;
+  assert.equal(frames.length - 1, Math.round(run.duration * 15));
+  assert.deepEqual(sim.sample(run, 6), frames.at(-1));
+  let streak = 0;
+  for (const f of frames.slice(1)) {
+    const stable = keys.every((key, j) => Math.abs(f[key]) <= limits[j]);
+    assert.equal(f.stable, stable);
+    streak = stable ? streak + 1 : 0;
+  }
+  const end = frames.at(-1);
+  const failed = Math.abs(end.x) > 2.4 || Math.abs(end.theta) > Math.PI / 2;
+  if (!failed) assert.equal(frames.length, 91);
+  const status = failed ? "failure" : streak >= 8 ? "success" : "timeout";
+  assert.equal(run.status, status);
+  assert.equal(run.settling, status === "success" ? (frames.length - streak) / 15 : null);
+  const missed = status === "timeout" ? keys.filter((key, j) =>
+    frames.slice(-8).some(f => Math.abs(f[key]) > limits[j])) : [];
+  assert.deepEqual(run.missed, missed);
+}
+
+/** 原始与滤波回合可以走上不同轨迹，只比较同一拍的测量误差和电机噪声。 */
+function checkPair(raw, kf, scale) {
+  checkScore(raw);
+  checkScore(kf);
+  const steps = Math.min(raw.frames.length, kf.frames.length) - 1;
+  for (let i = 0; i < steps; i++) {
+    const a = raw.frames[i], b = kf.frames[i];
+    assert.deepEqual(a.estimate, a.measurement);
+    assert.equal(b.estimate.length, 4);
+    assert.ok(b.estimate.every(Number.isFinite));
+    assert.equal(a.motorNoise, b.motorNoise);
+    const e = errors(a);
+    assert.ok(errors(b).every((v, j) => Math.abs(v - e[j]) < 1e-12));
+  }
+  // 即使电机有噪声，完美测量也必须直通，控制指令与真实轨迹逐拍一致。
+  if (!scale) assert.deepEqual(kf.frames, raw.frames);
+}
+
+/** 从滤波器输出重新计算每拍控制量，隔离真值、外力和即将施加的电机误差。 */
+function checkFeedback(feedback) {
+  const options = { ...cases[2], noiseScale: 1, motorSigma: 0.15, feedback };
+  for (const method of methods) {
+    const run = sim.run({ ...options, method });
+    const act = sim.controller(method, {}, 10, 20);
+    const first = run.frames[0];
+    assert.deepEqual(first.estimate, first.measurement);
+    assert.notEqual(first.estimate[2], first.theta);
+    let previous = 0;
+    let changed = false;
+    for (const f of run.frames.slice(0, -1)) {
+      const output = act(f.estimate, previous);
+      assert.equal(f.request, method === "mpc" ? output[0] : output);
+      if (f.estimate.some((v, j) => v !== f.measurement[j])) changed = true;
+      previous = f.force;
+    }
+    assert.ok(changed, "开启滤波后估计未更新");
+    // 外力从第 30 拍起施加。该拍测量、反馈和请求均在扰动发生前产生。
+    const pulse = sim.run({ ...options, method, pulseN: 2.4 });
+    assert.deepEqual(run.frames.slice(0, 30), pulse.frames.slice(0, 30));
+    assert.deepEqual(run.frames[30].estimate, pulse.frames[30].estimate);
+    assert.equal(run.frames[30].request, pulse.frames[30].request);
+    assert.notEqual(run.frames[31].v, pulse.frames[31].v);
+    // 交错运行两个边界工况，再从相同种子重放，验证跨回合清空滤波和控制器记忆。
+    for (const config of [
+      { seed: 0, noiseScale: 3, motorSigma: 0.6, angleDeg: -45 },
+      { seed: 0xffffffff, noiseScale: 0.05, motorSigma: 0, angleDeg: 45 },
+    ]) {
+      const trial = sim.run({ ...config, method, feedback, forceLimit: 1, slewLimit: 1 });
+      checkScore(trial);
+      let last = 0;
+      for (const f of trial.frames.slice(0, -1)) {
+        assert.ok(f.estimate.every(Number.isFinite));
+        assert.ok(Math.abs(f.force) <= 1 && Math.abs(f.force - last) <= 1 + 1e-12);
+        last = f.force;
+      }
+    }
+    assert.deepEqual(run, sim.run({ ...options, method }));
+  }
+}
+
 checkInputs();
 checkNoise();
 checkDenominators();
-const groups = settings.map(({ id, name, ...noise }) => {
-  const rows = cases.map(c => simulate({ ...c, ...noise }));
-  for (const row of rows) {
-    for (const run of Object.values(row)) {
-      const keys = ["x","v","theta","omega"];
-      const limits = [.02,.05,Math.PI/180,Math.PI/36];
-      const missed = keys.filter((k,j)=>run.frames.slice(-8).some(f=>Math.abs(f[k])>limits[j]));
-      if (run.status!=="failure") {
-        assert.deepEqual(run.missed, missed);
-        assert.equal(missed.length>0, run.status==="timeout");
+assert.throws(() => sim.run({ feedback: "unknown" }), RangeError);
+checkFeedback("kf");
+checkFeedback("fast");
+// 两种滤波共用每个控制拍的测量。75 Hz 组每拍额外读取 4 次，单独列出。
+const groups = [], filtered = [], fast = [];
+for (const { id, name, ...noise } of settings) {
+  const rows = cases.map(c => simulate({ ...c, ...noise, feedback: "raw" }));
+  const estimates = cases.map(c => simulate({ ...c, ...noise, feedback: "kf" }));
+  const dense = cases.map(c => simulate({ ...c, ...noise, feedback: "fast" }));
+  for (const [i, row] of rows.entries()) {
+    for (const method of methods) {
+      const regular = estimates[i][method], extra = dense[i][method];
+      checkPair(row[method], regular, noise.noiseScale);
+      checkPair(row[method], extra, noise.noiseScale);
+      assert.deepEqual(extra.frames[0], regular.frames[0]);
+      // 首拍只有当前测量。下一拍之前才会获得额外的观测，不能提前使用。
+      if (noise.noiseScale > 0 && extra.frames.length > 2 && regular.frames.length > 2) {
+        assert.notDeepEqual(extra.frames[1].estimate, regular.frames[1].estimate);
       }
     }
   }
   if (id === "both") checkSamples(rows);
-  return summarize(id, name, rows);
-});
+  groups.push(summarize(id, name, rows));
+  filtered.push(summarize(id, name, estimates));
+  fast.push(summarize(id, name, dense));
+}
 if (report) {
-  compare(readReport(report), { groups });
-  console.log("四组教学对照共 768 回合，网页数据与复算一致。");
+  compare(readReport(report), { groups, filtered, fast });
+  console.log("原始、15 Hz 滤波与 75 Hz 滤波各四组，共 2,304 回合，网页数据与复算一致。");
 } else {
-  console.log(JSON.stringify({ groups }, null, 2));
+  console.log(JSON.stringify({ groups, filtered, fast }, null, 2));
 }

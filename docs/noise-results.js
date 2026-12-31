@@ -1,4 +1,4 @@
-// 由 tools/check_lab_noise.cjs 生成的四组教学仿真，每组 64 例。
+// 由 tools/check_lab_noise.cjs 生成，四组工况 × 三种反馈，每组 64 例。
 window.NoiseResults = {
   "groups": [
     {
@@ -302,6 +302,618 @@ window.NoiseResults = {
           "v": 40,
           "theta": 1,
           "omega": 5
+        }
+      }
+    }
+  ],
+  "filtered": [
+    {
+      "id": "quiet",
+      "name": "关闭噪声",
+      "n": 64,
+      "common": 64,
+      "commonFull": 64,
+      "pid": {
+        "n": 64,
+        "success": 64,
+        "failed": 0,
+        "timeout": 0,
+        "full": 64,
+        "position_cm": 11.029404002273619,
+        "angle_deg": 2.131851958747902,
+        "settle_s": 2.0749999999999997,
+        "energy": 12.39578691114129,
+        "delta_n": 0.7471159952234462,
+        "peak_n": 8.16937263064655,
+        "tailDelta": 0.00019328969383197793,
+        "tailVelocity": 0.10754724281447815,
+        "tailPosition": 0.06216339334475645,
+        "tailAngle": 0.010937204642924943,
+        "exceeded": {
+          "x": 0,
+          "v": 0,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "lqr": {
+        "n": 64,
+        "success": 64,
+        "failed": 0,
+        "timeout": 0,
+        "full": 64,
+        "position_cm": 10.44363649244198,
+        "angle_deg": 2.1331013635491134,
+        "settle_s": 1.9916666666666663,
+        "energy": 13.627160183981692,
+        "delta_n": 0.7445071210957237,
+        "peak_n": 8.402246292383346,
+        "tailDelta": 0.00018402050471075278,
+        "tailVelocity": 0.049852655094123226,
+        "tailPosition": 0.011947187673411214,
+        "tailAngle": 0.007561400741372708,
+        "exceeded": {
+          "x": 0,
+          "v": 0,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "mpc": {
+        "n": 64,
+        "success": 64,
+        "failed": 0,
+        "timeout": 0,
+        "full": 64,
+        "position_cm": 12.145871020135388,
+        "angle_deg": 2.2905947757570666,
+        "settle_s": 2.225000000000001,
+        "energy": 10.801656075781512,
+        "delta_n": 0.5121011185228596,
+        "peak_n": 6.4928695608625135,
+        "tailDelta": 0.0001727679603383889,
+        "tailVelocity": 0.124505665461402,
+        "tailPosition": 0.048861998732967926,
+        "tailAngle": 0.01073965738673315,
+        "exceeded": {
+          "x": 0,
+          "v": 0,
+          "theta": 0,
+          "omega": 0
+        }
+      }
+    },
+    {
+      "id": "sensor",
+      "name": "仅传感器",
+      "n": 64,
+      "common": 41,
+      "commonFull": 64,
+      "pid": {
+        "n": 64,
+        "success": 49,
+        "failed": 0,
+        "timeout": 15,
+        "full": 64,
+        "position_cm": 10.753392216820028,
+        "angle_deg": 2.0691149163628184,
+        "settle_s": 3.634146341463415,
+        "energy": 11.895166513155864,
+        "delta_n": 0.7438922600155375,
+        "peak_n": 7.825706058126016,
+        "tailDelta": 0.16760647497561237,
+        "tailVelocity": 2.452430029585281,
+        "tailPosition": 1.0304355804706844,
+        "tailAngle": 0.2317656769215786,
+        "exceeded": {
+          "x": 9,
+          "v": 8,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "lqr": {
+        "n": 64,
+        "success": 49,
+        "failed": 0,
+        "timeout": 15,
+        "full": 64,
+        "position_cm": 10.175163731743627,
+        "angle_deg": 2.069796686143908,
+        "settle_s": 3.621138211382114,
+        "energy": 13.098286940893866,
+        "delta_n": 0.7475619096803209,
+        "peak_n": 8.059811413523368,
+        "tailDelta": 0.18593131899996734,
+        "tailVelocity": 2.42626378329259,
+        "tailPosition": 0.9932121192578054,
+        "tailAngle": 0.22852636193183995,
+        "exceeded": {
+          "x": 8,
+          "v": 9,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "mpc": {
+        "n": 64,
+        "success": 41,
+        "failed": 0,
+        "timeout": 23,
+        "full": 64,
+        "position_cm": 11.865348777387847,
+        "angle_deg": 2.2245732948352925,
+        "settle_s": 4.110569105691058,
+        "energy": 10.354154341659326,
+        "delta_n": 0.505008958704036,
+        "peak_n": 6.216457128975509,
+        "tailDelta": 0.11121882567925223,
+        "tailVelocity": 2.627826328907521,
+        "tailPosition": 1.2171471233159232,
+        "tailAngle": 0.24841470510408453,
+        "exceeded": {
+          "x": 15,
+          "v": 13,
+          "theta": 0,
+          "omega": 0
+        }
+      }
+    },
+    {
+      "id": "motor",
+      "name": "仅电机",
+      "n": 64,
+      "common": 52,
+      "commonFull": 64,
+      "pid": {
+        "n": 64,
+        "success": 62,
+        "failed": 0,
+        "timeout": 2,
+        "full": 64,
+        "position_cm": 11.210667987319036,
+        "angle_deg": 2.166380420589036,
+        "settle_s": 2.302564102564103,
+        "energy": 12.903389948217713,
+        "delta_n": 0.8277008453845661,
+        "peak_n": 8.176003781482063,
+        "tailDelta": 0.3260497403575156,
+        "tailVelocity": 1.6763379625768018,
+        "tailPosition": 0.4566761242791697,
+        "tailAngle": 0.13514021995061107,
+        "exceeded": {
+          "x": 0,
+          "v": 2,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "lqr": {
+        "n": 64,
+        "success": 63,
+        "failed": 0,
+        "timeout": 1,
+        "full": 64,
+        "position_cm": 10.601308314248778,
+        "angle_deg": 2.168441845036942,
+        "settle_s": 2.148717948717949,
+        "energy": 14.207977810363168,
+        "delta_n": 0.8276852073278822,
+        "peak_n": 8.396082187079477,
+        "tailDelta": 0.3380203450342384,
+        "tailVelocity": 1.5872362907874016,
+        "tailPosition": 0.40231551615966504,
+        "tailAngle": 0.12343113001595511,
+        "exceeded": {
+          "x": 0,
+          "v": 1,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "mpc": {
+        "n": 64,
+        "success": 52,
+        "failed": 0,
+        "timeout": 12,
+        "full": 64,
+        "position_cm": 12.331407416335422,
+        "angle_deg": 2.330144679818172,
+        "settle_s": 3.5820512820512835,
+        "energy": 11.328987063846785,
+        "delta_n": 0.5968039917089881,
+        "peak_n": 6.542706118729729,
+        "tailDelta": 0.2753849771421373,
+        "tailVelocity": 2.3208296543886964,
+        "tailPosition": 0.7817945954285832,
+        "tailAngle": 0.20572995610548184,
+        "exceeded": {
+          "x": 2,
+          "v": 10,
+          "theta": 0,
+          "omega": 0
+        }
+      }
+    },
+    {
+      "id": "both",
+      "name": "两者叠加",
+      "n": 64,
+      "common": 21,
+      "commonFull": 64,
+      "pid": {
+        "n": 64,
+        "success": 31,
+        "failed": 0,
+        "timeout": 33,
+        "full": 64,
+        "position_cm": 8.865169712184565,
+        "angle_deg": 1.7278153476640543,
+        "settle_s": 4.673015873015873,
+        "energy": 9.414010103389282,
+        "delta_n": 0.7227209314006424,
+        "peak_n": 6.892490371875389,
+        "tailDelta": 0.36855642990954907,
+        "tailVelocity": 3.0329832626603794,
+        "tailPosition": 1.11567597030193,
+        "tailAngle": 0.2708472102561609,
+        "exceeded": {
+          "x": 11,
+          "v": 29,
+          "theta": 0,
+          "omega": 2
+        }
+      },
+      "lqr": {
+        "n": 64,
+        "success": 35,
+        "failed": 0,
+        "timeout": 29,
+        "full": 64,
+        "position_cm": 8.479788762436419,
+        "angle_deg": 1.7181680702120654,
+        "settle_s": 4.488888888888889,
+        "energy": 10.206408715664146,
+        "delta_n": 0.7469340221807469,
+        "peak_n": 7.156652502012672,
+        "tailDelta": 0.3880100460762568,
+        "tailVelocity": 2.960869323762779,
+        "tailPosition": 1.0617533016610123,
+        "tailAngle": 0.2622529385167204,
+        "exceeded": {
+          "x": 9,
+          "v": 27,
+          "theta": 0,
+          "omega": 1
+        }
+      },
+      "mpc": {
+        "n": 64,
+        "success": 22,
+        "failed": 0,
+        "timeout": 42,
+        "full": 64,
+        "position_cm": 10.071679451980216,
+        "angle_deg": 1.892180758166716,
+        "settle_s": 5.000000000000001,
+        "energy": 8.019410438209126,
+        "delta_n": 0.5197349821536493,
+        "peak_n": 5.274876100761272,
+        "tailDelta": 0.2985412328249373,
+        "tailVelocity": 3.587631342385515,
+        "tailPosition": 1.4399175067410468,
+        "tailAngle": 0.3276085680809066,
+        "exceeded": {
+          "x": 17,
+          "v": 36,
+          "theta": 1,
+          "omega": 4
+        }
+      }
+    }
+  ],
+  "fast": [
+    {
+      "id": "quiet",
+      "name": "关闭噪声",
+      "n": 64,
+      "common": 64,
+      "commonFull": 64,
+      "pid": {
+        "n": 64,
+        "success": 64,
+        "failed": 0,
+        "timeout": 0,
+        "full": 64,
+        "position_cm": 11.029404002273619,
+        "angle_deg": 2.131851958747902,
+        "settle_s": 2.0749999999999997,
+        "energy": 12.39578691114129,
+        "delta_n": 0.7471159952234462,
+        "peak_n": 8.16937263064655,
+        "tailDelta": 0.00019328969383197793,
+        "tailVelocity": 0.10754724281447815,
+        "tailPosition": 0.06216339334475645,
+        "tailAngle": 0.010937204642924943,
+        "exceeded": {
+          "x": 0,
+          "v": 0,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "lqr": {
+        "n": 64,
+        "success": 64,
+        "failed": 0,
+        "timeout": 0,
+        "full": 64,
+        "position_cm": 10.44363649244198,
+        "angle_deg": 2.1331013635491134,
+        "settle_s": 1.9916666666666663,
+        "energy": 13.627160183981692,
+        "delta_n": 0.7445071210957237,
+        "peak_n": 8.402246292383346,
+        "tailDelta": 0.00018402050471075278,
+        "tailVelocity": 0.049852655094123226,
+        "tailPosition": 0.011947187673411214,
+        "tailAngle": 0.007561400741372708,
+        "exceeded": {
+          "x": 0,
+          "v": 0,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "mpc": {
+        "n": 64,
+        "success": 64,
+        "failed": 0,
+        "timeout": 0,
+        "full": 64,
+        "position_cm": 12.145871020135388,
+        "angle_deg": 2.2905947757570666,
+        "settle_s": 2.225000000000001,
+        "energy": 10.801656075781512,
+        "delta_n": 0.5121011185228596,
+        "peak_n": 6.4928695608625135,
+        "tailDelta": 0.0001727679603383889,
+        "tailVelocity": 0.124505665461402,
+        "tailPosition": 0.048861998732967926,
+        "tailAngle": 0.01073965738673315,
+        "exceeded": {
+          "x": 0,
+          "v": 0,
+          "theta": 0,
+          "omega": 0
+        }
+      }
+    },
+    {
+      "id": "sensor",
+      "name": "仅传感器",
+      "n": 64,
+      "common": 64,
+      "commonFull": 64,
+      "pid": {
+        "n": 64,
+        "success": 64,
+        "failed": 0,
+        "timeout": 0,
+        "full": 64,
+        "position_cm": 11.056565441154245,
+        "angle_deg": 2.1383560565613555,
+        "settle_s": 2.115625,
+        "energy": 12.42622138029418,
+        "delta_n": 0.7529695297658842,
+        "peak_n": 8.149825611865362,
+        "tailDelta": 0.09829691323788059,
+        "tailVelocity": 1.2661959013381778,
+        "tailPosition": 0.5238182294990082,
+        "tailAngle": 0.12103237141121063,
+        "exceeded": {
+          "x": 0,
+          "v": 0,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "lqr": {
+        "n": 64,
+        "success": 64,
+        "failed": 0,
+        "timeout": 0,
+        "full": 64,
+        "position_cm": 10.469207349519355,
+        "angle_deg": 2.140379302059204,
+        "settle_s": 2.0177083333333337,
+        "energy": 13.668621909930406,
+        "delta_n": 0.7516569682510504,
+        "peak_n": 8.378846270008701,
+        "tailDelta": 0.1093969201439147,
+        "tailVelocity": 1.2567953469624757,
+        "tailPosition": 0.5122398624831125,
+        "tailAngle": 0.1192756826573381,
+        "exceeded": {
+          "x": 0,
+          "v": 0,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "mpc": {
+        "n": 64,
+        "success": 64,
+        "failed": 0,
+        "timeout": 0,
+        "full": 64,
+        "position_cm": 12.188840208652419,
+        "angle_deg": 2.300262711256189,
+        "settle_s": 2.3354166666666676,
+        "energy": 10.833182565099392,
+        "delta_n": 0.5167434927379247,
+        "peak_n": 6.463208195196797,
+        "tailDelta": 0.06455221829655795,
+        "tailVelocity": 1.3371678411425336,
+        "tailPosition": 0.6279430622164421,
+        "tailAngle": 0.12951772829763256,
+        "exceeded": {
+          "x": 0,
+          "v": 0,
+          "theta": 0,
+          "omega": 0
+        }
+      }
+    },
+    {
+      "id": "motor",
+      "name": "仅电机",
+      "n": 64,
+      "common": 52,
+      "commonFull": 64,
+      "pid": {
+        "n": 64,
+        "success": 62,
+        "failed": 0,
+        "timeout": 2,
+        "full": 64,
+        "position_cm": 11.210667987319036,
+        "angle_deg": 2.166380420589036,
+        "settle_s": 2.302564102564103,
+        "energy": 12.903389948217713,
+        "delta_n": 0.8277008453845661,
+        "peak_n": 8.176003781482063,
+        "tailDelta": 0.3260497403575156,
+        "tailVelocity": 1.6763379625768018,
+        "tailPosition": 0.4566761242791697,
+        "tailAngle": 0.13514021995061107,
+        "exceeded": {
+          "x": 0,
+          "v": 2,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "lqr": {
+        "n": 64,
+        "success": 63,
+        "failed": 0,
+        "timeout": 1,
+        "full": 64,
+        "position_cm": 10.601308314248778,
+        "angle_deg": 2.168441845036942,
+        "settle_s": 2.148717948717949,
+        "energy": 14.207977810363168,
+        "delta_n": 0.8276852073278822,
+        "peak_n": 8.396082187079477,
+        "tailDelta": 0.3380203450342384,
+        "tailVelocity": 1.5872362907874016,
+        "tailPosition": 0.40231551615966504,
+        "tailAngle": 0.12343113001595511,
+        "exceeded": {
+          "x": 0,
+          "v": 1,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "mpc": {
+        "n": 64,
+        "success": 52,
+        "failed": 0,
+        "timeout": 12,
+        "full": 64,
+        "position_cm": 12.331407416335422,
+        "angle_deg": 2.330144679818172,
+        "settle_s": 3.5820512820512835,
+        "energy": 11.328987063846785,
+        "delta_n": 0.5968039917089881,
+        "peak_n": 6.542706118729729,
+        "tailDelta": 0.2753849771421373,
+        "tailVelocity": 2.3208296543886964,
+        "tailPosition": 0.7817945954285832,
+        "tailAngle": 0.20572995610548184,
+        "exceeded": {
+          "x": 2,
+          "v": 10,
+          "theta": 0,
+          "omega": 0
+        }
+      }
+    },
+    {
+      "id": "both",
+      "name": "两者叠加",
+      "n": 64,
+      "common": 46,
+      "commonFull": 64,
+      "pid": {
+        "n": 64,
+        "success": 60,
+        "failed": 0,
+        "timeout": 4,
+        "full": 64,
+        "position_cm": 10.60396626385088,
+        "angle_deg": 2.0514152280388407,
+        "settle_s": 3.084057971014493,
+        "energy": 11.958965242884329,
+        "delta_n": 0.8068347600555962,
+        "peak_n": 7.867763504323963,
+        "tailDelta": 0.3403306613834374,
+        "tailVelocity": 2.0666442212110554,
+        "tailPosition": 0.6927012778491807,
+        "tailAngle": 0.1757332466845048,
+        "exceeded": {
+          "x": 1,
+          "v": 3,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "lqr": {
+        "n": 64,
+        "success": 61,
+        "failed": 0,
+        "timeout": 3,
+        "full": 64,
+        "position_cm": 10.04952533154111,
+        "angle_deg": 2.0511292477484306,
+        "settle_s": 2.8724637681159426,
+        "energy": 13.123556950078745,
+        "delta_n": 0.8106986813052789,
+        "peak_n": 8.108810266990558,
+        "tailDelta": 0.35511314015204065,
+        "tailVelocity": 1.9946988558076053,
+        "tailPosition": 0.6510049235348053,
+        "tailAngle": 0.16649692107051417,
+        "exceeded": {
+          "x": 0,
+          "v": 3,
+          "theta": 0,
+          "omega": 0
+        }
+      },
+      "mpc": {
+        "n": 64,
+        "success": 46,
+        "failed": 0,
+        "timeout": 18,
+        "full": 64,
+        "position_cm": 11.757237159685953,
+        "angle_deg": 2.2174196163605906,
+        "settle_s": 4.215942028985507,
+        "energy": 10.410894586676648,
+        "delta_n": 0.5773124593301471,
+        "peak_n": 6.216453712003255,
+        "tailDelta": 0.28244818604460825,
+        "tailVelocity": 2.645530282805354,
+        "tailPosition": 1.004526128407906,
+        "tailAngle": 0.23707346873243113,
+        "exceeded": {
+          "x": 6,
+          "v": 15,
+          "theta": 0,
+          "omega": 1
         }
       }
     }

@@ -170,6 +170,10 @@
       + label(x + width / 2, y + 7, text, color, 20);
   }
 
+  function estimator(x, y) {
+    return '<g stroke-dasharray="5 3">' + box(x, y, 96, "可选 KF", "#70e5be") + "</g>";
+  }
+
   function sum(x, y, color = violet, symbol = "+") {
     return `<circle cx="${x}" cy="${y}" r="15" stroke="${color}" fill="#101f30"/>`
       + label(x, y + 7, symbol, color, 22);
@@ -189,14 +193,18 @@
       + wire("M619 119V234H556", "sense") + label(558, 190, "真实状态")
       + box(466, 234, 89, "传感器", muted) + wire("M466 234H430", "sense")
       + sum(414, 234) + label(414, 188, "测量噪声", violet)
-      + wire("M414 196V218", "noise");
+      + wire("M414 196V218", "noise") + wire("M399 234H378", "sense")
+      + estimator(281, 234) + dot(480, 119, amber)
+      + (method==="mpc" ? dot(329, 160, amber) : "")
+      + wire((method==="mpc" ? "M329 160" : "M480 119V160H329")+"V210", "force")
+      + (method==="mpc" ? "" : label(282, 190, "上拍力", amber));
     if (method === "pid") {
       return plant + label(43, 88, "目标位置") + wire("M4 119H65")
         + box(66, 119, 86, "位置环") + wire("M152 119H202")
         + label(177, 73, "目标倾角", cyan) + box(203, 119, 86, "角度环")
-        + wire("M289 119H317") + wire("M399 234H109V143", "sense")
-        + label(197, 222, "车位、车速") + dot(335, 234)
-        + wire("M335 234V184H246V143", "sense") + label(312, 174, "杆角、角速度");
+        + wire("M289 119H317") + wire("M281 234H109V143", "sense")
+        + label(177, 222, "车位、车速") + dot(246, 234)
+        + wire("M246 234V143", "sense") + label(178, 185, "杆角、角速度");
     }
     if (method === "lqr") {
       // e = 目标 − 测量，在线推力为 K e，等价于零目标下的 −K x。
@@ -207,15 +215,15 @@
         + label(48, 42, "A, B · Q, R", cyan) + wire("M99 36H135")
         + box(136, 36, 115, "离线求 K") + wire("M194 59V95")
         + wire("M251 119H317") + label(281, 99, "指令", cyan)
-        + wire("M399 234H71V135", "sense") + label(223, 222, "车位、车速、杆角、角速度");
+        + wire("M281 234H71V135", "sense") + label(175, 222, "四状态反馈");
     }
     return plant + label(22, 92, "目标") + wire("M3 119H51")
       + box(52, 119, 105, "在线优化") + label(104, 28, "线性模型 · 代价 · 约束", cyan)
       + wire("M104 40V95") + wire("M157 119H212")
       + label(183, 86, "N 拍推力", cyan) + box(213, 119, 82, "取首拍")
-      + wire("M295 119H317") + dot(480, 119, amber)
-      + wire("M480 119V160H133V143", "force") + label(234, 184, "上拍实加力", amber)
-      + wire("M399 234H84V143", "sense") + label(237, 222, "车位、车速、杆角、角速度");
+      + wire("M295 119H317") + wire("M480 119V160H133V143", "force")
+      + label(193, 190, "上拍实加力", amber)
+      + wire("M281 234H84V143", "sense") + label(183, 222, "四状态反馈");
   }
 
   function phoneLoop(method, wire) {
@@ -228,12 +236,16 @@
       + wire("M70 392H295V373", "sense") + label(184, 380, "真实状态")
       + box(242, 349, 106, "传感器", muted) + wire("M295 326V281", "sense")
       + sum(295, 265) + label(236, 252, "测量噪声", violet)
-      + wire("M193 265H279", "noise");
+      + wire("M193 265H279", "noise") + wire("M295 250V232", "sense")
+      + estimator(247, 208) + dot(70, 308, amber)
+      + (method==="mpc" ? dot(172, 208, amber) : "")
+      + wire((method==="mpc" ? "M172 208" : "M70 308H172V208")+"H246", "force")
+      + (method==="mpc" ? "" : label(209, 198, "上拍力", amber));
     if (method === "pid") {
       return plant + label(43, 19, "目标位置") + wire("M70 25V40")
         + box(10, 64, 120, "位置环") + wire("M70 87V120")
         + label(120, 110, "目标倾角", cyan) + box(10, 144, 120, "角度环")
-        + wire("M70 167V195") + wire("M295 250V64H131", "sense")
+        + wire("M70 167V195") + wire("M295 185V64H131", "sense")
         + label(213, 52, "车位、车速") + dot(295, 144)
         + wire("M295 144H131", "sense") + label(214, 132, "杆角、角速度");
     }
@@ -244,16 +256,16 @@
         + label(98, 101, "偏差", cyan) + box(10, 144, 120, "反馈 K")
         + label(214, 88, "A、B、Q、R", cyan) + wire("M214 96V120")
         + box(162, 144, 104, "离线求 K") + wire("M162 144H131")
-        + wire("M70 167V195") + wire("M295 250V51H86", "sense")
+        + wire("M70 167V195") + wire("M295 185V51H86", "sense")
         + label(224, 35, "车位、车速、杆角、角速度");
     }
     return plant + label(26, 26, "目标") + wire("M33 33V48")
       + box(10, 72, 120, "在线优化") + label(183, 18, "线性模型 · 代价 · 约束", cyan)
       + wire("M104 27V48") + wire("M70 95V120")
       + label(120, 114, "N 拍推力", cyan) + box(10, 144, 120, "取首拍")
-      + wire("M70 167V195") + dot(70, 308, amber)
+      + wire("M70 167V195")
       + wire("M70 308H172V84H131", "force") + label(230, 158, "上拍实加力", amber)
-      + wire("M295 250V60H131", "sense") + label(230, 51, "四状态测量");
+      + wire("M295 185V60H131", "sense") + label(230, 51, "四状态反馈");
   }
 
   function classic(method) {

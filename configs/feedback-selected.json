@@ -1,0 +1,11 @@
+{
+  "files": {
+    "configs/clean-selected.json": "649a82408841c6e3b2b8c48edb069fbdf3cb53dd1160f58b61ca59672365f5d7",
+    "harness/dense_feedback.py": "10b51cc9593802763a64aa7a96cc6337ed013b6b4df95d7fdaf5d00c25f45b8f",
+    "harness/feedback_cases.py": "921ed88ceb848b3d9fdbeee90ced04124443bab35b0e8b4d49978935b1f0cbc8",
+    "harness/feedback_study.py": "329c0a24bc3dd95eb95874cbc73c638cf0c0d2f4e17ab9bd04b6ff4d5f086d1d",
+    "robot_control_lab/cart_filter.py": "22e04854727a36df4b5655d122948c4167a6dde04304f9a9640f87250b6b2064",
+    "robot_control_lab/dense_filter.py": "96c4a2b7617308540e7308b6f8d651299ddfee46bb3c8bf862a9cc6413799879"
+  },
+  "force_std": 0.08
+}
