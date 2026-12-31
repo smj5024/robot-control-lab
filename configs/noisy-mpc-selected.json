@@ -1,0 +1,16 @@
+{
+  "choices": {
+    "trade": "local"
+  },
+  "files": {
+    "configs/feedback-selected.json": "fca00e966b3f30d39dc553f6b404514c2bbad1e9739f53ff7d2f7cc1dba7e3ae",
+    "harness/noisy_mpc_cases.py": "f85c1bf15406f30010a066dae5ba72da47a5dd668fc6235135164c965622d912",
+    "harness/noisy_mpc_runs.py": "5edcbde5ade36879d1455b7d0f4c4f8202960770fa2f1c91549b7468eab34118",
+    "harness/noisy_mpc_schedule.py": "c30a68a2de0522ab57f6150ca8abb35a2eb44b398e072e2ca1e07b5cd98d36ba",
+    "harness/noisy_mpc_score.py": "a558e378915be4aa6042caac93f5597593b992781cfe244bf8bd44979385517c",
+    "harness/noisy_mpc_study.py": "fb55bc242cf042bc0caf0418ebcfb94692549e52c4688e7154cf3908cf87450a",
+    "robot_control_lab/impact_filter.py": "d6493a1ac321b946437c4077fcb62635c4841c0734cd1550e87a95d67ea13e6d",
+    "robot_control_lab/mpc_schedule.py": "7fc29a963d9de0ac55624baad2833b65a1feec45cbd2f87817824d12cd0f24fb"
+  },
+  "id": "mpc-kf75-v1"
+}

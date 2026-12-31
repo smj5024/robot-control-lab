@@ -18,6 +18,9 @@ PID、LQR、MPC 直接测量分别通过 21、22、18 例，同频卡尔曼滤�
 增加采样需要更多独立读数。另两批新工况的结果、限制及复算见[状态估计实验](docs/experiments/cart-feedback.md)。
 可用 `node tools/check_lab_noise.cjs docs/lab-sim.js --check docs/noise-results.js` 复算网页。
 
+[固定 KF 75 Hz 复调 MPC](docs/experiments/mpc-kf75.md)使用独立的六组带噪仿真。
+双噪声达标从 134/192 提到 148/192，末段实际推力差增加 3.80%。网页保留原版。
+
 **无噪声基准**沿用选定的串级 PID 和离散 LQR。三种方法读取车位、车速、摆角和角速度，
 共用非线性倒立摆模型与执行器。未知外力和参数偏差仍可存在。
 在仓库根目录运行以下命令，分别使用新的输出目录。
