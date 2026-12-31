@@ -380,21 +380,21 @@
       </div>
       <div class="study" id="cartpole">
         <article>
-          <span class="state">无噪声配对复验 · cart-clean-v1</span>
+          <span class="state">双噪声教学对照 · KF 75 Hz</span>
           <h3>接住摆杆，还能稳稳回到中央吗？</h3>
           <p>倒立摆是双轮机器人平衡控制的简化模型。调节初始倾角和推力限制，加入传感器误差、电机波动或外力，切换直接测量和卡尔曼滤波，观察 PID、LQR 和独立 MPC 怎样让摆杆直立、小车回中。</p>
           <div class="actions">
-            <a class="primary" href="lab.html?policy=lqr#slide-3">试调 PID / LQR / MPC <span aria-hidden="true">→</span></a>
+            <a class="primary" href="lab.html?policy=mpc&amp;noise=both&amp;feedback=fast#slide-3">试调 PID / LQR / MPC <span aria-hidden="true">→</span></a>
             <a class="text-link" href="lab.html">查看五页演示 <span aria-hidden="true">↗</span></a>
           </div>
         </article>
         <figure class="results">
-          <figcaption>倒立摆达标数 <span>每种方法 640 回合</span></figcaption>
-          <div class="result"><b>PID</b><meter min="0" max="640" value="566" aria-label="PID 达标数"></meter><strong>566</strong></div>
-          <div class="result"><b>LQR</b><meter min="0" max="640" value="558" aria-label="LQR 达标数"></meter><strong>558</strong></div>
-          <div class="result"><b>MPC</b><meter min="0" max="640" value="608" aria-label="MPC 达标数"></meter><strong>608</strong></div>
-          <p class="note">限制每拍推力变化时，MPC 通过 64/64 例。换成窄轨，MPC 通过 32/64 例，PID 和 LQR 各通过 44/64 例。</p>
-          <a href="lab.html#slide-5" class="text-link">比较 10 类工况与六项指标 ↗</a>
+          <figcaption>倒立摆达标数 <span>每种方法 64 回合</span></figcaption>
+          <div class="result"><b>PID</b><meter min="0" max="64" value="60" aria-label="PID 达标数"></meter><strong>60</strong></div>
+          <div class="result"><b>LQR</b><meter min="0" max="64" value="61" aria-label="LQR 达标数"></meter><strong>61</strong></div>
+          <div class="result"><b>MPC</b><meter min="0" max="64" value="53" aria-label="MPC 达标数"></meter><strong>53</strong></div>
+          <p class="note">传感器和电机同时带噪。三种方法每秒采样 75 次，控制 15 次。MPC 在接近直立时加强纠偏，末段推力变化最小。</p>
+          <a href="lab.html?study=noise&amp;feedback=fast#slide-5" class="text-link">比较四组噪声和三种反馈 ↗</a>
         </figure>
       </div>
       <div class="study" id="motor" hidden>

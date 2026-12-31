@@ -6,7 +6,7 @@
   const policies = {
     pid: ["串级 PID","先根据车位偏差给出目标倾角，再让角度环驱动小车追上摆杆。"],
     lqr: ["离散 LQR","先用模型和权重 Q、R 算出增益 K。每拍用直立回中的目标减去四项反馈，再乘以 K 得到请求推力。"],
-    mpc: ["独立 MPC","从当前反馈和上拍实加力出发，在限力、限差约束下规划未来 12 拍（默认 0.8 秒）。只执行第一拍，收到新反馈后重算。"],
+    mpc: ["独立 MPC","起步时优先接住摆杆，接近直立后提高车速和车位权重。根据反馈和上拍实加力规划未来 12 拍，执行第一拍后重新规划。"],
   };
   const keys = Object.keys(policies);
   const colors = {pid:"#ffa969", lqr:"#6ae1ff", mpc:"#b7a0ff"};
@@ -21,7 +21,7 @@
   function describe(key) {
     all("[data-method]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.method===key));
     $("method-title").textContent = policies[key][0];
-    $("tested").textContent = {pid:"位置外环 · 角度内环",lqr:"离线设计 · 在线反馈",mpc:"在线预测 · 滚动优化"}[key];
+    $("tested").textContent = {pid:"位置外环 · 角度内环",lqr:"离线设计 · 在线反馈",mpc:"分段调权 · 滚动优化"}[key];
     $("loop").innerHTML = LabArt.classic(key);
     $("loop").setAttribute("aria-label",policies[key].join("。")+"反馈支路可选卡尔曼滤波。");
     $("method-caption").textContent = policies[key][1];
@@ -216,6 +216,7 @@
     method = key;
     all("[data-controller]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.controller === key));
     settings($("initial"),specs.shared,setup);
+    $("edit-gains").textContent = key==="mpc" ? "近直立调参" : "控制参数";
     settings($("gains"),specs[key],gain[key]);
     settings($("noise-inputs"),specs.noise,noise);
     run(auto);
@@ -534,9 +535,10 @@
     });
     $("plan").innerHTML = svg+"</svg>";
     const kick = $("pulse").checked ? "，第 2 秒加外力" : "";
-    const applied = calculate("mpc").frames[index].force;
+    const beat = calculate("mpc").frames[index];
+    const phase = beat.fine ? "近直立权重" : "起步权重";
     $("plan-caption").textContent = "初始 "+setup.angleDeg+"°"+kick+" · "+feedbackLabel(feedback)+" · "+noiseLabel()+
-      "。本拍实加 "+applied.toFixed(2)+" N。上方为右推，下方为左推。";
+      "。"+phase+"，本拍实加 "+beat.force.toFixed(2)+" N。上方为右推，下方为左推。";
   }
   function showPlan() {
     $("plan-feedback").textContent = feedback!=="raw" && noise.noiseScale>=LabSim.minFilterScale
@@ -589,7 +591,8 @@
     fast: window.NoiseResults?.fast || [],
   };
   // 教学对照是预先复算的数据，不读取第 3 页的增益、噪声强度或随机种子。
-  let studyFeedback = atStudy && noiseGroups[requested].length ? requested : "raw";
+  const preferred = atStudy && launch.has("feedback") ? requested : "fast";
+  let studyFeedback = noiseGroups[preferred].length ? preferred : "raw";
   for (const mode of modes) $("study-"+mode).disabled = !noiseGroups[mode].length;
   const cleanNote = $("results-note").textContent;
   let noisy = false, metrics = cleanMetrics, groups = cleanGroups;
@@ -641,7 +644,7 @@
     const common = Number.isInteger(g.common) ? "三者共同达标 "+g.common+" / "+g.n+" 例。" : "";
     $("results-title").textContent = noisy
       ? feedbackLabels[studyFeedback]+(diagnosing ? " · 末 8 拍超限" : " · 末段表现")
-      : "无噪声配对复验";
+      : "历史复验 · 固定权重";
     $("diagnose").textContent = diagnosing ? "← 返回表现" : "查看超限项 →";
     $("diagnose").setAttribute("aria-pressed",diagnosing);
     $("sample-caption").textContent = diagnosing
@@ -687,7 +690,7 @@
     $("diagnose").hidden=!noisy;
     $("metric-hint").hidden=noisy;
     $("results-note").textContent = noisy ?
-      "直接测量为 15 Hz。75 Hz 组每拍多测 4 次，采样量增至 5 倍，结果包含提高采样率的影响。测量无噪声时直接采用测量。计数用全部回合，其余按三者共同跑满 6 秒的回合计算，含超时。本表不随调参改变。" : cleanNote;
+      "MPC 随状态调权。直接测量为 15 Hz。75 Hz 组每拍多测 4 次，结果包含提高采样率的影响。测量无噪声时直接采用测量。计数用全部回合，其余按三者共同跑满 6 秒的回合计算，含超时。本表不随调参改变。" : cleanNote;
     $("scene").innerHTML=groups.map(g=>'<option value="'+g.id+'">'+g.name+'</option>').join("");
     $("scene").value=noisy ? "both" : "all";
     results();
@@ -709,7 +712,7 @@
   $("noise-study").onclick=()=>selectStudy(true);
   $("clean-study").onclick=()=>selectStudy(false);
   $("scene").onchange=results;
-  selectStudy(false);
+  selectStudy(noiseGroups[studyFeedback].length > 0);
   for (const [id,group] of Object.entries({...shortcuts,...noiseShortcuts})) {
     $(id).onclick=()=>{
       $("scene").value=group;

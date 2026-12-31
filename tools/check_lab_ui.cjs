@@ -171,6 +171,10 @@ ctrlBtns[0].click();
 assert.equal(input("gains",0).value,.25);
 ctrlBtns[2].click();
 assert.equal(el("gains").children.length,7);
+assert.equal(el("edit-gains").textContent,"近直立调参");
+for (const [i,value] of [12,380,50,2000,.09,1,3.05].entries()) {
+  assert.equal(input("gains",i).value,value);
+}
 assert.equal(input("gains",0).value,app.ctx.LabSim.defaults.mpc.horizon);
 change("gains",0,8.4);
 assert.equal(input("gains",0).value,8);
@@ -197,6 +201,12 @@ el("standard").click();
 assert.equal(el("pulse").checked,false);
 el("next").click();
 assert.match(el("plan-size").textContent,/^8 拍/);
+assert.match(el("plan-caption").textContent,/起步权重/);
+el("plan-step").value=85;
+el("plan-step").oninput();
+assert.match(el("plan-caption").textContent,/近直立权重/);
+el("plan-step").value=0;
+el("plan-step").oninput();
 el("plan-next").click();
 assert.match(el("plan-time").textContent,/第 2 拍/);
 el("plan-back").click();
@@ -248,6 +258,10 @@ el("reset").click();
 assert.equal(el("trace").innerHTML,original);
 
 const final=boot("","#slide-5");
+assert.equal(final.el("study-fast").getAttribute("aria-pressed"),"true");
+assert.match(final.el("score-body").innerHTML,/53 \/ 64/);
+final.el("clean-study").click();
+assert.match(final.el("results-title").textContent,/历史/);
 const groups=final.ctx.CleanResults.groups;
 assert.equal(groups.length,11);
 assert.equal(groups[0].id,"all");
@@ -273,6 +287,7 @@ for(const g of groups) {
   }
 }
 final.el("noise-study").click();
+final.el("study-raw").click();
 assert.equal(final.el("scene").value,"both");
 for (const g of final.ctx.NoiseResults.groups) {
   final.el("view-"+g.id).click();

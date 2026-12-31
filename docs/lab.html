@@ -72,7 +72,7 @@
         <div class="choices" role="group" aria-label="选择传统方案">
           <button data-method="pid" aria-pressed="true"><b>PID</b><span>串级控制<small>位置环给目标倾角，角度环给推力。</small></span></button>
           <button data-method="lqr" aria-pressed="false"><b>LQR</b><span>线性二次型调节<small>先求出反馈增益 K，再逐拍计算推力。</small></span></button>
-          <button data-method="mpc" aria-pressed="false"><b>MPC</b><span>模型预测控制<small>把电机限制放进预测，每拍只用第一步。</small></span></button>
+          <button data-method="mpc" aria-pressed="false"><b>MPC</b><span>模型预测控制<small>随状态调整权重，每拍只用第一步。</small></span></button>
         </div>
         <article class="board method-view">
           <div class="row"><h3 id="method-title"></h3><span class="badge" id="tested"></span></div>
@@ -183,8 +183,8 @@
         </figure>
         <div class="steps">
           <div><b>01</b><div><h3>读取当前状态</h3><p id="plan-feedback"></p></div></div>
-          <div><b>02</b><div><h3>在控制器里预演</h3><p>用直立点附近的线性模型，预测一串推力会把小车和摆杆带到哪里。</p></div></div>
-          <div><b>03</b><div><h3>选择整段推力</h3><p>在执行器限制下，权衡状态偏差、用力和推力变化。终端代价考虑预测结束后还要付出的代价。</p></div></div>
+          <div><b>02</b><div><h3>按偏差调整权重</h3><p>车位、车速、杆角、角速度和上拍实加力分别在 ±6 cm、±15 cm/s、±2°、±10°/s 和 ±1.2 N 内时，使用第 3 页的近直立权重。超出任一范围就用起步权重。</p></div></div>
+          <div><b>03</b><div><h3>预测并选择整段推力</h3><p>用线性模型预测小车和摆杆的运动，在电机限制下权衡状态偏差、用力和推力变化。两个阶段共享预测步数。</p></div></div>
           <div><b>04</b><div><h3>只执行第一拍</h3><p>亮色柱是本拍指令。电机波动会改变实际推力，下一拍再用最新状态反馈和上拍实加力重新规划。</p></div></div>
         </div>
       </div>
@@ -195,8 +195,8 @@
         <div><div class="eyebrow">PAIRED COMPARISON <span>控制 15 Hz</span></div><h2 id="title5">换个工况，谁更稳？</h2></div>
         <div class="result-mode">
           <div class="segmented" role="group" aria-label="选择实验数据">
-            <button id="clean-study" aria-pressed="true">无噪声复验</button>
-            <button id="noise-study" aria-pressed="false">噪声对照</button>
+            <button id="noise-study" aria-pressed="true">噪声对照</button>
+            <button id="clean-study" aria-pressed="false">无噪声历史</button>
           </div>
           <label class="scene-choice">工况 <select id="scene"></select></label>
         </div>
@@ -220,7 +220,7 @@
           <p id="metric-copy"></p>
         </article>
         <article class="board final-scores">
-          <div class="row"><h3 id="results-title">无噪声配对复验</h3><span class="badge" id="metric-hint">点击指标看对比</span>
+          <div class="row"><h3 id="results-title">噪声对照</h3><span class="badge" id="metric-hint">点击指标看对比</span>
             <button class="text-btn" id="diagnose" hidden>查看超限项 →</button></div>
           <table id="scores">
             <thead><tr><th scope="col">指标</th><th scope="col">PID</th><th scope="col">LQR</th><th scope="col">MPC</th></tr></thead>
@@ -229,7 +229,7 @@
           <p id="sample-caption"></p>
         </article>
       </div>
-      <p class="footnote" id="results-note">无噪声复验保留原始直接测量结果。达标数按全部回合统计，其余指标只比较三者都成功的回合。第 3 页手动调参不会改动这里的数据。</p>
+      <p class="footnote" id="results-note">这是早期无噪声实验的历史结果，MPC 当时固定权重。当前演示使用分段权重，见“噪声对照”。达标数按全部回合统计，其余指标只比较三者都成功的回合。第 3 页手动调参不会改动这里的数据。</p>
     </section>
   </main>
 

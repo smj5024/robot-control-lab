@@ -19,11 +19,11 @@ if (fs.existsSync(report)) {
 }
 vm.runInContext(fs.readFileSync(engine, "utf8"), context, { filename: engine });
 const sim = context.LabSim;
-const selected = JSON.parse(fs.readFileSync(
+const archived = JSON.parse(fs.readFileSync(
   path.join(root, "configs", "clean-selected.json"), "utf8",
 )).winner.params;
 if (fs.existsSync(report)) {
-  assert.deepEqual(JSON.parse(JSON.stringify(context.CleanResults.mpc)), selected);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.CleanResults.mpc)), archived);
   // 即使演示数据脚本缺失，控制器的离线默认值也必须和实验冻结值相同。
   const standalone = vm.createContext({});
   vm.runInContext(fs.readFileSync(engine, "utf8"), standalone, { filename: engine });
@@ -41,7 +41,7 @@ import math
 import sys
 from dataclasses import replace
 from harness.clean_cases import plan
-from harness.clean_trials import controller, episode
+from harness.cartpole_default import LOCAL, controller, episode
 from harness.servo_tune import load
 from robot_control_lab.core import Channel
 from robot_control_lab.mpc import Tuning
@@ -50,10 +50,9 @@ selected = load()["selected"]
 defaults = {name: item["params"] for name, item in selected.items()}
 inputs = json.load(sys.stdin)
 q_keys = ["q_position", "q_velocity", "q_angle", "q_omega"]
-base = inputs["mpc"]
 defaults["mpc"] = dict(
-    zip(q_keys, base["q"], strict=True),
-    horizon=base["horizon"], s_delta=base["slew_cost"], r_force=base["r"],
+    zip(q_keys, LOCAL.q, strict=True),
+    horizon=LOCAL.horizon, s_delta=LOCAL.slew_cost, r_force=LOCAL.r,
 )
 # 沿用无噪声实验的物理模型、执行器和计分，只替换为教学初态与用户参数。
 sample = plan("smoke")[0]
@@ -127,7 +126,7 @@ for (const horizon of [6, 12, 18]) {
   );
 }
 const truth = JSON.parse(execFileSync(python, ["-B", "-c", reference], {
-  cwd: root, input: JSON.stringify({cases, mpc:selected}),
+  cwd: root, input: JSON.stringify({cases}),
   encoding: "utf8", maxBuffer: 8 * 1024 ** 2,
   env: { ...process.env, OPENBLAS_NUM_THREADS: "1" },
 }));
@@ -224,13 +223,22 @@ for (const method of ["pid", "lqr", "mpc"]) {
   }
 }
 for (const horizon of [6, 12, 18]) {
-  const lqr = sim.run({ method:"lqr", angleDeg:5 });
-  const mpc = sim.run({ method:"mpc", angleDeg:5,
+  // 在近直立区内使用相同权重，核对无约束首拍等价性。大偏差阶段不使用调参区的权重。
+  const lqr = sim.run({ method:"lqr", angleDeg:.1 });
+  const mpc = sim.run({ method:"mpc", angleDeg:.1,
     params:{ ...sim.defaults.lqr, s_delta:0, horizon } });
+  assert.ok(mpc.frames.slice(0,-1).every(f => f.fine));
   for (const [i, point] of mpc.frames.entries()) {
     close(point.force, lqr.frames[i].force, "未触限的等价 MPC");
   }
 }
+// 只调近直立权重。起步请求不变，切换当拍就使用新权重。
+const start = sim.run({ method:"mpc", angleDeg:12 });
+const edited = sim.run({ method:"mpc", angleDeg:12, params:{q_velocity:1} });
+const entry = start.frames.findIndex(f => f.fine);
+assert.ok(entry > 0);
+assert.deepEqual(start.frames.slice(0,entry), edited.frames.slice(0,entry));
+assert.notEqual(start.frames[entry].request, edited.frames[entry].request);
 assert.throws(() => sim.run({ method: "lqr", params: { r_force: 0 } }));
 assert.throws(() => sim.run({ method: "pid", params: { angle_kp: NaN } }));
 assert.throws(() => sim.run({ method: "mpc", params: { horizon: 6.5 } }));

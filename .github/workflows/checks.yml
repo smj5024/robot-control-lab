@@ -6,6 +6,23 @@ permissions:
   contents: read
 
 jobs:
+  powsos:
+    name: POWSOS host checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check attitude and single-wheel limits without a board
+        working-directory: example/powsos_balance
+        run: |
+          for part in tilt jog; do
+            gcc -std=c99 -O2 -Wall -Wextra -Wpedantic -Wconversion -Werror \
+              -fsanitize=undefined -fno-sanitize-recover=all \
+              "$part.c" "test_$part.c" -o "$RUNNER_TEMP/test_$part"
+            "$RUNNER_TEMP/test_$part"
+          done
+
   cubini:
     name: Cubini 3D motion
     runs-on: ubuntu-latest
